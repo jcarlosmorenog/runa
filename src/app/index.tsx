@@ -4,7 +4,12 @@ import { StyleSheet, Text, View } from 'react-native';
 export default function Index() {
   return (
     <View style={styles.container}>
-      <Text accessibilityRole="header" accessibilityLabel="Runa" style={styles.mark}>
+      <Text
+        testID="home-mark"
+        accessibilityRole="header"
+        accessibilityLabel="Runa"
+        style={styles.mark}
+      >
         ᚠ
       </Text>
     </View>

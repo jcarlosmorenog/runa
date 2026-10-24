@@ -3,3 +3,4 @@ coverage/
 .expo/
 pnpm-lock.yaml
 expo-env.d.ts
+e2e/output/

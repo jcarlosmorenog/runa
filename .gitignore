@@ -40,3 +40,6 @@ yarn-error.*
 
 # tests
 coverage/
+
+# Maestro screenshots and logs
+e2e/output/

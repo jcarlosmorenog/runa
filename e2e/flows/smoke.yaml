@@ -1,0 +1,10 @@
+appId: com.cmoreno-9930.runa
+name: Smoke - app launches
+---
+- runFlow: ../subflows/launch.yaml
+- extendedWaitUntil:
+    visible:
+      id: home-mark
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: smoke-home

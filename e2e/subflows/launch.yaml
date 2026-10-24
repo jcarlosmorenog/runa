@@ -1,0 +1,21 @@
+# Fresh launch of the dev build, pointed straight at the local Metro server
+# (skips the dev-launcher picker, onboarding and the floating Tools button).
+appId: com.cmoreno-9930.runa
+---
+- launchApp:
+    clearState: true
+    stopApp: true
+- openLink: exp+runa://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081&__expo_disable_onboarding=1&__expo_disable_fab=1
+- extendedWaitUntil:
+    notVisible: 'Downloading.*'
+    timeout: 60000
+- waitForAnimationToEnd
+# The dev menu opens on top after a fresh install; close it if present.
+- runFlow:
+    when:
+      visible:
+        id: xmark
+    commands:
+      - tapOn:
+          id: xmark
+      - waitForAnimationToEnd

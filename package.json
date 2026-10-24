@@ -47,6 +47,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "expo lint",
     "test": "jest",
+    "e2e": "maestro test --test-output-dir e2e/output e2e/flows",
     "format": "prettier --write ."
   },
   "jest": {
