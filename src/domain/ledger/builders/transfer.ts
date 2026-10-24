@@ -1,14 +1,14 @@
 import { DomainError } from '../../errors';
-import { add, assertPositive, assertSameCurrency, type Money, negate } from '../../money';
-import { accountRef, categoryRef, type Posting, posting } from '../posting';
+import { assertPositive, type Money } from '../../money';
+import { accountRef, posting } from '../posting';
 import type { TransactionDraft } from '../transaction';
+import { chargeSource, type Fee } from './fee';
 
 export type TransferInput = {
   readonly fromAccountId: string;
   readonly toAccountId: string;
   readonly amount: Money;
-  /** Optional fee charged to the source account, recorded as an expense (R3). */
-  readonly fee?: { readonly amount: Money; readonly categoryId: string };
+  readonly fee?: Fee;
 };
 
 /** From −(amount + fee) · To +amount · Fees +fee (S6). Same currency only; otherwise use exchange. */
@@ -22,16 +22,10 @@ export function buildTransfer({
     throw new DomainError('same_account', 'Transfer needs two different accounts');
   }
   assertPositive(amount, 'amount');
-  if (fee) {
-    assertPositive(fee.amount, 'fee');
-    assertSameCurrency(amount, fee.amount);
-  }
-
-  const postings: Posting[] = [
-    posting(accountRef(fromAccountId), negate(fee ? add(amount, fee.amount) : amount)),
-    posting(accountRef(toAccountId), amount),
-  ];
-  if (fee) postings.push(posting(categoryRef(fee.categoryId), fee.amount, 'fee'));
-
-  return { kind: 'transfer', postings, fxRate: null };
+  const { source, feePostings } = chargeSource(fromAccountId, amount, fee);
+  return {
+    kind: 'transfer',
+    postings: [source, posting(accountRef(toAccountId), amount), ...feePostings],
+    fxRate: null,
+  };
 }

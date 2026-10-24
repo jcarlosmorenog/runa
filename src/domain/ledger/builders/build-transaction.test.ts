@@ -80,6 +80,39 @@ describe('buildTransaction: golden scenarios', () => {
   });
 });
 
+describe('buildTransaction: exchange fee (Flow 3 C)', () => {
+  test('fee is charged in the send currency and stays out of the rate', () => {
+    const draft = buildTransaction('exchange', {
+      fromAccountId: ACCOUNTS.wiseUsd,
+      toAccountId: ACCOUNTS.bbva,
+      sent: usd(1000),
+      received: mxn(18420),
+      fee: { amount: usd(5), categoryId: CATEGORIES.fees },
+    });
+
+    expect(draft.postings).toEqual([
+      posting(accountRef(ACCOUNTS.wiseUsd), usd(-1005)),
+      posting(systemRef('fx_conversion'), usd(1000)),
+      posting(systemRef('fx_conversion'), mxn(-18420)),
+      posting(accountRef(ACCOUNTS.bbva), mxn(18420)),
+      posting(categoryRef(CATEGORIES.fees), usd(5), 'fee'),
+    ]);
+    expect(draft.fxRate?.rate).toBe('18.42');
+  });
+
+  test('rejects a fee in the receive currency', () => {
+    expect(() =>
+      buildTransaction('exchange', {
+        fromAccountId: ACCOUNTS.wiseUsd,
+        toAccountId: ACCOUNTS.bbva,
+        sent: usd(1000),
+        received: mxn(18420),
+        fee: { amount: mxn(90), categoryId: CATEGORIES.fees },
+      }),
+    ).toThrow(expect.objectContaining({ code: 'currency_mismatch' }));
+  });
+});
+
 describe('buildTransaction: validation', () => {
   const expectDomainError = (fn: () => unknown, code: DomainError['code']) => {
     expect(fn).toThrow(DomainError);
