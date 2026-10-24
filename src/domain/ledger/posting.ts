@@ -1,12 +1,14 @@
 import { type Money, money } from '../money';
 
 /** Hidden system accounts. FX Conversion is one per currency: the posting's currency picks it. */
-export type SystemAccount =
-  | 'opening_balance'
-  | 'fx_conversion'
-  | 'uncategorized'
-  | 'balance_adjustment'
-  | 'unrealized_gain_loss';
+export const SYSTEM_ACCOUNTS = [
+  'opening_balance',
+  'fx_conversion',
+  'uncategorized',
+  'balance_adjustment',
+  'unrealized_gain_loss',
+] as const;
+export type SystemAccount = (typeof SYSTEM_ACCOUNTS)[number];
 
 /** Where a posting lands: a user account, an income/expense category, or a system account. */
 export type LedgerRef =
@@ -14,7 +16,8 @@ export type LedgerRef =
   | { readonly type: 'category'; readonly id: string }
   | { readonly type: 'system'; readonly account: SystemAccount };
 
-export type PostingRole = 'principal' | 'interest' | 'tax' | 'fee';
+export const POSTING_ROLES = ['principal', 'interest', 'tax', 'fee'] as const;
+export type PostingRole = (typeof POSTING_ROLES)[number];
 
 /** One leg of a transaction. Positive = debit (asset or expense up), negative = credit. */
 export type Posting = {

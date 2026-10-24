@@ -10,9 +10,20 @@ export {
   type Posting,
   type PostingRole,
   type SystemAccount,
+  POSTING_ROLES,
+  SYSTEM_ACCOUNTS,
   accountRef,
   categoryRef,
   posting,
   systemRef,
 } from './posting';
-export type { TransactionDraft, TransactionKind, TransactionStatus } from './transaction';
+export {
+  type Transaction,
+  type TransactionDraft,
+  type TransactionKind,
+  type TransactionSource,
+  type TransactionStatus,
+  TRANSACTION_KINDS,
+  TRANSACTION_SOURCES,
+  TRANSACTION_STATUSES,
+} from './transaction';

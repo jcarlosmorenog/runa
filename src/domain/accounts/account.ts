@@ -1,0 +1,35 @@
+import type { CurrencyCode } from '../money';
+
+export const ACCOUNT_TYPES = [
+  'cash',
+  'bank',
+  'credit_card',
+  'loan',
+  'investment',
+  'asset',
+  'receivable',
+] as const;
+export type AccountType = (typeof ACCOUNT_TYPES)[number];
+
+/** Balance-sheet side, derived from the type. */
+export type AccountClass = 'asset' | 'liability';
+
+const LIABILITIES: ReadonlySet<AccountType> = new Set(['credit_card', 'loan']);
+
+export function accountClass(type: AccountType): AccountClass {
+  return LIABILITIES.has(type) ? 'liability' : 'asset';
+}
+
+/** Something the user owns or owes. One currency per account (R7). */
+export type Account = {
+  readonly id: string;
+  readonly name: string;
+  readonly type: AccountType;
+  readonly currency: CurrencyCode;
+  /** SF Symbol name. */
+  readonly icon: string;
+  /** Color token key from ui/tokens, never a literal color. */
+  readonly color: string;
+  readonly archived: boolean;
+  readonly sortOrder: number;
+};

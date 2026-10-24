@@ -1,0 +1,193 @@
+import type {
+  AccountReader,
+  AccountWriter,
+  CategoryReader,
+  CategoryWriter,
+  TransactionReader,
+  TransactionWriter,
+} from '@/domain/ports';
+import { buildTransaction } from '@/domain/ledger';
+
+import {
+  ACCOUNTS,
+  CATEGORIES,
+  SCENARIO_ACCOUNTS,
+  SCENARIO_CATEGORIES,
+  aCategory,
+  aTransaction,
+  anAccount,
+  mxn,
+  usd,
+} from '../fixtures';
+
+export type Repositories = {
+  accounts: AccountReader & AccountWriter;
+  categories: CategoryReader & CategoryWriter;
+  transactions: TransactionReader & TransactionWriter;
+};
+
+/**
+ * The behavior every repository adapter must share with its in-memory fake (Build plan §3, L).
+ * Run once per implementation: `describeRepositoryContracts('SQLite', () => …)`.
+ */
+export function describeRepositoryContracts(name: string, create: () => Repositories) {
+  let repos: Repositories;
+  beforeEach(() => {
+    repos = create();
+  });
+
+  describe(`${name} · AccountReader/AccountWriter`, () => {
+    test('saves and reads back an account', async () => {
+      await repos.accounts.saveAccount(anAccount());
+      expect(await repos.accounts.getAccount(ACCOUNTS.bbva)).toEqual(anAccount());
+    });
+
+    test('updates an account in place', async () => {
+      await repos.accounts.saveAccount(anAccount());
+      await repos.accounts.saveAccount(anAccount({ name: 'BBVA Nómina', color: 'teal' }));
+      expect(await repos.accounts.getAccount(ACCOUNTS.bbva)).toEqual(
+        anAccount({ name: 'BBVA Nómina', color: 'teal' }),
+      );
+      expect(await repos.accounts.listAccounts()).toHaveLength(1);
+    });
+
+    test('lists by sort order and hides archived unless asked', async () => {
+      const [bbva, cash, wise] = SCENARIO_ACCOUNTS as [any, any, any];
+      await repos.accounts.saveAccount({ ...wise, sortOrder: 0 });
+      await repos.accounts.saveAccount({ ...bbva, sortOrder: 1 });
+      await repos.accounts.saveAccount({ ...cash, sortOrder: 2, archived: true });
+
+      expect((await repos.accounts.listAccounts()).map((a) => a.id)).toEqual([wise.id, bbva.id]);
+      expect(
+        (await repos.accounts.listAccounts({ includeArchived: true })).map((a) => a.id),
+      ).toEqual([wise.id, bbva.id, cash.id]);
+    });
+
+    test('returns null for an unknown id', async () => {
+      expect(await repos.accounts.getAccount('nope')).toBeNull();
+    });
+  });
+
+  describe(`${name} · CategoryReader/CategoryWriter`, () => {
+    test('saves and reads back a category', async () => {
+      await repos.categories.saveCategory(aCategory());
+      expect(await repos.categories.getCategory(CATEGORIES.food)).toEqual(aCategory());
+    });
+
+    test('lists by type and sort order, hiding hidden ones unless asked', async () => {
+      await repos.categories.saveCategory(aCategory({ id: 'c-b', name: 'B', sortOrder: 2 }));
+      await repos.categories.saveCategory(aCategory({ id: 'c-a', name: 'A', sortOrder: 1 }));
+      await repos.categories.saveCategory(aCategory({ id: 'c-h', name: 'H', hidden: true }));
+      await repos.categories.saveCategory(aCategory({ id: 'c-i', name: 'Salary', type: 'income' }));
+
+      const expenses = await repos.categories.listCategories({ type: 'expense' });
+      expect(expenses.map((c) => c.id)).toEqual(['c-a', 'c-b']);
+      const withHidden = await repos.categories.listCategories({
+        type: 'expense',
+        includeHidden: true,
+      });
+      expect(withHidden.map((c) => c.id)).toEqual(['c-h', 'c-a', 'c-b']);
+      expect(await repos.categories.listCategories()).toHaveLength(3);
+    });
+
+    test('finds by name ignoring case and surrounding spaces', async () => {
+      await repos.categories.saveCategory(aCategory({ name: 'Comisión' }));
+      expect((await repos.categories.findCategoryByName('  COMISIÓN '))?.id).toBe(CATEGORIES.food);
+      expect(await repos.categories.findCategoryByName('Comision')).toBeNull();
+    });
+
+    test('rejects a duplicate name across types (R9)', async () => {
+      await repos.categories.saveCategory(aCategory({ name: 'Food' }));
+      await expect(
+        repos.categories.saveCategory(aCategory({ id: 'other', name: 'food', type: 'income' })),
+      ).rejects.toMatchObject({ code: 'duplicate_name' });
+    });
+
+    test('allows renaming a category to a different case of its own name', async () => {
+      await repos.categories.saveCategory(aCategory({ name: 'Food' }));
+      await repos.categories.saveCategory(aCategory({ name: 'FOOD' }));
+      expect((await repos.categories.getCategory(CATEGORIES.food))?.name).toBe('FOOD');
+    });
+
+    test('looks up built-in categories by key', async () => {
+      for (const category of SCENARIO_CATEGORIES) await repos.categories.saveCategory(category);
+      expect((await repos.categories.getBuiltInCategory('fees'))?.id).toBe(CATEGORIES.fees);
+      expect(await repos.categories.getBuiltInCategory('interest')).toBeNull();
+    });
+
+    test('supports one level of subcategories', async () => {
+      await repos.categories.saveCategory(aCategory({ id: 'groceries', name: 'Groceries' }));
+      await repos.categories.saveCategory(
+        aCategory({ id: 'super', name: 'Supermarket', parentId: 'groceries' }),
+      );
+      expect((await repos.categories.getCategory('super'))?.parentId).toBe('groceries');
+    });
+  });
+
+  describe(`${name} · TransactionReader/TransactionWriter`, () => {
+    beforeEach(async () => {
+      for (const account of SCENARIO_ACCOUNTS) await repos.accounts.saveAccount(account);
+      for (const category of SCENARIO_CATEGORIES) await repos.categories.saveCategory(category);
+    });
+
+    const s6 = () =>
+      buildTransaction('transfer', {
+        fromAccountId: ACCOUNTS.bbva,
+        toAccountId: ACCOUNTS.cash,
+        amount: mxn(2000),
+        fee: { amount: mxn(30), categoryId: CATEGORIES.fees },
+      });
+
+    test('saves and reads back S6 with postings in order', async () => {
+      const saved = await repos.transactions.saveTransaction(
+        aTransaction(s6(), { description: 'ATM' }),
+      );
+      expect(await repos.transactions.getTransaction(saved.id)).toEqual(saved);
+      expect(saved.postings).toEqual(s6().postings);
+    });
+
+    test('keeps the S9 exchange rate', async () => {
+      const draft = buildTransaction('exchange', {
+        fromAccountId: ACCOUNTS.wiseUsd,
+        toAccountId: ACCOUNTS.bbva,
+        sent: usd(1000),
+        received: mxn(18420),
+      });
+      const saved = await repos.transactions.saveTransaction(aTransaction(draft));
+      const read = await repos.transactions.getTransaction(saved.id);
+      expect(read?.fxRate).toEqual({ base: 'USD', quote: 'MXN', rate: '18.42' });
+      expect(read?.postings).toEqual(draft.postings);
+    });
+
+    test('assigns increasing seq numbers and keeps them on update', async () => {
+      const first = await repos.transactions.saveTransaction(aTransaction(s6(), { id: 't1' }));
+      const second = await repos.transactions.saveTransaction(aTransaction(s6(), { id: 't2' }));
+      expect(second.seq).toBe((first.seq ?? 0) + 1);
+
+      const updated = await repos.transactions.saveTransaction({ ...first, seq: null });
+      expect(updated.seq).toBe(first.seq);
+    });
+
+    test('replaces all postings on update', async () => {
+      const saved = await repos.transactions.saveTransaction(aTransaction(s6()));
+      const noFee = buildTransaction('transfer', {
+        fromAccountId: ACCOUNTS.bbva,
+        toAccountId: ACCOUNTS.cash,
+        amount: mxn(2000),
+      });
+      await repos.transactions.saveTransaction({ ...saved, postings: noFee.postings });
+      expect((await repos.transactions.getTransaction(saved.id))?.postings).toEqual(noFee.postings);
+    });
+
+    test('rejects unbalanced postings', async () => {
+      const [from, to] = s6().postings as [any, any];
+      await expect(
+        repos.transactions.saveTransaction(aTransaction({ ...s6(), postings: [from, to] })),
+      ).rejects.toMatchObject({ code: 'unbalanced' });
+    });
+
+    test('returns null for an unknown id', async () => {
+      expect(await repos.transactions.getTransaction('nope')).toBeNull();
+    });
+  });
+}

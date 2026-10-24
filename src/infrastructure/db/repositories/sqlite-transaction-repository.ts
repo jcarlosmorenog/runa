@@ -1,0 +1,139 @@
+import { and, asc, eq, isNull, max } from 'drizzle-orm';
+
+import {
+  type LedgerRef,
+  type Posting,
+  type Transaction,
+  accountRef,
+  assertBalanced,
+  categoryRef,
+  posting,
+  systemRef,
+} from '@/domain/ledger';
+import { type FxRate, currency, money } from '@/domain/money';
+import type { Clock, IdGenerator, TransactionReader, TransactionWriter } from '@/domain/ports';
+import { localDate } from '@/domain/time';
+
+import { recordChange } from '../change-log';
+import type { RunaDatabase } from '../database';
+import { postings, transactions } from '../schema';
+
+type TransactionRow = typeof transactions.$inferSelect;
+type PostingRow = typeof postings.$inferSelect;
+
+function refColumns(ref: LedgerRef) {
+  return {
+    accountId: ref.type === 'account' ? ref.id : null,
+    categoryId: ref.type === 'category' ? ref.id : null,
+    systemAccount: ref.type === 'system' ? ref.account : null,
+  };
+}
+
+function toRef(row: PostingRow): LedgerRef {
+  if (row.accountId) return accountRef(row.accountId);
+  if (row.categoryId) return categoryRef(row.categoryId);
+  if (row.systemAccount) return systemRef(row.systemAccount);
+  throw new Error(`Posting ${row.id} has no target`);
+}
+
+function toPosting(row: PostingRow): Posting {
+  return posting(toRef(row), money(row.amountMinor, currency(row.currency)), row.role);
+}
+
+function toFxRate(row: TransactionRow): FxRate | null {
+  if (!row.fxBase || !row.fxQuote || !row.fxRate) return null;
+  return { base: currency(row.fxBase), quote: currency(row.fxQuote), rate: row.fxRate };
+}
+
+function toTransaction(row: TransactionRow, postingRows: PostingRow[]): Transaction {
+  return {
+    id: row.id,
+    seq: row.seq,
+    kind: row.kind,
+    postings: postingRows.map(toPosting),
+    fxRate: toFxRate(row),
+    occurredOn: localDate(row.occurredOn),
+    occurredAt: row.occurredAt,
+    timeZone: row.timeZone,
+    status: row.status,
+    description: row.description,
+    labelCategoryId: row.labelCategoryId,
+    source: row.source,
+    scheduleId: row.scheduleId,
+  };
+}
+
+export class SqliteTransactionRepository implements TransactionReader, TransactionWriter {
+  constructor(
+    private readonly db: RunaDatabase,
+    private readonly clock: Clock,
+    private readonly ids: IdGenerator,
+  ) {}
+
+  async getTransaction(id: string): Promise<Transaction | null> {
+    const row = this.db
+      .select()
+      .from(transactions)
+      .where(and(eq(transactions.id, id), isNull(transactions.deletedAt)))
+      .get();
+    if (!row) return null;
+    const postingRows = this.db
+      .select()
+      .from(postings)
+      .where(eq(postings.transactionId, id))
+      .orderBy(asc(postings.line))
+      .all();
+    return toTransaction(row, postingRows);
+  }
+
+  async saveTransaction(transaction: Transaction): Promise<Transaction> {
+    assertBalanced(transaction.postings);
+    const now = this.clock.now();
+    const { id, postings: legs, fxRate, seq: _seq, ...fields } = transaction;
+
+    const seq = this.db.transaction((tx) => {
+      const existing = tx
+        .select({ seq: transactions.seq })
+        .from(transactions)
+        .where(eq(transactions.id, id))
+        .get();
+      const last = tx
+        .select({ seq: max(transactions.seq) })
+        .from(transactions)
+        .get();
+      const seq = existing?.seq ?? transaction.seq ?? (last?.seq ?? 0) + 1;
+
+      const values = {
+        ...fields,
+        seq,
+        fxBase: fxRate?.base ?? null,
+        fxQuote: fxRate?.quote ?? null,
+        fxRate: fxRate?.rate ?? null,
+      };
+      tx.insert(transactions)
+        .values({ id, ...values, createdAt: now, updatedAt: now })
+        .onConflictDoUpdate({ target: transactions.id, set: { ...values, updatedAt: now } })
+        .run();
+
+      tx.delete(postings).where(eq(postings.transactionId, id)).run();
+      tx.insert(postings)
+        .values(
+          legs.map((leg, line) => ({
+            id: this.ids.next(),
+            transactionId: id,
+            line,
+            ...refColumns(leg.ref),
+            amountMinor: leg.amount.amountMinor,
+            currency: leg.amount.currency,
+            role: leg.role,
+          })),
+        )
+        .run();
+
+      recordChange(tx, 'transaction', id, 'upsert', now);
+      return seq;
+    });
+
+    return { ...transaction, seq };
+  }
+}

@@ -6,7 +6,10 @@ export type DomainErrorCode =
   | 'same_account'
   | 'too_few_postings'
   | 'zero_posting'
-  | 'unbalanced';
+  | 'unbalanced'
+  | 'invalid_date'
+  | 'invalid_name'
+  | 'duplicate_name';
 
 export class DomainError extends Error {
   constructor(

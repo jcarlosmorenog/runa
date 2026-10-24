@@ -1,0 +1,170 @@
+import { sql } from 'drizzle-orm';
+import {
+  check,
+  index,
+  integer,
+  primaryKey,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from 'drizzle-orm/sqlite-core';
+
+// Relative imports: drizzle-kit loads this file outside Metro/Jest, without the @/ alias.
+import { ACCOUNT_TYPES } from '../../domain/accounts/account';
+import { BUILT_IN_CATEGORIES, CATEGORY_TYPES } from '../../domain/categories/category';
+import { POSTING_ROLES, SYSTEM_ACCOUNTS } from '../../domain/ledger/posting';
+import {
+  TRANSACTION_KINDS,
+  TRANSACTION_SOURCES,
+  TRANSACTION_STATUSES,
+} from '../../domain/ledger/transaction';
+
+// Schema v1 (Notion "1 · Domain & Data Model"). Times are epoch ms; days are local YYYY-MM-DD.
+// Synced tables carry updated_at (last write wins) and deleted_at (tombstone, R24).
+const synced = {
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+  deletedAt: integer('deleted_at'),
+};
+
+export const accounts = sqliteTable('accounts', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  type: text('type', { enum: ACCOUNT_TYPES }).notNull(),
+  currency: text('currency').notNull(),
+  icon: text('icon').notNull(),
+  color: text('color').notNull(),
+  archived: integer('archived', { mode: 'boolean' }).notNull().default(false),
+  sortOrder: integer('sort_order').notNull().default(0),
+  ...synced,
+});
+
+export const categories = sqliteTable(
+  'categories',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull(),
+    /** categoryNameKey(name): unique among non-deleted categories of all types (R9). */
+    nameKey: text('name_key').notNull(),
+    type: text('type', { enum: CATEGORY_TYPES }).notNull(),
+    parentId: text('parent_id').references((): ReturnType<typeof text> => categories.id),
+    icon: text('icon').notNull(),
+    color: text('color').notNull(),
+    hidden: integer('hidden', { mode: 'boolean' }).notNull().default(false),
+    sortOrder: integer('sort_order').notNull().default(0),
+    builtIn: text('built_in', { enum: BUILT_IN_CATEGORIES }),
+    ...synced,
+  },
+  (t) => [
+    uniqueIndex('categories_name_key_unique')
+      .on(t.nameKey)
+      .where(sql`${t.deletedAt} IS NULL`),
+    uniqueIndex('categories_built_in_unique')
+      .on(t.builtIn)
+      .where(sql`${t.builtIn} IS NOT NULL AND ${t.deletedAt} IS NULL`),
+    index('categories_parent_idx').on(t.parentId),
+  ],
+);
+
+export const schedules = sqliteTable('schedules', {
+  id: text('id').primaryKey(),
+  frequency: text('frequency', {
+    enum: ['weekly', 'biweekly', 'semimonthly', 'monthly', 'yearly', 'custom'],
+  }).notNull(),
+  /** RFC 5545 rule, only for `custom`. */
+  rrule: text('rrule'),
+  amountVaries: integer('amount_varies', { mode: 'boolean' }).notNull().default(false),
+  loanAccountId: text('loan_account_id').references(() => accounts.id),
+  occurrencesLeft: integer('occurrences_left'),
+  endDate: text('end_date'),
+  keepRepeating: integer('keep_repeating', { mode: 'boolean' }).notNull().default(false),
+  /** JSON: the transaction to create on each occurrence. */
+  template: text('template').notNull(),
+  nextDate: text('next_date').notNull(),
+  ...synced,
+});
+
+export const transactions = sqliteTable(
+  'transactions',
+  {
+    id: text('id').primaryKey(),
+    seq: integer('seq').notNull(),
+    kind: text('kind', { enum: TRANSACTION_KINDS }).notNull(),
+    occurredOn: text('occurred_on').notNull(),
+    occurredAt: integer('occurred_at').notNull(),
+    timeZone: text('time_zone').notNull(),
+    status: text('status', { enum: TRANSACTION_STATUSES }).notNull(),
+    description: text('description').notNull().default(''),
+    labelCategoryId: text('label_category_id').references(() => categories.id),
+    /** Exchanges only: 1 fx_base = fx_rate fx_quote (decimal string, received ÷ sent). */
+    fxBase: text('fx_base'),
+    fxQuote: text('fx_quote'),
+    fxRate: text('fx_rate'),
+    source: text('source', { enum: TRANSACTION_SOURCES }).notNull().default('manual'),
+    scheduleId: text('schedule_id').references(() => schedules.id),
+    ...synced,
+  },
+  (t) => [
+    index('transactions_occurred_on_idx').on(t.occurredOn),
+    index('transactions_seq_idx').on(t.seq),
+  ],
+);
+
+/** Part of the transaction aggregate: replaced as a whole on save, never synced on its own. */
+export const postings = sqliteTable(
+  'postings',
+  {
+    id: text('id').primaryKey(),
+    transactionId: text('transaction_id')
+      .notNull()
+      .references(() => transactions.id, { onDelete: 'cascade' }),
+    /** Order within the transaction. */
+    line: integer('line').notNull(),
+    accountId: text('account_id').references(() => accounts.id),
+    categoryId: text('category_id').references(() => categories.id),
+    systemAccount: text('system_account', { enum: SYSTEM_ACCOUNTS }),
+    amountMinor: integer('amount_minor').notNull(),
+    currency: text('currency').notNull(),
+    /** Amount in MXN minor units for reports; null until an FX rate is known. */
+    amountBaseMinor: integer('amount_base_minor'),
+    role: text('role', { enum: POSTING_ROLES }),
+  },
+  (t) => [
+    uniqueIndex('postings_transaction_line_unique').on(t.transactionId, t.line),
+    index('postings_account_idx').on(t.accountId),
+    index('postings_category_idx').on(t.categoryId),
+    check(
+      'postings_one_target',
+      sql`(${t.accountId} IS NOT NULL) + (${t.categoryId} IS NOT NULL) + (${t.systemAccount} IS NOT NULL) = 1`,
+    ),
+    check('postings_non_zero', sql`${t.amountMinor} <> 0`),
+  ],
+);
+
+/** Banxico (server) or manual rates, cached for offline use. */
+export const fxRates = sqliteTable(
+  'fx_rates',
+  {
+    date: text('date').notNull(),
+    base: text('base').notNull(),
+    quote: text('quote').notNull(),
+    rate: text('rate').notNull(),
+    source: text('source', { enum: ['banxico', 'manual'] }).notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.date, t.base, t.quote] })],
+);
+
+/** Outbox: one entry per aggregate write, in the same DB transaction. Feeds sync (M3). */
+export const changeLog = sqliteTable(
+  'change_log',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    entity: text('entity', { enum: ['account', 'category', 'transaction', 'schedule'] }).notNull(),
+    entityId: text('entity_id').notNull(),
+    op: text('op', { enum: ['upsert', 'delete'] }).notNull(),
+    changedAt: integer('changed_at').notNull(),
+    syncedAt: integer('synced_at'),
+  },
+  (t) => [index('change_log_unsynced_idx').on(t.syncedAt)],
+);

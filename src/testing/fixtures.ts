@@ -1,4 +1,8 @@
+import type { Account } from '@/domain/accounts';
+import type { Category } from '@/domain/categories';
+import type { Transaction, TransactionDraft } from '@/domain/ledger';
 import { currency, roundToMinor } from '@/domain/money';
+import { localDate } from '@/domain/time';
 
 // Accounts and categories used by the Notion scenarios (page 6, S1–S11).
 export const MXN = currency('MXN');
@@ -19,3 +23,65 @@ export const CATEGORIES = {
 /** Money from major units written as in Notion, e.g. mxn(2030) = 2,030.00 MXN. */
 export const mxn = (major: number | string) => roundToMinor(String(major), MXN);
 export const usd = (major: number | string) => roundToMinor(String(major), USD);
+
+export function anAccount(overrides: Partial<Account> = {}): Account {
+  return {
+    id: ACCOUNTS.bbva,
+    name: 'BBVA Débito',
+    type: 'bank',
+    currency: MXN,
+    icon: 'building.columns',
+    color: 'blue',
+    archived: false,
+    sortOrder: 0,
+    ...overrides,
+  };
+}
+
+export function aCategory(overrides: Partial<Category> = {}): Category {
+  return {
+    id: CATEGORIES.food,
+    name: 'Food',
+    type: 'expense',
+    parentId: null,
+    icon: 'fork.knife',
+    color: 'orange',
+    hidden: false,
+    sortOrder: 0,
+    builtIn: null,
+    ...overrides,
+  };
+}
+
+/** The scenario accounts and categories, so postings can reference them. */
+export const SCENARIO_ACCOUNTS: readonly Account[] = [
+  anAccount(),
+  anAccount({ id: ACCOUNTS.cash, name: 'Efectivo', type: 'cash', sortOrder: 1 }),
+  anAccount({ id: ACCOUNTS.wiseUsd, name: 'Wise', currency: USD, sortOrder: 2 }),
+];
+
+export const SCENARIO_CATEGORIES: readonly Category[] = [
+  aCategory(),
+  aCategory({ id: CATEGORIES.salary, name: 'Salary', type: 'income' }),
+  aCategory({ id: CATEGORIES.fees, name: 'Fees', builtIn: 'fees', sortOrder: 9 }),
+];
+
+export function aTransaction(
+  draft: TransactionDraft,
+  overrides: Partial<Transaction> = {},
+): Transaction {
+  return {
+    ...draft,
+    id: 'txn-0001',
+    seq: null,
+    occurredOn: localDate('2026-10-05'),
+    occurredAt: Date.UTC(2026, 9, 5, 18, 0),
+    timeZone: 'America/Mexico_City',
+    status: 'cleared',
+    description: '',
+    labelCategoryId: null,
+    source: 'manual',
+    scheduleId: null,
+    ...overrides,
+  };
+}

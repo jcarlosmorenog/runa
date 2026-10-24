@@ -4,3 +4,5 @@ coverage/
 pnpm-lock.yaml
 expo-env.d.ts
 e2e/output/
+drizzle/
+src/infrastructure/db/migrations.generated.ts

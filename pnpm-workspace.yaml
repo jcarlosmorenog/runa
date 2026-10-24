@@ -1,4 +1,7 @@
-# Both ship prebuilt binaries as optional deps; their install scripts aren't needed.
 allowBuilds:
+  # Native Node binding, used only by Jest DB tests.
+  better-sqlite3: true
+  # These ship prebuilt binaries as optional deps; their install scripts aren't needed.
   '@parcel/watcher': false
+  esbuild: false
   unrs-resolver: false

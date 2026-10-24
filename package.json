@@ -5,8 +5,10 @@
   "dependencies": {
     "@expo/ui": "~58.0.23",
     "decimal.js": "^10.6.0",
+    "drizzle-orm": "^0.45.4",
     "expo": "~58.0.19",
     "expo-constants": "~58.0.13",
+    "expo-crypto": "~58.0.7",
     "expo-dev-client": "~58.0.15",
     "expo-device": "~58.0.5",
     "expo-font": "~58.0.10",
@@ -15,6 +17,7 @@
     "expo-linking": "~58.0.14",
     "expo-router": "~58.0.26",
     "expo-splash-screen": "~58.0.11",
+    "expo-sqlite": "~58.0.14",
     "expo-status-bar": "~58.0.4",
     "expo-symbols": "~58.0.4",
     "expo-system-ui": "~58.0.6",
@@ -30,8 +33,11 @@
     "react-native-worklets": "0.13.0"
   },
   "devDependencies": {
+    "@types/better-sqlite3": "^9.6.0",
     "@types/jest": "30.0.0",
     "@types/react": "~19.3.0",
+    "better-sqlite3": "^13.0.3",
+    "drizzle-kit": "^0.31.11",
     "eslint": "^9.39.5",
     "eslint-config-expo": "~58.0.4",
     "eslint-config-prettier": "^10.1.8",
@@ -49,7 +55,8 @@
     "lint": "expo lint",
     "test": "jest",
     "e2e": "maestro test --test-output-dir e2e/output e2e/flows",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "db:generate": "drizzle-kit generate && node scripts/bundle-migrations.mjs"
   },
   "jest": {
     "preset": "jest-expo/ios",
