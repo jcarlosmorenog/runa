@@ -1,0 +1,4 @@
+# Both ship prebuilt binaries as optional deps; their install scripts aren't needed.
+allowBuilds:
+  '@parcel/watcher': false
+  unrs-resolver: false
