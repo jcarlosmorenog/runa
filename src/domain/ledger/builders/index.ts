@@ -1,0 +1,28 @@
+import { assertBalanced } from '../invariants';
+import type { TransactionDraft, TransactionKind } from '../transaction';
+import { buildExchange } from './exchange';
+import { buildExpense } from './expense';
+import { buildIncome } from './income';
+import { buildTransfer } from './transfer';
+
+// One posting builder per kind. A new kind = a new builder registered here (no switch on kinds).
+const BUILDERS = {
+  expense: buildExpense,
+  income: buildIncome,
+  transfer: buildTransfer,
+  exchange: buildExchange,
+} satisfies Partial<Record<TransactionKind, (input: never) => TransactionDraft>>;
+
+export type BuildableKind = keyof typeof BUILDERS;
+export type BuilderInput<K extends BuildableKind> = Parameters<(typeof BUILDERS)[K]>[0];
+
+/** Turns a user action into balanced postings. Throws DomainError if any invariant fails. */
+export function buildTransaction<K extends BuildableKind>(
+  kind: K,
+  input: BuilderInput<K>,
+): TransactionDraft {
+  const build = BUILDERS[kind] as (input: BuilderInput<K>) => TransactionDraft;
+  const draft = build(input);
+  assertBalanced(draft.postings);
+  return draft;
+}

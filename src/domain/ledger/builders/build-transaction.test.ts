@@ -1,0 +1,150 @@
+import { ACCOUNTS, CATEGORIES, mxn, usd } from '@/testing/fixtures';
+
+import { DomainError } from '../../errors';
+import { accountRef, categoryRef, posting, systemRef } from '../posting';
+import { buildTransaction } from '.';
+
+// Golden postings from Notion "6 · V1 Scenarios" (summary table).
+describe('buildTransaction: golden scenarios', () => {
+  test('S2 food spending: BBVA −250 · Food +250', () => {
+    const draft = buildTransaction('expense', {
+      accountId: ACCOUNTS.bbva,
+      categoryId: CATEGORIES.food,
+      amount: mxn(250),
+    });
+
+    expect(draft).toEqual({
+      kind: 'expense',
+      postings: [
+        posting(accountRef(ACCOUNTS.bbva), mxn(-250)),
+        posting(categoryRef(CATEGORIES.food), mxn(250)),
+      ],
+      fxRate: null,
+    });
+  });
+
+  test('S6 cash withdrawal: BBVA −2,030 · Cash +2,000 · Fees +30 (fee)', () => {
+    const draft = buildTransaction('transfer', {
+      fromAccountId: ACCOUNTS.bbva,
+      toAccountId: ACCOUNTS.cash,
+      amount: mxn(2000),
+      fee: { amount: mxn(30), categoryId: CATEGORIES.fees },
+    });
+
+    expect(draft).toEqual({
+      kind: 'transfer',
+      postings: [
+        posting(accountRef(ACCOUNTS.bbva), mxn(-2030)),
+        posting(accountRef(ACCOUNTS.cash), mxn(2000)),
+        posting(categoryRef(CATEGORIES.fees), mxn(30), 'fee'),
+      ],
+      fxRate: null,
+    });
+  });
+
+  test('S8 USD salary: Wise +3,500 · Salary −3,500 (USD)', () => {
+    const draft = buildTransaction('income', {
+      accountId: ACCOUNTS.wiseUsd,
+      categoryId: CATEGORIES.salary,
+      amount: usd(3500),
+    });
+
+    expect(draft).toEqual({
+      kind: 'income',
+      postings: [
+        posting(accountRef(ACCOUNTS.wiseUsd), usd(3500)),
+        posting(categoryRef(CATEGORIES.salary), usd(-3500)),
+      ],
+      fxRate: null,
+    });
+  });
+
+  test('S9 USD → MXN: Wise −1,000 USD · FX +1,000 USD · FX −18,420 MXN · BBVA +18,420 MXN', () => {
+    const draft = buildTransaction('exchange', {
+      fromAccountId: ACCOUNTS.wiseUsd,
+      toAccountId: ACCOUNTS.bbva,
+      sent: usd(1000),
+      received: mxn(18420),
+    });
+
+    expect(draft).toEqual({
+      kind: 'exchange',
+      postings: [
+        posting(accountRef(ACCOUNTS.wiseUsd), usd(-1000)),
+        posting(systemRef('fx_conversion'), usd(1000)),
+        posting(systemRef('fx_conversion'), mxn(-18420)),
+        posting(accountRef(ACCOUNTS.bbva), mxn(18420)),
+      ],
+      fxRate: { base: 'USD', quote: 'MXN', rate: '18.42' },
+    });
+  });
+});
+
+describe('buildTransaction: validation', () => {
+  const expectDomainError = (fn: () => unknown, code: DomainError['code']) => {
+    expect(fn).toThrow(DomainError);
+    expect(fn).toThrow(expect.objectContaining({ code }));
+  };
+
+  test('transfer without a fee has only two postings', () => {
+    const draft = buildTransaction('transfer', {
+      fromAccountId: ACCOUNTS.bbva,
+      toAccountId: ACCOUNTS.cash,
+      amount: mxn(500),
+    });
+    expect(draft.postings).toHaveLength(2);
+  });
+
+  test.each([
+    ['zero', mxn(0)],
+    ['negative', mxn(-250)],
+  ])('rejects a %s expense amount', (_label, amount) => {
+    expectDomainError(
+      () =>
+        buildTransaction('expense', {
+          accountId: ACCOUNTS.bbva,
+          categoryId: CATEGORIES.food,
+          amount,
+        }),
+      'invalid_amount',
+    );
+  });
+
+  test('rejects a transfer to the same account', () => {
+    expectDomainError(
+      () =>
+        buildTransaction('transfer', {
+          fromAccountId: ACCOUNTS.bbva,
+          toAccountId: ACCOUNTS.bbva,
+          amount: mxn(100),
+        }),
+      'same_account',
+    );
+  });
+
+  test('rejects a fee in a different currency than the transfer', () => {
+    expectDomainError(
+      () =>
+        buildTransaction('transfer', {
+          fromAccountId: ACCOUNTS.bbva,
+          toAccountId: ACCOUNTS.cash,
+          amount: mxn(100),
+          fee: { amount: usd(1), categoryId: CATEGORIES.fees },
+        }),
+      'currency_mismatch',
+    );
+  });
+
+  test('rejects an exchange between the same currency', () => {
+    expectDomainError(
+      () =>
+        buildTransaction('exchange', {
+          fromAccountId: ACCOUNTS.bbva,
+          toAccountId: ACCOUNTS.cash,
+          sent: mxn(100),
+          received: mxn(100),
+        }),
+      'invalid_fx_rate',
+    );
+  });
+});
