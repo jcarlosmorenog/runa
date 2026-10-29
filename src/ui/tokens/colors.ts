@@ -1,0 +1,96 @@
+// Values from design/Runa_v1.pen: light = the file's variables, dark = the "QA · Dark mode" screens.
+
+export type ColorScheme = 'light' | 'dark';
+
+const light = {
+  screenBg: '#F2F2F7',
+  surface: '#FFFFFF',
+  textPrimary: '#1C1C1E',
+  textSecondary: '#8E8E93',
+  textTertiary: '#C7C7CC',
+  border: '#E5E5EA',
+  fieldBg: '#F2F2F7',
+  income: '#2BA84A',
+  expense: '#FF3B30',
+  accent: '#1C7C3F',
+  accentSoft: '#E8F4EC',
+  /** Text and icons drawn on a colored tile or the accent. */
+  onColor: '#FFFFFF',
+  /** Tile behind the direction arrow of an uncategorized expense. */
+  expenseSoft: '#FDECEA',
+  /** Not synced dot, Uncategorized row. */
+  warning: '#E8890C',
+  toastBg: '#1C1C1E',
+  toastText: '#FFFFFF',
+  toastIcon: '#4ADE80',
+  toastAction: '#86EFAC',
+  toastActionBg: '#FFFFFF1F',
+  shadow: '#00000033',
+};
+
+export type ThemeColors = { readonly [K in keyof typeof light]: string };
+
+const dark: ThemeColors = {
+  screenBg: '#000000',
+  surface: '#1C1C1E',
+  textPrimary: '#FFFFFF',
+  textSecondary: '#A1A1A6',
+  textTertiary: '#636366',
+  border: '#3A3A3C',
+  fieldBg: '#2C2C2E',
+  income: '#30D158',
+  expense: '#FF453A',
+  accent: '#2FB457',
+  accentSoft: '#12341F',
+  onColor: '#FFFFFF',
+  // Not on the pen's dark screens: expenseSoft is a dark red tint, warning is iOS dark orange,
+  // and the toast sits one step above surface so it stands out on black.
+  expenseSoft: '#3A1D1B',
+  warning: '#FF9F0A',
+  toastBg: '#2C2C2E',
+  toastText: '#FFFFFF',
+  toastIcon: '#4ADE80',
+  toastAction: '#86EFAC',
+  toastActionBg: '#FFFFFF1F',
+  shadow: '#00000080',
+};
+
+export const themeColors: Readonly<Record<ColorScheme, ThemeColors>> = { light, dark };
+
+/**
+ * Category colors (Flow 7 color picker), same in light and dark. `slate` is only for the
+ * built-in categories (Fees, Interest, Balance Adjustment); the picker offers the other eight.
+ */
+export const categoryColors = {
+  orange: '#FF7A45',
+  pink: '#FF5BA0',
+  purple: '#AF7BFF',
+  blue: '#5E8BFF',
+  teal: '#0F9E8E',
+  green: '#34C759',
+  yellow: '#FFB020',
+  gray: '#8E8E93',
+  slate: '#556070',
+} as const;
+
+export type CategoryColor = keyof typeof categoryColors;
+
+export const CATEGORY_PICKER_COLORS: readonly CategoryColor[] = [
+  'orange',
+  'pink',
+  'purple',
+  'blue',
+  'teal',
+  'green',
+  'yellow',
+  'gray',
+];
+
+export function isCategoryColor(key: string): key is CategoryColor {
+  return Object.hasOwn(categoryColors, key);
+}
+
+/** A category color at 18 % opacity: the tile behind a subcategory's icon. */
+export function tint(color: string): string {
+  return `${color}2E`;
+}

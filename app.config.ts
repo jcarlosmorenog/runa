@@ -14,7 +14,7 @@ const config: ExpoConfig = {
     deploymentTarget: '26.0',
     supportsTablet: false,
   },
-  plugins: ['expo-router', 'expo-sqlite'],
+  plugins: ['expo-router', 'expo-sqlite', 'expo-localization'],
   experiments: {
     typedRoutes: true,
     reactCompiler: true,
