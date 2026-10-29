@@ -1,0 +1,119 @@
+import { act, fireEvent, render, screen, userEvent, within } from '@testing-library/react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+import { type Services, ServicesProvider } from '@/di';
+import { localDate } from '@/domain/time';
+import { FakeCalendar } from '@/testing/fakes/fake-calendar';
+import { CATEGORIES } from '@/testing/fixtures';
+import { createTestServices } from '@/testing/test-services';
+import { ToastProvider } from '@/ui';
+
+import { useLedgerStore } from '../state/ledger-store';
+import { LedgerScreen } from './ledger-screen';
+
+const METRICS = {
+  frame: { x: 0, y: 0, width: 430, height: 932 },
+  insets: { top: 54, left: 0, right: 0, bottom: 34 },
+};
+const FOOD = { id: CATEGORIES.food, name: 'Food', icon: 'utensils', color: 'orange' };
+const initialStore = useLedgerStore.getState();
+
+async function renderLedger(services: Services) {
+  await render(
+    <GestureHandlerRootView>
+      <SafeAreaProvider initialMetrics={METRICS}>
+        <ServicesProvider services={services}>
+          <ToastProvider>
+            <LedgerScreen />
+          </ToastProvider>
+        </ServicesProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>,
+  );
+}
+
+/** What the category sheet does when a row is tapped. */
+const chooseFood = () => act(() => useLedgerStore.getState().setCategory(FOOD));
+
+beforeEach(() => useLedgerStore.setState(initialStore, true));
+
+describe('Ledger · quick add (Flow 2 B, S2)', () => {
+  test('first use: empty list and a zero Net balance', async () => {
+    await renderLedger(await createTestServices());
+    expect(await screen.findByTestId('first-use')).toBeOnTheScreen();
+    expect(screen.getByTestId('net-balance-value')).toHaveTextContent('0.00MXN');
+    expect(screen.getByRole('button', { name: 'Add expense' })).toBeDisabled();
+  });
+
+  test('adding an expense shows the row, updates Net balance, and Undo removes it', async () => {
+    const user = userEvent.setup();
+    await renderLedger(await createTestServices());
+
+    // The first account is preselected; the category comes back from the picker sheet.
+    expect(await screen.findByRole('button', { name: 'Paid from, BBVA Débito' })).toBeOnTheScreen();
+    await user.type(screen.getByLabelText('Amount'), '250');
+    await chooseFood();
+    await user.type(screen.getByPlaceholderText('Description (optional)'), 'Tacos El Güero');
+    await user.press(await screen.findByRole('button', { name: 'Add expense' }));
+
+    const row = await screen.findByLabelText(
+      'Expense, Tacos El Güero, Food, BBVA Débito, -250.00 Mexican pesos',
+    );
+    expect(within(row).getByText('BBVA Débito → Food')).toBeOnTheScreen();
+    expect(screen.getByTestId('net-balance-value')).toHaveTextContent('−250.00MXN');
+    expect(screen.getByText('1 entry')).toBeOnTheScreen();
+
+    // The form keeps type and account, clears the rest (Flow 2 B).
+    expect(screen.getByLabelText('Amount')).toHaveDisplayValue('');
+    expect(screen.getByRole('button', { name: 'Category, Choose' })).toBeOnTheScreen();
+
+    await user.press(screen.getByRole('button', { name: 'Undo' }));
+    expect(await screen.findByTestId('first-use')).toBeOnTheScreen();
+    expect(screen.getByTestId('net-balance-value')).toHaveTextContent('0.00MXN');
+  });
+
+  test('a future day schedules instead of adding (R4)', async () => {
+    const user = userEvent.setup();
+    await renderLedger(await createTestServices(new FakeCalendar(localDate('2026-10-14'))));
+
+    await user.press(await screen.findByRole('button', { name: 'Next day' }));
+    expect(screen.getByText('Will be scheduled for 15 Oct.')).toBeOnTheScreen();
+    await user.type(screen.getByLabelText('Amount'), '589');
+    await chooseFood();
+    await user.press(await screen.findByRole('button', { name: 'Schedule expense' }));
+
+    expect(await screen.findByText('Scheduled')).toBeOnTheScreen();
+    // Scheduled entries stay out of Net balance until confirmed.
+    expect(screen.getByTestId('net-balance-value')).toHaveTextContent('0.00MXN');
+
+    await user.press(screen.getByRole('button', { name: 'Back to today' }));
+    expect(screen.getByTestId('ledger-day')).toHaveTextContent('14 Oct 2026');
+  });
+
+  test('switching to Income clears an expense category', async () => {
+    const user = userEvent.setup();
+    await renderLedger(await createTestServices());
+    await chooseFood();
+
+    await user.press(await screen.findByRole('tab', { name: 'Income' }));
+    expect(screen.getByRole('button', { name: 'Category, Choose' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Received in, BBVA Débito' })).toBeOnTheScreen();
+  });
+
+  test('Delete (VoiceOver action or swipe) removes at once; Undo restores it', async () => {
+    const user = userEvent.setup();
+    await renderLedger(await createTestServices());
+    await user.type(await screen.findByLabelText('Amount'), '120');
+    await chooseFood();
+    await user.press(await screen.findByRole('button', { name: 'Add expense' }));
+    const row = await screen.findByTestId('entry-1');
+
+    await fireEvent(row, 'accessibilityAction', { nativeEvent: { actionName: 'delete' } });
+    expect(await screen.findByText('Entry deleted')).toBeOnTheScreen();
+    expect(screen.queryByTestId('entry-1')).not.toBeOnTheScreen();
+
+    await user.press(screen.getByRole('button', { name: 'Undo' }));
+    expect(await screen.findByTestId('entry-1')).toBeOnTheScreen();
+  });
+});

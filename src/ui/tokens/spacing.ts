@@ -14,6 +14,8 @@ export const spacing = {
 
 export const radius = {
   badge: 5,
+  /** Account tile inside a picker field (24 pt), currency chip. */
+  tileTiny: 7,
   /** Subcategory icon tile (28 pt). */
   tileSmall: 8,
   /** Category list icon tile (32 pt). */
@@ -29,7 +31,7 @@ export const radius = {
 } as const;
 
 /** Icon tile sizes; the glyph inside is about half the tile. */
-export const tileSize = { small: 28, medium: 32, large: 36 } as const;
+export const tileSize = { tiny: 24, small: 28, medium: 32, large: 36 } as const;
 
 /** Minimum touch target (Apple HIG). */
 export const MIN_TOUCH_TARGET = 44;

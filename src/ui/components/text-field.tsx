@@ -1,0 +1,58 @@
+import { StyleSheet, TextInput, View } from 'react-native';
+
+import type { IconName } from '../icons/registry';
+import { Icon } from '../primitives/icon';
+import { radius, spacing, typography, useTheme } from '../tokens';
+
+type TextFieldProps = {
+  value: string;
+  onChangeText: (text: string) => void;
+  placeholder: string;
+  icon?: IconName;
+  maxLength?: number;
+  testID?: string;
+};
+
+/** One-line text input on the field background (Description, picker search). */
+export function TextField({
+  value,
+  onChangeText,
+  placeholder,
+  icon,
+  maxLength,
+  testID,
+}: TextFieldProps) {
+  const { colors } = useTheme();
+  return (
+    <View style={[styles.field, { backgroundColor: colors.fieldBg }]}>
+      {icon && <Icon name={icon} size={17} color={colors.textTertiary} />}
+      <TextInput
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={placeholder}
+        placeholderTextColor={colors.textTertiary}
+        accessibilityLabel={placeholder}
+        maxLength={maxLength}
+        returnKeyType="done"
+        testID={testID}
+        style={[typography.field, styles.input, { color: colors.textPrimary }]}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  field: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    minHeight: 42,
+    paddingHorizontal: spacing.xl,
+    borderRadius: radius.field,
+  },
+  input: {
+    flex: 1,
+    fontWeight: '500',
+    paddingVertical: spacing.md,
+  },
+});

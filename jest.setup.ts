@@ -5,3 +5,9 @@ jest.mock('react-native-reanimated', () => require('react-native-reanimated/mock
 jest.mock('react-native-reanimated/src/initializers', () => ({
   initializeReanimatedModule: () => {},
 }));
+// Swipe gestures need the native runtime; in tests the row renders as is (Delete stays reachable
+// through its accessibility action).
+jest.mock('react-native-gesture-handler/ReanimatedSwipeable', () => ({
+  __esModule: true,
+  default: ({ children }: { children: unknown }) => children,
+}));

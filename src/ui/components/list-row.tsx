@@ -30,6 +30,10 @@ type ListRowProps = {
   trailing?: ReactNode;
   onPress?: () => void;
   onLongPress?: () => void;
+  /** Picker rows: the current choice (VoiceOver says "selected"). */
+  selected?: boolean;
+  /** Extra left padding, for subcategories. */
+  indent?: number;
   /** Read as one element; defaults to the row's texts in order. */
   accessibilityLabel?: string;
   accessibilityHint?: string;
@@ -51,6 +55,8 @@ export function ListRow({
   trailing,
   onPress,
   onLongPress,
+  selected,
+  indent = 0,
   accessibilityLabel,
   accessibilityHint,
   accessibilityActions,
@@ -60,25 +66,22 @@ export function ListRow({
   const { colors } = useTheme();
   const stacked = useWindowDimensions().fontScale >= ACCESSIBILITY_FONT_SCALE;
   const lines = stacked ? undefined : 1;
-
-  return (
-    <Pressable
-      onPress={onPress}
-      onLongPress={onLongPress}
-      disabled={!onPress && !onLongPress}
-      accessible
-      accessibilityRole={onPress ? 'button' : undefined}
-      accessibilityLabel={accessibilityLabel}
-      accessibilityHint={accessibilityHint}
-      accessibilityActions={accessibilityActions}
-      onAccessibilityAction={onAccessibilityAction}
-      testID={testID}
-      style={({ pressed }) => [
-        styles.row,
-        stacked && styles.rowStacked,
-        pressed && { backgroundColor: colors.fieldBg },
-      ]}
-    >
+  const rowStyle = [
+    styles.row,
+    stacked && styles.rowStacked,
+    indent > 0 && { paddingLeft: spacing.gutter + indent },
+  ];
+  const a11y = {
+    accessible: true,
+    accessibilityState: selected === undefined ? undefined : { selected },
+    accessibilityLabel,
+    accessibilityHint,
+    accessibilityActions,
+    onAccessibilityAction,
+    testID,
+  };
+  const content = (
+    <>
       {leading}
       <View style={styles.middle}>
         <Text numberOfLines={lines} style={[typography.body, { color: colors.textPrimary }]}>
@@ -100,6 +103,26 @@ export function ListRow({
         {stacked && trailing && <View style={styles.trailingStacked}>{trailing}</View>}
       </View>
       {!stacked && trailing}
+    </>
+  );
+
+  // A row without an action is a plain view: a disabled Pressable would read as "dimmed".
+  if (!onPress && !onLongPress) {
+    return (
+      <View {...a11y} style={rowStyle}>
+        {content}
+      </View>
+    );
+  }
+  return (
+    <Pressable
+      {...a11y}
+      onPress={onPress}
+      onLongPress={onLongPress}
+      accessibilityRole={onPress ? 'button' : undefined}
+      style={({ pressed }) => [...rowStyle, pressed && { backgroundColor: colors.fieldBg }]}
+    >
+      {content}
     </Pressable>
   );
 }

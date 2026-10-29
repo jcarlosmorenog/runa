@@ -1,0 +1,33 @@
+appId: com.cmoreno-9930.runa
+name: S2 - Track a food expense
+---
+# Notion page 6, S2: 250 MXN at Tacos El Güero, paid from BBVA Débito, category Food.
+- runFlow: ../subflows/launch.yaml
+- extendedWaitUntil:
+    visible:
+      id: home-mark
+    timeout: 60000
+- assertVisible: 'Paid from, BBVA Débito'
+- tapOn:
+    id: amount
+- inputText: '250'
+- tapOn:
+    id: pick-category
+- tapOn:
+    id: category-Food
+- assertVisible: 'Category, Food'
+- tapOn:
+    id: description
+- inputText: Tacos El Güero
+- tapOn:
+    id: add-entry
+- assertVisible: Expense added
+# A row is one VoiceOver element, so it is matched by its spoken label.
+- assertVisible:
+    id: entry-1
+    text: 'Expense, Tacos El Güero, Food, BBVA Débito, -250.00 Mexican pesos'
+- assertVisible: '.*1 entry'
+- assertVisible:
+    id: net-balance
+    text: 'Net balance from .*: -250.00 Mexican pesos'
+- takeScreenshot: s2-food-expense
