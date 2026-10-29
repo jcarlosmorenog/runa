@@ -16,7 +16,7 @@ export type SeedCategory = {
 
 // R11 seed list (Flow 1 final mock, setup step 3). Parents come before their subcategories.
 // Icons are Lucide names (kebab-case; Notion decision 2026-10-25).
-// Colors are ui/tokens keys (palette from Runa_v1.pen in M1.1 step 4).
+// Colors are ui/tokens categoryColors keys, as in the Flow 7 mocks (Runa_v1.pen).
 export const SEED_CATEGORIES: readonly SeedCategory[] = [
   // Expenses
   {
@@ -104,7 +104,7 @@ export const SEED_CATEGORIES: readonly SeedCategory[] = [
     type: 'income',
     names: { en: 'Freelance', 'es-MX': 'Freelance' },
     icon: 'briefcase',
-    color: 'blue',
+    color: 'teal',
   },
   {
     key: 'refunds',
@@ -118,7 +118,7 @@ export const SEED_CATEGORIES: readonly SeedCategory[] = [
     type: 'income',
     names: { en: 'Interest earned', 'es-MX': 'Intereses ganados' },
     icon: 'hand-coins',
-    color: 'indigo',
+    color: 'purple',
   },
   {
     key: 'other_income',
