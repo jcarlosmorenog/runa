@@ -17,7 +17,7 @@ export type Category = {
   readonly type: CategoryType;
   /** One level of subcategories only. */
   readonly parentId: string | null;
-  /** SF Symbol name. */
+  /** Lucide icon name (ADR-0002). */
   readonly icon: string;
   /** Color token key from ui/tokens, never a literal color. */
   readonly color: string;
