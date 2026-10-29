@@ -74,10 +74,19 @@ export class InMemoryCategoryRepository implements CategoryReader, CategoryWrite
 
 export class InMemoryTransactionRepository implements TransactionReader, TransactionWriter {
   private readonly rows = new Map<string, Transaction>();
+  private readonly deleted = new Set<string>();
   private lastSeq = 0;
 
   async getTransaction(id: string) {
-    return this.rows.get(id) ?? null;
+    return this.deleted.has(id) ? null : (this.rows.get(id) ?? null);
+  }
+
+  async deleteTransaction(id: string) {
+    if (this.rows.has(id)) this.deleted.add(id);
+  }
+
+  async restoreTransaction(id: string) {
+    this.deleted.delete(id);
   }
 
   async saveTransaction(transaction: Transaction) {

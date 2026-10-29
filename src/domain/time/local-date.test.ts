@@ -1,4 +1,4 @@
-import { localDate } from './local-date';
+import { addDays, dateParts, firstOfMonth, localDate } from './local-date';
 
 describe('localDate', () => {
   test.each(['2026-10-05', '2028-02-29', '2026-12-31'])('accepts %s', (value) => {
@@ -11,4 +11,17 @@ describe('localDate', () => {
       expect(() => localDate(value)).toThrow(expect.objectContaining({ code: 'invalid_date' }));
     },
   );
+});
+
+describe('date arithmetic', () => {
+  test('addDays crosses months, years and leap days', () => {
+    expect(addDays(localDate('2026-10-31'), 1)).toBe('2026-11-01');
+    expect(addDays(localDate('2026-01-01'), -1)).toBe('2025-12-31');
+    expect(addDays(localDate('2028-02-28'), 1)).toBe('2028-02-29');
+  });
+
+  test('firstOfMonth and dateParts', () => {
+    expect(firstOfMonth(localDate('2026-10-14'))).toBe('2026-10-01');
+    expect(dateParts(localDate('2026-10-14'))).toEqual({ year: 2026, month: 10, day: 14 });
+  });
 });

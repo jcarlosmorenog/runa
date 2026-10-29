@@ -189,5 +189,19 @@ export function describeRepositoryContracts(name: string, create: () => Reposito
     test('returns null for an unknown id', async () => {
       expect(await repos.transactions.getTransaction('nope')).toBeNull();
     });
+
+    test('delete hides it; restore brings it back with the same seq', async () => {
+      const saved = await repos.transactions.saveTransaction(aTransaction(s6()));
+      await repos.transactions.deleteTransaction(saved.id);
+      expect(await repos.transactions.getTransaction(saved.id)).toBeNull();
+
+      await repos.transactions.restoreTransaction(saved.id);
+      expect(await repos.transactions.getTransaction(saved.id)).toEqual(saved);
+    });
+
+    test('delete and restore ignore unknown ids', async () => {
+      await expect(repos.transactions.deleteTransaction('nope')).resolves.toBeUndefined();
+      await expect(repos.transactions.restoreTransaction('nope')).resolves.toBeUndefined();
+    });
   });
 }

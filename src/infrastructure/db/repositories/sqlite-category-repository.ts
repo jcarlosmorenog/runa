@@ -9,6 +9,7 @@ import {
 import { DomainError } from '@/domain/errors';
 import type { CategoryReader, CategoryWriter, Clock } from '@/domain/ports';
 
+import type { ChangeFeed } from '../change-feed';
 import { recordChange } from '../change-log';
 import type { RunaDatabase } from '../database';
 import { categories } from '../schema';
@@ -36,6 +37,7 @@ export class SqliteCategoryRepository implements CategoryReader, CategoryWriter 
   constructor(
     private readonly db: RunaDatabase,
     private readonly clock: Clock,
+    private readonly changes: ChangeFeed,
   ) {}
 
   async getCategory(id: string): Promise<Category | null> {
@@ -85,6 +87,7 @@ export class SqliteCategoryRepository implements CategoryReader, CategoryWriter 
       }
       throw error;
     }
+    this.changes.notify();
   }
 
   private findOne(condition: ReturnType<typeof eq>): Category | null {

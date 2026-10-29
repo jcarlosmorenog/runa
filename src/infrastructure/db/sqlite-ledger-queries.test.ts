@@ -1,0 +1,184 @@
+import { buildTransaction } from '@/domain/ledger';
+import type { Money } from '@/domain/money';
+import { type LocalDate, localDate } from '@/domain/time';
+import { FakeClock } from '@/testing/fakes/fake-clock';
+import { SequentialIds } from '@/testing/fakes/sequential-ids';
+import {
+  ACCOUNTS,
+  CATEGORIES,
+  SCENARIO_ACCOUNTS,
+  SCENARIO_CATEGORIES,
+  aCategory,
+  aTransaction,
+  mxn,
+  usd,
+} from '@/testing/fixtures';
+import { createTestDatabase } from '@/testing/sqlite-test-database';
+
+import { createSqliteRepositories } from '.';
+import { fxRates } from './schema';
+
+const TODAY = localDate('2026-10-14');
+
+async function setup() {
+  const db = createTestDatabase();
+  const repos = createSqliteRepositories(db, {
+    clock: new FakeClock(),
+    ids: new SequentialIds('id'),
+  });
+  for (const account of SCENARIO_ACCOUNTS) await repos.accounts.saveAccount(account);
+  for (const category of SCENARIO_CATEGORIES) await repos.categories.saveCategory(category);
+  await repos.categories.saveCategory(
+    aCategory({ id: 'cat-refunds', name: 'Refunds', type: 'income' }),
+  );
+
+  let count = 0;
+  const record = ({
+    kind = 'expense',
+    accountId = ACCOUNTS.bbva,
+    categoryId = CATEGORIES.food,
+    amount = mxn(250),
+    description = '',
+    day = TODAY,
+  }: Partial<{
+    kind: 'expense' | 'income';
+    accountId: string;
+    categoryId: string;
+    amount: Money;
+    description: string;
+    day: LocalDate;
+  }> = {}) => {
+    count += 1; // each entry a minute later
+    return repos.transactions.saveTransaction(
+      aTransaction(buildTransaction(kind, { accountId, categoryId, amount }), {
+        id: `txn-${count}`,
+        occurredOn: day,
+        occurredAt: Date.parse(`${day}T12:00:00Z`) + count * 60_000,
+        status: day > TODAY ? 'scheduled' : 'cleared',
+        description,
+      }),
+    );
+  };
+  return { db, repos, record };
+}
+
+describe('SqliteLedgerQueries', () => {
+  test('dayEntries: the day’s expenses and income, newest first, signed by account', async () => {
+    const { repos, record } = await setup();
+    await record({ description: 'Tacos El Güero' });
+    await record({
+      kind: 'income',
+      accountId: ACCOUNTS.wiseUsd,
+      categoryId: CATEGORIES.salary,
+      amount: usd(1200),
+    });
+    await record({ day: localDate('2026-10-13') });
+
+    const entries = await repos.ledger.dayEntries(TODAY).get();
+    expect(entries.map((e) => [e.kind, e.amount, e.account.name, e.category?.name])).toEqual([
+      ['income', usd(1200), 'Wise', 'Salary'],
+      ['expense', mxn(-250), 'BBVA Débito', 'Food'],
+    ]);
+    expect(entries[1]).toMatchObject({
+      description: 'Tacos El Güero',
+      status: 'cleared',
+      category: { icon: 'utensils', color: 'orange' },
+    });
+  });
+
+  test('dayEntries leaves out deleted entries', async () => {
+    const { repos, record } = await setup();
+    const saved = await record();
+    await repos.transactions.deleteTransaction(saved.id);
+    expect(await repos.ledger.dayEntries(TODAY).get()).toEqual([]);
+  });
+
+  test('monthToDate: 1st of the month to the day, scheduled and other months excluded', async () => {
+    const { repos, record } = await setup();
+    await record({ amount: mxn('18642.35') });
+    await record({ kind: 'income', categoryId: CATEGORIES.salary, amount: mxn(44200) });
+    await record({ kind: 'income', categoryId: 'cat-refunds', amount: mxn(100) });
+    await record({ day: localDate('2026-09-30'), amount: mxn(999) });
+    await record({ day: localDate('2026-10-20'), amount: mxn(999) }); // scheduled
+
+    expect(await repos.ledger.monthToDate(TODAY).get()).toEqual({
+      from: '2026-10-01',
+      to: '2026-10-14',
+      income: mxn(44300),
+      expenses: mxn('18642.35'),
+      net: mxn('25657.65'),
+      approximate: false,
+    });
+  });
+
+  test('monthToDate converts USD with the latest rate and marks it approximate', async () => {
+    const { db, repos, record } = await setup();
+    db.insert(fxRates)
+      .values({
+        date: '2026-10-10',
+        base: 'USD',
+        quote: 'MXN',
+        rate: '18.5',
+        source: 'banxico',
+        updatedAt: 0,
+      })
+      .run();
+    await record({
+      kind: 'income',
+      accountId: ACCOUNTS.wiseUsd,
+      categoryId: CATEGORIES.salary,
+      amount: usd(3500),
+    });
+    expect(await repos.ledger.monthToDate(TODAY).get()).toMatchObject({
+      income: mxn(64750),
+      approximate: true,
+    });
+  });
+
+  test('observe re-runs after every write', async () => {
+    const { repos, record } = await setup();
+    const seen: number[] = [];
+    const stop = repos.ledger.dayEntries(TODAY).observe((entries) => seen.push(entries.length));
+
+    const saved = await record();
+    await record();
+    await repos.transactions.deleteTransaction(saved.id);
+    stop();
+    await record();
+
+    expect(seen).toEqual([1, 2, 1]);
+  });
+
+  test('accountBalances: open accounts with cleared and pending postings', async () => {
+    const { repos, record } = await setup();
+    await record({ amount: mxn(250) });
+    await record({ day: localDate('2026-10-20'), amount: mxn(999) }); // scheduled
+    const balances = await repos.ledger.accountBalances().get();
+    expect(balances.map((b) => [b.account.id, b.balance])).toEqual([
+      [ACCOUNTS.bbva, mxn(-250)],
+      [ACCOUNTS.cash, mxn(0)],
+      [ACCOUNTS.wiseUsd, usd(0)],
+    ]);
+  });
+
+  test('recentCategoryIds and lastUsedAccountId follow the latest entries', async () => {
+    const { repos, record } = await setup();
+    expect(await repos.ledger.lastUsedAccountId().get()).toBeNull();
+
+    await record({ kind: 'income', categoryId: 'cat-refunds' });
+    await record({ kind: 'income', categoryId: CATEGORIES.salary, accountId: ACCOUNTS.cash });
+
+    expect(await repos.ledger.recentCategoryIds('income', 5).get()).toEqual([
+      CATEGORIES.salary,
+      'cat-refunds',
+    ]);
+    expect(await repos.ledger.recentCategoryIds('expense', 5).get()).toEqual([]);
+    expect(await repos.ledger.lastUsedAccountId().get()).toBe(ACCOUNTS.cash);
+  });
+});
+
+test('the same arguments return the same query object', async () => {
+  const { repos } = await setup();
+  expect(repos.ledger.dayEntries(TODAY)).toBe(repos.ledger.dayEntries(localDate('2026-10-14')));
+  expect(repos.ledger.dayEntries(TODAY)).not.toBe(repos.ledger.dayEntries(localDate('2026-10-13')));
+});

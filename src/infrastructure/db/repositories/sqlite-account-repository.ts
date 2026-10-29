@@ -4,6 +4,7 @@ import type { Account } from '@/domain/accounts';
 import { currency } from '@/domain/money';
 import type { AccountReader, AccountWriter, Clock } from '@/domain/ports';
 
+import type { ChangeFeed } from '../change-feed';
 import { recordChange } from '../change-log';
 import type { RunaDatabase } from '../database';
 import { accounts } from '../schema';
@@ -27,6 +28,7 @@ export class SqliteAccountRepository implements AccountReader, AccountWriter {
   constructor(
     private readonly db: RunaDatabase,
     private readonly clock: Clock,
+    private readonly changes: ChangeFeed,
   ) {}
 
   async getAccount(id: string): Promise<Account | null> {
@@ -59,5 +61,6 @@ export class SqliteAccountRepository implements AccountReader, AccountWriter {
         .run();
       recordChange(tx, 'account', id, 'upsert', now);
     });
+    this.changes.notify();
   }
 }

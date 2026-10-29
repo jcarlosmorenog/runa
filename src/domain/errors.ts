@@ -9,7 +9,9 @@ export type DomainErrorCode =
   | 'unbalanced'
   | 'invalid_date'
   | 'invalid_name'
-  | 'duplicate_name';
+  | 'duplicate_name'
+  | 'unknown_account'
+  | 'invalid_category';
 
 export class DomainError extends Error {
   constructor(

@@ -14,6 +14,7 @@ import { type FxRate, currency, money } from '@/domain/money';
 import type { Clock, IdGenerator, TransactionReader, TransactionWriter } from '@/domain/ports';
 import { localDate } from '@/domain/time';
 
+import type { ChangeFeed } from '../change-feed';
 import { recordChange } from '../change-log';
 import type { RunaDatabase } from '../database';
 import { postings, transactions } from '../schema';
@@ -68,6 +69,7 @@ export class SqliteTransactionRepository implements TransactionReader, Transacti
     private readonly db: RunaDatabase,
     private readonly clock: Clock,
     private readonly ids: IdGenerator,
+    private readonly changes: ChangeFeed,
   ) {}
 
   async getTransaction(id: string): Promise<Transaction | null> {
@@ -134,6 +136,34 @@ export class SqliteTransactionRepository implements TransactionReader, Transacti
       return seq;
     });
 
+    this.changes.notify();
     return { ...transaction, seq };
+  }
+
+  async deleteTransaction(id: string): Promise<void> {
+    this.setDeleted(id, this.clock.now());
+  }
+
+  async restoreTransaction(id: string): Promise<void> {
+    this.setDeleted(id, null);
+  }
+
+  private setDeleted(id: string, deletedAt: number | null): void {
+    const now = this.clock.now();
+    const changed = this.db.transaction((tx) => {
+      const row = tx
+        .select({ deletedAt: transactions.deletedAt })
+        .from(transactions)
+        .where(eq(transactions.id, id))
+        .get();
+      if (!row || (row.deletedAt === null) === (deletedAt === null)) return false;
+      tx.update(transactions)
+        .set({ deletedAt, updatedAt: now })
+        .where(eq(transactions.id, id))
+        .run();
+      recordChange(tx, 'transaction', id, deletedAt === null ? 'upsert' : 'delete', now);
+      return true;
+    });
+    if (changed) this.changes.notify();
   }
 }

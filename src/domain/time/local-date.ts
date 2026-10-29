@@ -14,3 +14,19 @@ export function localDate(value: string): LocalDate {
   }
   return value as LocalDate;
 }
+
+/** Year, month (1–12) and day of a LocalDate. */
+export function dateParts(day: LocalDate): { year: number; month: number; day: number } {
+  const [year, month, date] = day.split('-').map(Number) as [number, number, number];
+  return { year, month, day: date };
+}
+
+export function addDays(day: LocalDate, days: number): LocalDate {
+  const { year, month, day: date } = dateParts(day);
+  return new Date(Date.UTC(year, month - 1, date + days)).toISOString().slice(0, 10) as LocalDate;
+}
+
+/** The 1st of the day's month: where Net balance starts (R8). */
+export function firstOfMonth(day: LocalDate): LocalDate {
+  return `${day.slice(0, 8)}01` as LocalDate;
+}
