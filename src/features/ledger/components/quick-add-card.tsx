@@ -16,23 +16,61 @@ import {
 } from '@/ui';
 
 import { useQuickAdd } from '../hooks/use-quick-add';
+import { useTransferForm } from '../hooks/use-transfer-form';
 import type { EntryKind } from '../state/ledger-store';
+import { TransferFields } from './transfer-fields';
 
 const DESCRIPTION_MAX = 80;
 
-/** Flow 2 B, inline on the Ledger: amount + account + category → Add. Transfer joins with Flow 3. */
+/** Flow 2 B + Flow 3, inline on the Ledger: Expense · Income · Transfer. */
 export function QuickAddCard() {
   const { colors } = useTheme();
   const { t } = useT();
-  const { draft, account, canAdd, buttonLabel, scheduleNote, add } = useQuickAdd();
+  const entry = useQuickAdd();
+  const transfer = useTransferForm();
+  const { draft } = entry;
+  const isTransfer = draft.kind === 'transfer';
+  const form = isTransfer ? transfer : entry;
   const kinds: { value: EntryKind; label: string }[] = [
     { value: 'expense', label: t('quickAdd.expense') },
     { value: 'income', label: t('quickAdd.income') },
+    { value: 'transfer', label: t('quickAdd.transfer') },
   ];
 
   return (
     <Surface testID="quick-add">
       <SegmentedControl options={kinds} value={draft.kind} onChange={draft.setKind} testID="kind" />
+      {isTransfer ? <TransferFields form={transfer} /> : <EntryFields />}
+      <TextField
+        value={draft.description}
+        onChangeText={draft.setDescription}
+        placeholder={t('quickAdd.description')}
+        icon="text-align-start"
+        maxLength={DESCRIPTION_MAX}
+        testID="description"
+      />
+      {form.scheduleNote && (
+        <Text style={[typography.subhead, { color: colors.textSecondary }]}>
+          {form.scheduleNote}
+        </Text>
+      )}
+      <Button
+        label={form.buttonLabel}
+        icon={isTransfer ? 'arrow-left-right' : 'plus'}
+        disabled={!form.canAdd}
+        onPress={form.add}
+        testID="add-entry"
+      />
+    </Surface>
+  );
+}
+
+/** Expense / Income (Flow 2 B): amount, account, category. */
+function EntryFields() {
+  const { t } = useT();
+  const { draft, account } = useQuickAdd();
+  return (
+    <>
       {account && (
         <AmountInput
           value={draft.amountText}
@@ -50,7 +88,7 @@ export function QuickAddCard() {
           leading={
             account && <CategoryIcon icon={account.icon} color={account.color} size="tiny" />
           }
-          onPress={() => router.push('/pick-account')}
+          onPress={() => router.push({ pathname: '/pick-account', params: { side: 'from' } })}
           testID="pick-account"
         />
         <PickerField
@@ -66,19 +104,7 @@ export function QuickAddCard() {
           testID="pick-category"
         />
       </View>
-      <TextField
-        value={draft.description}
-        onChangeText={draft.setDescription}
-        placeholder={t('quickAdd.description')}
-        icon="text-align-start"
-        maxLength={DESCRIPTION_MAX}
-        testID="description"
-      />
-      {scheduleNote && (
-        <Text style={[typography.subhead, { color: colors.textSecondary }]}>{scheduleNote}</Text>
-      )}
-      <Button label={buttonLabel} icon="plus" disabled={!canAdd} onPress={add} testID="add-entry" />
-    </Surface>
+    </>
   );
 }
 

@@ -2,7 +2,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Swipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 
 import type { DayEntry } from '@/domain/ports';
-import { spokenAmount } from '@/shared/format';
+import { displayRate } from '@/domain/money';
+import { formatAmount, spokenAmount } from '@/shared/format';
 import { useHideAmounts } from '@/shared/hide-amounts';
 import { useT } from '@/shared/i18n';
 import {
@@ -16,34 +17,22 @@ import {
   useTheme,
 } from '@/ui';
 
+type Translate = ReturnType<typeof useT>['t'];
+
 type EntryRowProps = {
   entry: DayEntry;
   onDelete: (entry: DayEntry) => void;
 };
 
-/** Flow 2 C: icon, title, route, badges, signed amount in the account's currency. Swipe ← Delete. */
+/** One day-list row (Flow 2 C, Flow 3 D). Swipe ← or the VoiceOver action deletes it. */
 export function EntryRow({ entry, onDelete }: EntryRowProps) {
   const { colors } = useTheme();
   const { t, language } = useT();
   const hidden = useHideAmounts((s) => s.hidden);
-
-  const categoryName = entry.category?.name ?? t('ledger.uncategorized');
-  const title = entry.description || categoryName;
-  const route =
-    entry.kind === 'income'
-      ? `${categoryName} → ${entry.account.name}`
-      : `${entry.account.name} → ${categoryName}`;
+  const row = entry.toAccount ? moveRow(entry, t) : entryRow(entry, t);
   const scheduled = entry.status === 'scheduled';
-
-  // Read as words, not arrows: "Expense, Tacos El Güero, Food, BBVA Débito, -250.00 Mexican pesos".
-  const details = [title, title === categoryName ? null : categoryName, entry.account.name]
-    .filter(Boolean)
-    .join(', ');
-  const label = t(scheduled ? 'ledger.rowScheduledA11y' : 'ledger.rowA11y', {
-    type: t(entry.kind === 'income' ? 'quickAdd.income' : 'quickAdd.expense'),
-    details,
-    amount: hidden ? t('amount.hidden') : spokenAmount(entry.amount, language),
-  });
+  const spoken = (money: DayEntry['amount']) =>
+    hidden ? t('amount.hidden') : spokenAmount(money, language);
 
   return (
     <Swipeable
@@ -61,18 +50,40 @@ export function EntryRow({ entry, onDelete }: EntryRowProps) {
       {/* Opaque, so the Delete action stays hidden until the row is swiped. */}
       <View style={{ backgroundColor: colors.surface }}>
         <ListRow
-          title={title}
-          subtitle={route}
-          leading={
-            entry.category ? (
-              <CategoryIcon icon={entry.category.icon} color={entry.category.color} />
-            ) : (
-              <DirectionIcon direction={entry.amount.amountMinor < 0 ? 'out' : 'in'} />
-            )
+          title={row.title}
+          subtitle={row.route}
+          leading={row.leading}
+          badges={
+            scheduled || entry.fee ? (
+              <>
+                {entry.fee && (
+                  <Badge
+                    tone="expense"
+                    label={t('ledger.feeBadge', {
+                      amount: formatAmount(entry.fee, 'negativeOnly'),
+                    })}
+                  />
+                )}
+                {scheduled && <Badge label={t('ledger.scheduled')} icon="clock" />}
+              </>
+            ) : undefined
           }
-          badges={scheduled ? <Badge label={t('ledger.scheduled')} icon="clock" /> : undefined}
-          trailing={<AmountText value={entry.amount} code="below" />}
-          accessibilityLabel={label}
+          trailing={
+            <AmountText
+              value={entry.amount}
+              code="below"
+              // Moves are neither income nor expense: neutral and unsigned (Flow 3 D).
+              colored={!entry.toAccount}
+              sign={entry.toAccount ? 'negativeOnly' : 'exceptZero'}
+            />
+          }
+          accessibilityLabel={[
+            row.a11y(spoken(entry.amount)),
+            entry.fee && t('ledger.feeA11y', { amount: spoken(entry.fee) }),
+            scheduled && t('ledger.scheduled'),
+          ]
+            .filter(Boolean)
+            .join(', ')}
           accessibilityActions={[{ name: 'delete', label: t('ledger.delete') }]}
           onAccessibilityAction={(event) => {
             if (event.nativeEvent.actionName === 'delete') onDelete(entry);
@@ -82,6 +93,56 @@ export function EntryRow({ entry, onDelete }: EntryRowProps) {
       </View>
     </Swipeable>
   );
+}
+
+/** Expense / income: category icon (or direction arrow), Account → Category or the reverse. */
+function entryRow(entry: DayEntry, t: Translate) {
+  const categoryName = entry.category?.name ?? t('ledger.uncategorized');
+  const title = entry.description || categoryName;
+  // Read as words, not arrows: "Expense, Tacos El Güero, Food, BBVA Débito, -250.00 Mexican pesos".
+  const details = [title, title === categoryName ? null : categoryName, entry.account.name]
+    .filter(Boolean)
+    .join(', ');
+  return {
+    title,
+    route:
+      entry.kind === 'income'
+        ? `${categoryName} → ${entry.account.name}`
+        : `${entry.account.name} → ${categoryName}`,
+    leading: entry.category ? (
+      <CategoryIcon icon={entry.category.icon} color={entry.category.color} />
+    ) : (
+      <DirectionIcon direction={entry.amount.amountMinor < 0 ? 'out' : 'in'} />
+    ),
+    a11y: (amount: string) =>
+      t('ledger.rowA11y', {
+        type: t(entry.kind === 'income' ? 'quickAdd.income' : 'quickAdd.expense'),
+        details,
+        amount,
+      }),
+  };
+}
+
+/** Transfer, card payment, exchange: label icon, From → To (+ sent @ rate on an exchange). */
+function moveRow(entry: DayEntry, t: Translate) {
+  const labelName = entry.category?.name ?? t('ledger.transfer');
+  const to = entry.toAccount?.name ?? '';
+  const exchange =
+    entry.sent && entry.fxRate
+      ? ` · ${formatAmount(entry.sent, 'negativeOnly')} ${entry.sent.currency} @ ${displayRate(entry.fxRate)}`
+      : '';
+  return {
+    title: entry.description || labelName,
+    route: `${entry.account.name} → ${to}${exchange}`,
+    leading: (
+      <CategoryIcon
+        icon={entry.category?.icon ?? 'arrow-left-right'}
+        color={entry.category?.color ?? 'gray'}
+      />
+    ),
+    a11y: (amount: string) =>
+      t('ledger.moveA11y', { type: labelName, from: entry.account.name, to, amount }),
+  };
 }
 
 type DeleteActionProps = {

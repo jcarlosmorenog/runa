@@ -75,7 +75,9 @@ describe('Ledger · quick add (Flow 2 B, S2)', () => {
 
   test('a future day schedules instead of adding (R4)', async () => {
     const user = userEvent.setup();
-    await renderLedger(await createTestServices(new FakeCalendar(localDate('2026-10-14'))));
+    await renderLedger(
+      await createTestServices({ calendar: new FakeCalendar(localDate('2026-10-14')) }),
+    );
 
     await user.press(await screen.findByRole('button', { name: 'Next day' }));
     expect(screen.getByText('Will be scheduled for 15 Oct.')).toBeOnTheScreen();

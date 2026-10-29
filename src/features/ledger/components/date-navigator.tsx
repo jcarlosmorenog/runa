@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { formatDay, formatWeekday } from '@/shared/format';
 import { useT } from '@/shared/i18n';
-import { Icon, MIN_TOUCH_TARGET, spacing, typography, useTheme } from '@/ui';
+import { Icon, RoundIconButton, spacing, typography, useTheme } from '@/ui';
 
 import { useLedgerDay } from '../hooks/use-ledger-day';
 
@@ -16,7 +16,7 @@ export function DateNavigator() {
   return (
     <View style={styles.row}>
       <View style={styles.side}>
-        <RoundButton
+        <RoundIconButton
           icon="chevron-left"
           label={t('ledger.previousDay')}
           onPress={previous}
@@ -46,7 +46,7 @@ export function DateNavigator() {
             <Text style={[styles.todayLabel, { color: colors.accent }]}>{t('ledger.today')}</Text>
           </Pressable>
         )}
-        <RoundButton
+        <RoundIconButton
           icon="chevron-right"
           label={t('ledger.nextDay')}
           onPress={next}
@@ -54,29 +54,6 @@ export function DateNavigator() {
         />
       </View>
     </View>
-  );
-}
-
-type RoundButtonProps = {
-  icon: 'chevron-left' | 'chevron-right';
-  label: string;
-  onPress: () => void;
-  testID: string;
-};
-
-function RoundButton({ icon, label, onPress, testID }: RoundButtonProps) {
-  const { colors } = useTheme();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      hitSlop={(MIN_TOUCH_TARGET - 36) / 2}
-      onPress={onPress}
-      testID={testID}
-      style={[styles.round, { backgroundColor: colors.surface }]}
-    >
-      <Icon name={icon} size={22} color={colors.textPrimary} />
-    </Pressable>
   );
 }
 
@@ -99,13 +76,6 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     gap: 1,
-  },
-  round: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   todayPill: {
     flexDirection: 'row',

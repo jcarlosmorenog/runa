@@ -1,5 +1,5 @@
 import { currency } from './currency';
-import { convert, deriveRate } from './fx-rate';
+import { convert, deriveRate, displayRate, invertRate, orientRate, percentApart } from './fx-rate';
 import { money } from './money';
 
 const MXN = currency('MXN');
@@ -53,5 +53,27 @@ describe('convert', () => {
     expect(() => convert(money(100, MXN), { base: USD, quote: MXN, rate: '18.42' })).toThrow(
       expect.objectContaining({ code: 'currency_mismatch' }),
     );
+  });
+});
+
+describe('rate display helpers', () => {
+  const usdMxn = { base: currency('USD'), quote: currency('MXN'), rate: '18.42' };
+
+  test('invert and orient', () => {
+    expect(invertRate(usdMxn)).toEqual({ base: 'MXN', quote: 'USD', rate: '0.0542888165038' });
+    expect(orientRate(invertRate(usdMxn), currency('USD')).rate).toBe('18.42');
+    expect(orientRate(usdMxn, currency('USD'))).toBe(usdMxn);
+  });
+
+  test('display keeps 2 decimals at or above 1, up to 4 below', () => {
+    expect(displayRate(usdMxn)).toBe('18.42');
+    expect(displayRate({ ...usdMxn, rate: '18.5' })).toBe('18.50');
+    expect(displayRate(invertRate(usdMxn))).toBe('0.0543');
+  });
+
+  test('percentApart compares either direction', () => {
+    const banxico = { base: currency('USD'), quote: currency('MXN'), rate: '18.55' };
+    expect(percentApart(usdMxn, banxico)).toBe(1);
+    expect(percentApart({ ...usdMxn, rate: '17.2' }, invertRate(banxico))).toBe(7);
   });
 });

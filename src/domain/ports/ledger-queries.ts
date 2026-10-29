@@ -1,7 +1,7 @@
 import type { Account } from '../accounts/account';
-import type { Category } from '../categories/category';
-import type { TransactionKind, TransactionStatus } from '../ledger/transaction';
-import type { Money } from '../money';
+import type { Category, CategoryType } from '../categories/category';
+import type { DayEntry } from '../ledger/day-entry';
+import type { CurrencyCode, FxRate, Money } from '../money';
 import type { LocalDate } from '../time/local-date';
 
 export type Unsubscribe = () => void;
@@ -11,21 +11,6 @@ export interface Query<T> {
   get(): Promise<T>;
   observe(listener: (value: T) => void): Unsubscribe;
 }
-
-/** One row of the Ledger day list (Flow 2 C). */
-export type DayEntry = {
-  readonly id: string;
-  readonly seq: number;
-  readonly kind: TransactionKind;
-  readonly status: TransactionStatus;
-  readonly occurredAt: number;
-  readonly description: string;
-  /** In the account's own currency, signed from the account's side: money out is negative. */
-  readonly amount: Money;
-  readonly account: Pick<Account, 'id' | 'name'>;
-  /** null = Uncategorized (its category was deleted). */
-  readonly category: Pick<Category, 'id' | 'name' | 'icon' | 'color'> | null;
-};
 
 /** The Net balance card (R8): the 1st of the month through the selected day, in the base currency. */
 export type MonthToDate = {
@@ -50,13 +35,24 @@ export type AccountBalance = {
  * return the same Query object for the same arguments (safe to call during render).
  */
 export interface LedgerQueries {
-  /** Expenses and income on a day, newest first. Transfers join with Flow 3. */
+  /** Expenses, income and moves between accounts on a day, newest first. */
   dayEntries(day: LocalDate): Query<DayEntry[]>;
   monthToDate(day: LocalDate): Query<MonthToDate>;
+  /** Visible categories of a type, in list order (pickers, the transfer label). */
+  categories(type: CategoryType): Query<Category[]>;
   /** Open accounts in list order, with their balances. */
   accountBalances(): Query<AccountBalance[]>;
   /** Most recently used categories of a type, latest first (category picker "Recent"). */
   recentCategoryIds(type: 'expense' | 'income', limit: number): Query<string[]>;
   /** The account of the latest manual expense or income: quick add preselects it. */
   lastUsedAccountId(): Query<string | null>;
+  /** Where this account last sent money: the transfer form's default To (Flow 3 A). */
+  lastTransferTargetId(fromAccountId: string): Query<string | null>;
+  /** Newest cached Banxico rate between two currencies, either direction; null offline-only. */
+  referenceRate(base: CurrencyCode, quote: CurrencyCode): Query<ReferenceRate | null>;
 }
+
+/** A cached reference rate and the day it is for. */
+export type ReferenceRate = FxRate & { readonly date: LocalDate };
+
+export type { DayEntry };

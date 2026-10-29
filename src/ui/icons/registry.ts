@@ -1,6 +1,7 @@
 import type { LucideIcon } from 'lucide-react-native';
 import ArrowDownLeft from 'lucide-react-native/icons/arrow-down-left';
 import ArrowLeftRight from 'lucide-react-native/icons/arrow-left-right';
+import ArrowUpDown from 'lucide-react-native/icons/arrow-up-down';
 import ArrowUpRight from 'lucide-react-native/icons/arrow-up-right';
 import Banknote from 'lucide-react-native/icons/banknote';
 import Briefcase from 'lucide-react-native/icons/briefcase';
@@ -14,11 +15,14 @@ import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import CircleAlert from 'lucide-react-native/icons/circle-alert';
 import CircleCheck from 'lucide-react-native/icons/circle-check';
 import CircleDollarSign from 'lucide-react-native/icons/circle-dollar-sign';
+import CirclePlus from 'lucide-react-native/icons/circle-plus';
+import CircleX from 'lucide-react-native/icons/circle-x';
 import Clock from 'lucide-react-native/icons/clock';
 import CreditCard from 'lucide-react-native/icons/credit-card';
 import Globe from 'lucide-react-native/icons/globe';
 import HandCoins from 'lucide-react-native/icons/hand-coins';
 import House from 'lucide-react-native/icons/house';
+import Info from 'lucide-react-native/icons/info';
 import Landmark from 'lucide-react-native/icons/landmark';
 import Leaf from 'lucide-react-native/icons/leaf';
 import Percent from 'lucide-react-native/icons/percent';
@@ -37,6 +41,7 @@ import Tag from 'lucide-react-native/icons/tag';
 import TagX from 'lucide-react-native/icons/tag-x';
 import TextAlignStart from 'lucide-react-native/icons/text-align-start';
 import Trash from 'lucide-react-native/icons/trash';
+import TriangleAlert from 'lucide-react-native/icons/triangle-alert';
 import Undo2 from 'lucide-react-native/icons/undo-2';
 import Utensils from 'lucide-react-native/icons/utensils';
 import Wallet from 'lucide-react-native/icons/wallet';
@@ -47,6 +52,7 @@ import Wrench from 'lucide-react-native/icons/wrench';
 export const icons = {
   'arrow-down-left': ArrowDownLeft,
   'arrow-left-right': ArrowLeftRight,
+  'arrow-up-down': ArrowUpDown,
   'arrow-up-right': ArrowUpRight,
   banknote: Banknote,
   briefcase: Briefcase,
@@ -60,11 +66,14 @@ export const icons = {
   'circle-alert': CircleAlert,
   'circle-check': CircleCheck,
   'circle-dollar-sign': CircleDollarSign,
+  'circle-plus': CirclePlus,
+  'circle-x': CircleX,
   clock: Clock,
   'credit-card': CreditCard,
   globe: Globe,
   'hand-coins': HandCoins,
   house: House,
+  info: Info,
   landmark: Landmark,
   leaf: Leaf,
   percent: Percent,
@@ -83,6 +92,7 @@ export const icons = {
   'tag-x': TagX,
   'text-align-start': TextAlignStart,
   trash: Trash,
+  'triangle-alert': TriangleAlert,
   'undo-2': Undo2,
   utensils: Utensils,
   wallet: Wallet,

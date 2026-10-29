@@ -1,7 +1,9 @@
 import {
   type RecordEntryInput,
+  type RecordTransferInput,
   deleteEntry,
   recordEntry,
+  recordTransfer,
   restoreEntry,
 } from '@/application/ledger';
 import type { Transaction } from '@/domain/ledger';
@@ -24,6 +26,7 @@ export type Services = {
   readonly categories: CategoryReader;
   readonly calendar: LocalCalendar;
   recordEntry(input: RecordEntryInput): Promise<Transaction>;
+  recordTransfer(input: RecordTransferInput): Promise<Transaction>;
   deleteEntry(id: string): Promise<void>;
   restoreEntry(id: string): Promise<void>;
 };
@@ -46,6 +49,7 @@ export function bindServices(
     categories: repos.categories,
     calendar,
     recordEntry: (input) => recordEntry({ ...repos, ids, calendar }, input),
+    recordTransfer: (input) => recordTransfer({ ...repos, ids, calendar }, input),
     deleteEntry: (id) => deleteEntry(repos, id),
     restoreEntry: (id) => restoreEntry(repos, id),
   };

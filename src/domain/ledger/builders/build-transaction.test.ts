@@ -181,3 +181,18 @@ describe('buildTransaction: validation', () => {
     );
   });
 });
+
+describe('buildTransaction: card payment (S7)', () => {
+  test('BBVA −32,480 · Card +32,480, kind card_payment', () => {
+    const draft = buildTransaction('card_payment', {
+      fromAccountId: ACCOUNTS.bbva,
+      toAccountId: 'acc-card',
+      amount: mxn(32480),
+    });
+    expect(draft.kind).toBe('card_payment');
+    expect(draft.postings).toEqual([
+      posting(accountRef(ACCOUNTS.bbva), mxn(-32480)),
+      posting(accountRef('acc-card'), mxn(32480)),
+    ]);
+  });
+});

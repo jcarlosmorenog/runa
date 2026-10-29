@@ -1,0 +1,50 @@
+appId: com.cmoreno-9930.runa
+name: S9 - Exchange USD to MXN
+---
+# Notion page 6, S9: send 1,000 USD from Wise, receive 18,420 MXN in BBVA Débito (rate 18.42).
+- runFlow: ../subflows/launch.yaml
+- extendedWaitUntil:
+    visible:
+      id: home-mark
+    timeout: 60000
+- tapOn:
+    id: kind-transfer
+- tapOn:
+    id: pick-from
+- tapOn:
+    id: account-Wise
+- tapOn:
+    id: pick-to
+- tapOn:
+    id: account-BBVA Débito
+- tapOn:
+    id: send
+- inputText: '1000'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- tapOn:
+    id: receive
+- inputText: '18420'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- assertVisible: '.*1 USD = 18.42 MXN.*'
+- scrollUntilVisible:
+    element: 'Label, Currency exchange'
+- scrollUntilVisible:
+    element:
+      id: add-entry
+- tapOn:
+    id: add-entry
+- assertVisible: Exchange recorded
+- scrollUntilVisible:
+    element:
+      id: entry-1
+- assertVisible:
+    id: entry-1
+    text: 'Currency exchange, Wise to BBVA Débito, 18,420.00 Mexican pesos'
+- scrollUntilVisible:
+    element:
+      id: net-balance
+    direction: UP
+- assertVisible:
+    id: net-balance
+    text: 'Net balance from .*: 0.00 Mexican pesos'
+- takeScreenshot: s9-usd-to-mxn

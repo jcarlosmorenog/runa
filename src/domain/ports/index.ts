@@ -8,6 +8,7 @@ export type {
   LedgerQueries,
   MonthToDate,
   Query,
+  ReferenceRate,
   Unsubscribe,
 } from './ledger-queries';
 export type { LocalCalendar } from './local-calendar';

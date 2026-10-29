@@ -20,6 +20,13 @@ const light = {
   expenseSoft: '#FDECEA',
   /** Not synced dot, Uncategorized row. */
   warning: '#E8890C',
+  /** Exchange rate pill (Flow 3 C). */
+  rateBg: '#E6F6F4',
+  rateText: '#0B6B60',
+  rateTag: '#0F9E8E',
+  /** Amber notes (rate far from Banxico, overpaying). */
+  warningSoft: '#FFF4E5',
+  warningText: '#9A5207',
   toastBg: '#1C1C1E',
   toastText: '#FFFFFF',
   toastIcon: '#4ADE80',
@@ -43,10 +50,15 @@ const dark: ThemeColors = {
   accent: '#2FB457',
   accentSoft: '#12341F',
   onColor: '#FFFFFF',
-  // Not on the pen's dark screens: expenseSoft is a dark red tint, warning is iOS dark orange,
-  // and the toast sits one step above surface so it stands out on black.
+  // Not on the pen's dark screens: expenseSoft, rate*, warningSoft/Text are dark tints of their
+  // light colors, warning is iOS dark orange, the toast sits one step above surface.
   expenseSoft: '#3A1D1B',
   warning: '#FF9F0A',
+  rateBg: '#0F2E2B',
+  rateText: '#7FE0D2',
+  rateTag: '#2EC4B0',
+  warningSoft: '#3A2A12',
+  warningText: '#FFB340',
   toastBg: '#2C2C2E',
   toastText: '#FFFFFF',
   toastIcon: '#4ADE80',

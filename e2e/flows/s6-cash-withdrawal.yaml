@@ -1,0 +1,50 @@
+appId: com.cmoreno-9930.runa
+name: S6 - Cash withdrawal with an ATM fee
+---
+# Notion page 6, S6: 2,000 from BBVA Débito to Efectivo, ATM fee 30 (an expense in Fees).
+- runFlow: ../subflows/launch.yaml
+- extendedWaitUntil:
+    visible:
+      id: home-mark
+    timeout: 60000
+- tapOn:
+    id: kind-transfer
+- tapOn:
+    id: pick-to
+- tapOn:
+    id: account-Efectivo
+- tapOn:
+    id: amount
+- inputText: '2000'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- tapOn:
+    id: add-fee
+- inputText: '30'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- scrollUntilVisible:
+    element: 'Label, Transfer'
+- assertVisible: '.*BBVA Débito − 2,030.00 \(2,000.00 \+ 30.00 fee\).*'
+- tapOn:
+    id: description
+- inputText: ATM withdrawal
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- scrollUntilVisible:
+    element:
+      id: add-entry
+- tapOn:
+    id: add-entry
+- assertVisible: Transfer added
+- scrollUntilVisible:
+    element:
+      id: entry-1
+- assertVisible:
+    id: entry-1
+    text: 'Transfer, BBVA Débito to Efectivo, 2,000.00 Mexican pesos, fee 30.00 Mexican pesos'
+- scrollUntilVisible:
+    element:
+      id: net-balance
+    direction: UP
+- assertVisible:
+    id: net-balance
+    text: 'Net balance from .*: -30.00 Mexican pesos'
+- takeScreenshot: s6-cash-withdrawal

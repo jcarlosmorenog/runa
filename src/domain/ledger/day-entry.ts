@@ -1,0 +1,93 @@
+import type { Account } from '../accounts/account';
+import type { Category } from '../categories/category';
+import type { FxRate, Money } from '../money';
+import type { Posting } from './posting';
+import type { Transaction, TransactionKind, TransactionStatus } from './transaction';
+
+export type NamedAccount = Pick<Account, 'id' | 'name'>;
+export type CategoryLook = Pick<Category, 'id' | 'name' | 'icon' | 'color'>;
+
+/** One row of the Ledger day list (Flow 2 C, Flow 3 D). */
+export type DayEntry = {
+  readonly id: string;
+  readonly seq: number;
+  readonly kind: TransactionKind;
+  readonly status: TransactionStatus;
+  readonly occurredAt: number;
+  readonly description: string;
+  /**
+   * Expense/income: the account's side, signed (money out is negative). Moves between accounts:
+   * what arrived in To, positive (an exchange shows the received amount).
+   */
+  readonly amount: Money;
+  /** Expense/income: the account. Moves: From. */
+  readonly account: NamedAccount;
+  /** Moves between accounts only. */
+  readonly toAccount: NamedAccount | null;
+  /** The expense/income category, or a move's movement label. null = Uncategorized / no label. */
+  readonly category: CategoryLook | null;
+  /** Optional fee on a move (Flow 3 A). */
+  readonly fee: Money | null;
+  /** Exchanges: what left From, and the rate (received ÷ sent). */
+  readonly sent: Money | null;
+  readonly fxRate: FxRate | null;
+};
+
+export type EntryLookup = {
+  account(id: string): NamedAccount | undefined;
+  category(id: string): CategoryLook | undefined;
+};
+
+const UNKNOWN = { id: '', name: '' };
+const refId = (leg: Posting | undefined) =>
+  leg && (leg.ref.type === 'account' || leg.ref.type === 'category') ? leg.ref.id : '';
+
+/**
+ * Reads a row from the postings, whatever the kind: two account legs = a move (From is the
+ * negative one), one = expense or income. Fees carry the `fee` role (R3).
+ */
+export function toDayEntry(transaction: Transaction, lookup: EntryLookup): DayEntry {
+  const { postings } = transaction;
+  const accountLegs = postings.filter((p) => p.ref.type === 'account');
+  const fee = postings.find((p) => p.role === 'fee')?.amount ?? null;
+  const base = {
+    id: transaction.id,
+    seq: transaction.seq ?? 0,
+    kind: transaction.kind,
+    status: transaction.status,
+    occurredAt: transaction.occurredAt,
+    description: transaction.description,
+    fee,
+    fxRate: transaction.fxRate,
+  };
+
+  if (accountLegs.length >= 2) {
+    const from = accountLegs.find((p) => p.amount.amountMinor < 0);
+    const to = accountLegs.find((p) => p.amount.amountMinor > 0);
+    const sent = postings.find(
+      (p) =>
+        p.ref.type === 'system' && p.ref.account === 'fx_conversion' && p.amount.amountMinor > 0,
+    );
+    return {
+      ...base,
+      amount: (to ?? accountLegs[0])!.amount,
+      account: lookup.account(refId(from)) ?? UNKNOWN,
+      toAccount: lookup.account(refId(to)) ?? UNKNOWN,
+      category: transaction.labelCategoryId
+        ? (lookup.category(transaction.labelCategoryId) ?? null)
+        : null,
+      sent: sent?.amount ?? null,
+    };
+  }
+
+  const accountLeg = accountLegs[0];
+  const categoryLeg = postings.find((p) => p.ref.type === 'category' && p.role !== 'fee');
+  return {
+    ...base,
+    amount: accountLeg?.amount ?? postings[0]!.amount,
+    account: lookup.account(refId(accountLeg)) ?? UNKNOWN,
+    toAccount: null,
+    category: lookup.category(refId(categoryLeg)) ?? null,
+    sent: null,
+  };
+}

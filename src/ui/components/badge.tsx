@@ -9,16 +9,24 @@ type BadgeProps = {
   /** Leading icon (Scheduled → `clock`), or an amber dot (Not synced). */
   icon?: IconName;
   dot?: boolean;
+  /** `expense`: red text on a red tint (the + 30.00 fee badge, Flow 3 D). */
+  tone?: 'neutral' | 'expense';
 };
 
 /** Small secondary tag after a row's route: Scheduled · MSI 3/12 · Not synced. */
-export function Badge({ label, icon, dot = false }: BadgeProps) {
+export function Badge({ label, icon, dot = false, tone = 'neutral' }: BadgeProps) {
   const { colors } = useTheme();
+  const text = tone === 'expense' ? colors.expense : colors.textSecondary;
   return (
-    <View style={[styles.badge, { backgroundColor: colors.fieldBg }]}>
-      {icon && <Icon name={icon} size={11} color={colors.textSecondary} />}
+    <View
+      style={[
+        styles.badge,
+        { backgroundColor: tone === 'expense' ? colors.expenseSoft : colors.fieldBg },
+      ]}
+    >
+      {icon && <Icon name={icon} size={11} color={text} />}
       {dot && <View style={[styles.dot, { backgroundColor: colors.warning }]} />}
-      <Text style={[typography.badge, { color: colors.textSecondary }]}>{label}</Text>
+      <Text style={[typography.badge, { color: text }]}>{label}</Text>
     </View>
   );
 }

@@ -1,19 +1,44 @@
-import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, max, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  lte,
+  max,
+  or,
+  sql,
+} from 'drizzle-orm';
 
 import type { Account } from '@/domain/accounts';
+import type { Category, CategoryType } from '@/domain/categories';
 import { BASE_CURRENCY, type CategoryLeg, monthTotals } from '@/domain/finance';
 import { type CurrencyCode, type FxRate, currency, money } from '@/domain/money';
-import type { AccountBalance, DayEntry, LedgerQueries, MonthToDate, Query } from '@/domain/ports';
-import { type LocalDate, firstOfMonth } from '@/domain/time';
+import { type DayEntry, toDayEntry } from '@/domain/ledger';
+import type {
+  AccountBalance,
+  LedgerQueries,
+  MonthToDate,
+  Query,
+  ReferenceRate,
+} from '@/domain/ports';
+import { type LocalDate, firstOfMonth, localDate } from '@/domain/time';
 
 import type { ChangeFeed } from './change-feed';
 import type { RunaDatabase } from './database';
+import { toCategory } from './repositories/sqlite-category-repository';
+import { toTransaction } from './repositories/sqlite-transaction-repository';
 import { accounts, categories, fxRates, postings, transactions } from './schema';
 
 /** Statuses that count toward balances (Data model · Invariants 5). */
 const COUNTED = ['cleared', 'pending'] as const;
-/** Kinds the day list shows until Flow 3 adds transfers. */
-const DAY_LIST_KINDS = ['expense', 'income'] as const;
+/** Kinds the day list shows (Flow 2 C, Flow 3 D). Loans, assets and others join with M2. */
+const DAY_LIST_KINDS = ['expense', 'income', 'transfer', 'card_payment', 'exchange'] as const;
+/** Kinds quick add records: the last used account comes from these. */
+const QUICK_ADD_KINDS = ['expense', 'income'] as const;
 
 export class SqliteLedgerQueries implements LedgerQueries {
   private readonly queries = new Map<string, Query<unknown>>();
@@ -26,26 +51,8 @@ export class SqliteLedgerQueries implements LedgerQueries {
   dayEntries(day: LocalDate): Query<DayEntry[]> {
     return this.live(`day:${day}`, () => {
       const rows = this.db
-        .select({
-          id: transactions.id,
-          seq: transactions.seq,
-          kind: transactions.kind,
-          status: transactions.status,
-          occurredAt: transactions.occurredAt,
-          description: transactions.description,
-          amountMinor: postings.amountMinor,
-          currency: postings.currency,
-          accountId: accounts.id,
-          accountName: accounts.name,
-          categoryId: categories.id,
-          categoryName: categories.name,
-          categoryIcon: categories.icon,
-          categoryColor: categories.color,
-        })
+        .select()
         .from(transactions)
-        .innerJoin(postings, eq(postings.transactionId, transactions.id))
-        .leftJoin(accounts, eq(accounts.id, postings.accountId))
-        .leftJoin(categories, eq(categories.id, postings.categoryId))
         .where(
           and(
             eq(transactions.occurredOn, day),
@@ -54,44 +61,54 @@ export class SqliteLedgerQueries implements LedgerQueries {
             sql`${transactions.status} <> 'void'`,
           ),
         )
-        .orderBy(desc(transactions.occurredAt), desc(transactions.seq), asc(postings.line))
+        .orderBy(desc(transactions.occurredAt), desc(transactions.seq))
         .all();
+      if (rows.length === 0) return [];
 
-      // One expense/income = an account leg + a category leg (or the Uncategorized system leg).
-      const entries = new Map<string, DayEntry>();
-      for (const row of rows) {
-        const entry = entries.get(row.id) ?? {
-          id: row.id,
-          seq: row.seq,
-          kind: row.kind,
-          status: row.status,
-          occurredAt: row.occurredAt,
-          description: row.description,
-          amount: money(0, currency(row.currency)),
-          account: { id: '', name: '' },
-          category: null,
-        };
-        if (row.accountId && row.accountName !== null) {
-          entries.set(row.id, {
-            ...entry,
-            amount: money(row.amountMinor, currency(row.currency)),
-            account: { id: row.accountId, name: row.accountName },
-          });
-        } else if (row.categoryId && row.categoryName !== null) {
-          entries.set(row.id, {
-            ...entry,
-            category: {
-              id: row.categoryId,
-              name: row.categoryName,
-              icon: row.categoryIcon ?? '',
-              color: row.categoryColor ?? '',
-            },
-          });
-        } else {
-          entries.set(row.id, entry);
-        }
-      }
-      return [...entries.values()];
+      const legs = this.db
+        .select()
+        .from(postings)
+        .where(
+          inArray(
+            postings.transactionId,
+            rows.map((r) => r.id),
+          ),
+        )
+        .orderBy(asc(postings.line))
+        .all();
+      // Names include archived and deleted ones: old rows keep showing what they were.
+      const accountNames = new Map(
+        this.db
+          .select({ id: accounts.id, name: accounts.name })
+          .from(accounts)
+          .all()
+          .map((a) => [a.id, a]),
+      );
+      const looks = new Map(
+        this.db
+          .select({
+            id: categories.id,
+            name: categories.name,
+            icon: categories.icon,
+            color: categories.color,
+          })
+          .from(categories)
+          .all()
+          .map((c) => [c.id, c]),
+      );
+      const lookup = {
+        account: (id: string) => accountNames.get(id),
+        category: (id: string) => looks.get(id),
+      };
+      return rows.map((row) =>
+        toDayEntry(
+          toTransaction(
+            row,
+            legs.filter((leg) => leg.transactionId === row.id),
+          ),
+          lookup,
+        ),
+      );
     });
   }
 
@@ -125,6 +142,24 @@ export class SqliteLedgerQueries implements LedgerQueries {
         }));
       return { from, to: day, ...monthTotals(legs, this.latestRates(day)) };
     });
+  }
+
+  categories(type: CategoryType): Query<Category[]> {
+    return this.live(`categories:${type}`, () =>
+      this.db
+        .select()
+        .from(categories)
+        .where(
+          and(
+            eq(categories.type, type),
+            eq(categories.hidden, false),
+            isNull(categories.deletedAt),
+          ),
+        )
+        .orderBy(asc(categories.sortOrder), asc(categories.nameKey))
+        .all()
+        .map(toCategory),
+    );
   }
 
   accountBalances(): Query<AccountBalance[]> {
@@ -204,7 +239,7 @@ export class SqliteLedgerQueries implements LedgerQueries {
           .innerJoin(accounts, eq(accounts.id, postings.accountId))
           .where(
             and(
-              inArray(transactions.kind, DAY_LIST_KINDS),
+              inArray(transactions.kind, QUICK_ADD_KINDS),
               eq(transactions.source, 'manual'),
               isNull(transactions.deletedAt),
               eq(accounts.archived, false),
@@ -215,6 +250,66 @@ export class SqliteLedgerQueries implements LedgerQueries {
           .limit(1)
           .get()?.id ?? null,
     );
+  }
+
+  lastTransferTargetId(fromAccountId: string): Query<string | null> {
+    return this.live(`last-target:${fromAccountId}`, () => {
+      const lastMove = this.db
+        .select({ id: transactions.id })
+        .from(transactions)
+        .innerJoin(postings, eq(postings.transactionId, transactions.id))
+        .where(
+          and(
+            inArray(transactions.kind, ['transfer', 'card_payment', 'exchange']),
+            isNull(transactions.deletedAt),
+            eq(postings.accountId, fromAccountId),
+            sql`${postings.amountMinor} < 0`,
+          ),
+        )
+        .orderBy(desc(transactions.createdAt), desc(transactions.seq))
+        .limit(1)
+        .get();
+      if (!lastMove) return null;
+      return (
+        this.db
+          .select({ id: accounts.id })
+          .from(postings)
+          .innerJoin(accounts, eq(accounts.id, postings.accountId))
+          .where(
+            and(
+              eq(postings.transactionId, lastMove.id),
+              sql`${postings.amountMinor} > 0`,
+              eq(accounts.archived, false),
+              isNull(accounts.deletedAt),
+            ),
+          )
+          .get()?.id ?? null
+      );
+    });
+  }
+
+  referenceRate(base: CurrencyCode, quote: CurrencyCode): Query<ReferenceRate | null> {
+    return this.live(`rate:${base}:${quote}`, () => {
+      const row = this.db
+        .select()
+        .from(fxRates)
+        .where(
+          or(
+            and(eq(fxRates.base, base), eq(fxRates.quote, quote)),
+            and(eq(fxRates.base, quote), eq(fxRates.quote, base)),
+          ),
+        )
+        .orderBy(desc(fxRates.date))
+        .limit(1)
+        .get();
+      if (!row) return null;
+      return {
+        base: currency(row.base),
+        quote: currency(row.quote),
+        rate: row.rate,
+        date: localDate(row.date),
+      };
+    });
   }
 
   /** The newest rate into the base currency on or before `day`, per foreign currency. */

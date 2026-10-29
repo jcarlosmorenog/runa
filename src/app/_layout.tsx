@@ -5,7 +5,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { createAppServices } from '@/di/app-services';
 import { ServicesProvider } from '@/di';
 import { useT } from '@/shared/i18n';
-import { ToastProvider, useTheme } from '@/ui';
+import { KeyboardDoneBar, ToastProvider, useTheme } from '@/ui';
 
 export default function RootLayout() {
   const [services] = useState(createAppServices);
@@ -30,10 +30,15 @@ export default function RootLayout() {
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="pick-account" options={{ ...sheet, title: t('pickers.account') }} />
             <Stack.Screen
+              name="pick-label"
+              options={{ ...sheet, sheetAllowedDetents: [0.45, 1], title: t('pickers.label') }}
+            />
+            <Stack.Screen
               name="pick-category"
               options={{ ...sheet, title: t('pickers.category') }}
             />
           </Stack>
+          <KeyboardDoneBar label={t('pickers.done')} />
         </ToastProvider>
       </ServicesProvider>
     </GestureHandlerRootView>

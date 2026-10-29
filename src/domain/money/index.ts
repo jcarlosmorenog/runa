@@ -1,5 +1,13 @@
 export { type CurrencyCode, currency, minorUnits } from './currency';
-export { type FxRate, convert, deriveRate } from './fx-rate';
+export {
+  type FxRate,
+  convert,
+  deriveRate,
+  displayRate,
+  invertRate,
+  orientRate,
+  percentApart,
+} from './fx-rate';
 export {
   type Money,
   add,

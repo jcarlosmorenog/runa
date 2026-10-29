@@ -31,7 +31,7 @@ export const radius = {
 } as const;
 
 /** Icon tile sizes; the glyph inside is about half the tile. */
-export const tileSize = { tiny: 24, small: 28, medium: 32, large: 36 } as const;
+export const tileSize = { micro: 18, tiny: 24, small: 28, medium: 32, large: 36 } as const;
 
 /** Minimum touch target (Apple HIG). */
 export const MIN_TOUCH_TARGET = 44;

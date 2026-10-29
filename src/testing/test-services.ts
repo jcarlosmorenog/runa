@@ -1,17 +1,68 @@
 import { type Services, bindServices } from '@/di';
 import { createSqliteRepositories } from '@/infrastructure/db';
+import { fxRates } from '@/infrastructure/db/schema';
 
 import { FakeCalendar } from './fakes/fake-calendar';
 import { FakeClock } from './fakes/fake-clock';
 import { SequentialIds } from './fakes/sequential-ids';
-import { SCENARIO_ACCOUNTS, SCENARIO_CATEGORIES } from './fixtures';
+import { SCENARIO_ACCOUNTS, SCENARIO_CATEGORIES, aCategory, anAccount } from './fixtures';
 import { createTestDatabase } from './sqlite-test-database';
 
-/** The app's services on a fresh SQLite test database, with the scenario accounts and categories. */
-export async function createTestServices(calendar = new FakeCalendar()): Promise<Services> {
+export const TEST_CARD = 'acc-bbva-oro';
+
+/** The R11 movement labels, as seeded. */
+export const MOVEMENT_LABELS = [
+  aCategory({
+    id: 'lbl-transfer',
+    name: 'Transfer',
+    type: 'movement',
+    icon: 'arrow-left-right',
+    color: 'gray',
+    seedKey: 'transfer',
+    sortOrder: 20,
+  }),
+  aCategory({
+    id: 'lbl-card',
+    name: 'Card payment',
+    type: 'movement',
+    icon: 'credit-card',
+    color: 'purple',
+    seedKey: 'card_payment',
+    sortOrder: 21,
+  }),
+  aCategory({
+    id: 'lbl-fx',
+    name: 'Currency exchange',
+    type: 'movement',
+    icon: 'circle-dollar-sign',
+    color: 'teal',
+    seedKey: 'currency_exchange',
+    sortOrder: 22,
+  }),
+];
+
+type Options = {
+  calendar?: FakeCalendar;
+  /** Cached Banxico rates, e.g. `{ date: '2026-10-14', base: 'USD', quote: 'MXN', rate: '18.55' }`. */
+  rates?: { date: string; base: string; quote: string; rate: string }[];
+};
+
+/** The app's services on a fresh SQLite test database: scenario accounts + a card, categories, labels. */
+export async function createTestServices({
+  calendar = new FakeCalendar(),
+  rates = [],
+}: Options = {}): Promise<Services> {
   const ids = new SequentialIds('id');
-  const repos = createSqliteRepositories(createTestDatabase(), { clock: new FakeClock(), ids });
-  for (const account of SCENARIO_ACCOUNTS) await repos.accounts.saveAccount(account);
-  for (const category of SCENARIO_CATEGORIES) await repos.categories.saveCategory(category);
+  const db = createTestDatabase();
+  const repos = createSqliteRepositories(db, { clock: new FakeClock(), ids });
+  const card = anAccount({ id: TEST_CARD, name: 'BBVA Oro', type: 'credit_card', sortOrder: 3 });
+  for (const account of [...SCENARIO_ACCOUNTS, card]) await repos.accounts.saveAccount(account);
+  for (const category of [...SCENARIO_CATEGORIES, ...MOVEMENT_LABELS]) {
+    await repos.categories.saveCategory(category);
+  }
+  for (const rate of rates)
+    db.insert(fxRates)
+      .values({ ...rate, source: 'banxico', updatedAt: 0 })
+      .run();
   return bindServices(repos, { ids, calendar });
 }

@@ -1,5 +1,6 @@
 import { assertBalanced } from '../invariants';
 import type { TransactionDraft, TransactionKind } from '../transaction';
+import { buildCardPayment } from './card-payment';
 import { buildExchange } from './exchange';
 import { buildExpense } from './expense';
 import { buildIncome } from './income';
@@ -10,6 +11,7 @@ const BUILDERS = {
   expense: buildExpense,
   income: buildIncome,
   transfer: buildTransfer,
+  card_payment: buildCardPayment,
   exchange: buildExchange,
 } satisfies Partial<Record<TransactionKind, (input: never) => TransactionDraft>>;
 

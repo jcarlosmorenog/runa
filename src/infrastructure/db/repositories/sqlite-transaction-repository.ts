@@ -46,7 +46,7 @@ function toFxRate(row: TransactionRow): FxRate | null {
   return { base: currency(row.fxBase), quote: currency(row.fxQuote), rate: row.fxRate };
 }
 
-function toTransaction(row: TransactionRow, postingRows: PostingRow[]): Transaction {
+export function toTransaction(row: TransactionRow, postingRows: PostingRow[]): Transaction {
   return {
     id: row.id,
     seq: row.seq,

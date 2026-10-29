@@ -4,6 +4,13 @@ export type { ExpenseInput } from './builders/expense';
 export type { Fee } from './builders/fee';
 export type { IncomeInput } from './builders/income';
 export type { TransferInput } from './builders/transfer';
+export {
+  type CategoryLook,
+  type DayEntry,
+  type EntryLookup,
+  type NamedAccount,
+  toDayEntry,
+} from './day-entry';
 export { assertBalanced } from './invariants';
 export {
   type LedgerRef,
@@ -27,3 +34,4 @@ export {
   TRANSACTION_SOURCES,
   TRANSACTION_STATUSES,
 } from './transaction';
+export { DEFAULT_LABEL_SEED, type TransferShape, transferShape } from './transfer-shape';

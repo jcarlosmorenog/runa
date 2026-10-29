@@ -6,8 +6,9 @@ import { Icon } from './icon';
 
 export type TileSize = keyof typeof tileSize;
 
-const GLYPH: Record<TileSize, number> = { tiny: 15, small: 17, medium: 19, large: 19 };
+const GLYPH: Record<TileSize, number> = { micro: 12, tiny: 15, small: 17, medium: 19, large: 19 };
 const RADIUS: Record<TileSize, number> = {
+  micro: radius.badge,
   tiny: radius.tileTiny,
   small: radius.tileSmall,
   medium: radius.tileMedium,

@@ -182,3 +182,15 @@ test('the same arguments return the same query object', async () => {
   expect(repos.ledger.dayEntries(TODAY)).toBe(repos.ledger.dayEntries(localDate('2026-10-14')));
   expect(repos.ledger.dayEntries(TODAY)).not.toBe(repos.ledger.dayEntries(localDate('2026-10-13')));
 });
+
+test('categories(type) is live: a category saved later shows up', async () => {
+  const { repos } = await setup();
+  const seen: string[][] = [];
+  const stop = repos.ledger
+    .categories('movement')
+    .observe((list) => seen.push(list.map((c) => c.name)));
+  expect(await repos.ledger.categories('movement').get()).toEqual([]);
+  await repos.categories.saveCategory(aCategory({ id: 'lbl', name: 'Transfer', type: 'movement' }));
+  stop();
+  expect(seen.at(-1)).toEqual(['Transfer']);
+});

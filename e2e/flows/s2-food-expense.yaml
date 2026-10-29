@@ -11,6 +11,7 @@ name: S2 - Track a food expense
 - tapOn:
     id: amount
 - inputText: '250'
+- runFlow: ../subflows/dismiss-keyboard.yaml
 - tapOn:
     id: pick-category
 - tapOn:
@@ -19,6 +20,7 @@ name: S2 - Track a food expense
 - tapOn:
     id: description
 - inputText: Tacos El Güero
+- runFlow: ../subflows/dismiss-keyboard.yaml
 - tapOn:
     id: add-entry
 - assertVisible: Expense added
