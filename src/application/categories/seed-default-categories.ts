@@ -53,6 +53,7 @@ export async function seedDefaultCategories(
       hidden: false,
       sortOrder,
       builtIn: seed.builtIn ?? null,
+      seedKey: seed.key,
     };
     await categories.saveCategory(category);
     idByKey.set(seed.key, category.id);

@@ -49,6 +49,7 @@ export function aCategory(overrides: Partial<Category> = {}): Category {
     hidden: false,
     sortOrder: 0,
     builtIn: null,
+    seedKey: null,
     ...overrides,
   };
 }

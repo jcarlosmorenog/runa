@@ -24,6 +24,11 @@ export type Category = {
   readonly hidden: boolean;
   readonly sortOrder: number;
   readonly builtIn: BuiltInCategory | null;
+  /**
+   * The R11 seed it came from (`transfer`, `card_payment`…), null for the user's own. Survives
+   * renames, so the default movement label can still be found (Flow 3 rules).
+   */
+  readonly seedKey: string | null;
 };
 
 export const CATEGORY_NAME_MAX_LENGTH = 30;

@@ -17,7 +17,7 @@ import { isUniqueViolation } from '../sqlite-errors';
 
 type CategoryRow = typeof categories.$inferSelect;
 
-function toCategory(row: CategoryRow): Category {
+export function toCategory(row: CategoryRow): Category {
   return {
     id: row.id,
     name: row.name,
@@ -28,6 +28,7 @@ function toCategory(row: CategoryRow): Category {
     hidden: row.hidden,
     sortOrder: row.sortOrder,
     builtIn: row.builtIn,
+    seedKey: row.seedKey,
   };
 }
 

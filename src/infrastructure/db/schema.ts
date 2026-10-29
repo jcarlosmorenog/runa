@@ -53,6 +53,8 @@ export const categories = sqliteTable(
     hidden: integer('hidden', { mode: 'boolean' }).notNull().default(false),
     sortOrder: integer('sort_order').notNull().default(0),
     builtIn: text('built_in', { enum: BUILT_IN_CATEGORIES }),
+    /** Seed key (`card_payment`…) for seeded categories; null for the user's own. */
+    seedKey: text('seed_key'),
     ...synced,
   },
   (t) => [
