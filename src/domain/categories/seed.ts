@@ -7,6 +7,7 @@ export type SeedCategory = {
   readonly key: string;
   readonly type: CategoryType;
   readonly names: Readonly<Record<SeedLanguage, string>>;
+  /** Lucide icon name, e.g. `shopping-cart`. */
   readonly icon: string;
   readonly color: string;
   readonly parentKey?: string;
@@ -14,28 +15,29 @@ export type SeedCategory = {
 };
 
 // R11 seed list (Flow 1 final mock, setup step 3). Parents come before their subcategories.
-// Icons are SF Symbols; colors are ui/tokens keys (reconcile both with Runa_v1.pen in M1.1 step 4).
+// Icons are Lucide names (kebab-case; Notion decision 2026-10-25).
+// Colors are ui/tokens keys (palette from Runa_v1.pen in M1.1 step 4).
 export const SEED_CATEGORIES: readonly SeedCategory[] = [
   // Expenses
   {
     key: 'food',
     type: 'expense',
     names: { en: 'Food', 'es-MX': 'Comida' },
-    icon: 'fork.knife',
+    icon: 'utensils',
     color: 'orange',
   },
   {
     key: 'groceries',
     type: 'expense',
     names: { en: 'Groceries', 'es-MX': 'Despensa' },
-    icon: 'cart',
+    icon: 'shopping-cart',
     color: 'green',
   },
   {
     key: 'supermarket',
     type: 'expense',
     names: { en: 'Supermarket', 'es-MX': 'Supermercado' },
-    icon: 'basket',
+    icon: 'store',
     color: 'green',
     parentKey: 'groceries',
   },
@@ -43,22 +45,22 @@ export const SEED_CATEGORIES: readonly SeedCategory[] = [
     key: 'market',
     type: 'expense',
     names: { en: 'Market', 'es-MX': 'Mercado' },
-    icon: 'storefront',
-    color: 'teal',
+    icon: 'store',
+    color: 'green',
   },
   {
     key: 'fresh_food',
     type: 'expense',
-    names: { en: 'Fresh food', 'es-MX': 'Productos frescos' },
-    icon: 'carrot',
-    color: 'teal',
+    names: { en: 'Fresh food', 'es-MX': 'Comida fresca' },
+    icon: 'leaf',
+    color: 'green',
     parentKey: 'market',
   },
   {
     key: 'cars',
     type: 'expense',
     names: { en: 'Cars', 'es-MX': 'Autos' },
-    icon: 'car',
+    icon: 'car-front',
     color: 'blue',
   },
   {
@@ -66,85 +68,85 @@ export const SEED_CATEGORIES: readonly SeedCategory[] = [
     type: 'expense',
     names: { en: 'Housing', 'es-MX': 'Vivienda' },
     icon: 'house',
-    color: 'indigo',
+    color: 'purple',
   },
   {
     key: 'services',
     type: 'expense',
     names: { en: 'Services', 'es-MX': 'Servicios' },
-    icon: 'bolt',
-    color: 'yellow',
+    icon: 'wrench',
+    color: 'gray',
   },
   {
     key: 'clothes',
     type: 'expense',
     names: { en: 'Clothes', 'es-MX': 'Ropa' },
-    icon: 'tshirt',
+    icon: 'shirt',
     color: 'pink',
   },
   {
     key: 'shopping',
     type: 'expense',
     names: { en: 'Shopping', 'es-MX': 'Compras' },
-    icon: 'bag',
-    color: 'purple',
+    icon: 'shopping-bag',
+    color: 'yellow',
   },
   // Income
   {
     key: 'salary',
     type: 'income',
     names: { en: 'Salary', 'es-MX': 'Sueldo' },
-    icon: 'briefcase',
+    icon: 'banknote',
     color: 'green',
   },
   {
     key: 'freelance',
     type: 'income',
     names: { en: 'Freelance', 'es-MX': 'Freelance' },
-    icon: 'laptopcomputer',
+    icon: 'briefcase',
     color: 'blue',
   },
   {
     key: 'refunds',
     type: 'income',
     names: { en: 'Refunds', 'es-MX': 'Reembolsos' },
-    icon: 'arrow.uturn.backward',
-    color: 'teal',
+    icon: 'rotate-ccw',
+    color: 'blue',
   },
   {
     key: 'interest_earned',
     type: 'income',
     names: { en: 'Interest earned', 'es-MX': 'Intereses ganados' },
-    icon: 'percent',
+    icon: 'hand-coins',
     color: 'indigo',
   },
   {
     key: 'other_income',
     type: 'income',
     names: { en: 'Other income', 'es-MX': 'Otros ingresos' },
-    icon: 'plus.circle',
-    color: 'gray',
+    icon: 'piggy-bank',
+    color: 'yellow',
   },
   // Movements (labels on transfers)
   {
     key: 'transfer',
     type: 'movement',
     names: { en: 'Transfer', 'es-MX': 'Transferencia' },
-    icon: 'arrow.left.arrow.right',
+    icon: 'arrow-left-right',
     color: 'gray',
   },
   {
     key: 'card_payment',
     type: 'movement',
     names: { en: 'Card payment', 'es-MX': 'Pago de tarjeta' },
-    icon: 'creditcard',
+    icon: 'credit-card',
     color: 'purple',
   },
   {
     key: 'currency_exchange',
     type: 'movement',
     names: { en: 'Currency exchange', 'es-MX': 'Cambio de divisas' },
-    icon: 'dollarsign.arrow.circlepath',
+    icon: 'circle-dollar-sign',
     color: 'teal',
   },
   // Built-in, always created
@@ -152,8 +154,8 @@ export const SEED_CATEGORIES: readonly SeedCategory[] = [
     key: 'fees',
     type: 'expense',
     names: { en: 'Fees', 'es-MX': 'Comisiones' },
-    icon: 'receipt',
-    color: 'red',
+    icon: 'receipt-text',
+    color: 'slate',
     builtIn: 'fees',
   },
   {
@@ -161,15 +163,15 @@ export const SEED_CATEGORIES: readonly SeedCategory[] = [
     type: 'expense',
     names: { en: 'Interest', 'es-MX': 'Intereses' },
     icon: 'percent',
-    color: 'red',
+    color: 'slate',
     builtIn: 'interest',
   },
   {
     key: 'balance_adjustment',
     type: 'movement',
     names: { en: 'Balance Adjustment', 'es-MX': 'Ajuste de saldo' },
-    icon: 'slider.horizontal.3',
-    color: 'gray',
+    icon: 'sliders-horizontal',
+    color: 'slate',
     builtIn: 'balance_adjustment',
   },
 ];
