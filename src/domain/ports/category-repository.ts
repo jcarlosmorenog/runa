@@ -12,4 +12,11 @@ export interface CategoryReader {
 export interface CategoryWriter {
   /** Insert or update by id. Throws DomainError `duplicate_name` if another category has the name. */
   saveCategory(category: Category): Promise<void>;
+  /**
+   * Soft delete (R10). Entries keep pointing at it and read as Uncategorized until it is restored;
+   * its name is free again.
+   */
+  deleteCategory(id: string): Promise<void>;
+  /** Undo a delete. Throws `duplicate_name` if another category took the name meanwhile. */
+  restoreCategory(id: string): Promise<void>;
 }

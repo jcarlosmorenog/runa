@@ -9,6 +9,16 @@ import {
   restoreEntry,
   updateTransaction,
 } from '@/application/ledger';
+import {
+  type CategoryDeletion,
+  type CategoryInput,
+  createCategory,
+  deleteCategory,
+  restoreCategoryDeletion,
+  setCategoryHidden,
+  updateCategory,
+} from '@/application/categories/manage-categories';
+import type { Category } from '@/domain/categories';
 import type { Transaction } from '@/domain/ledger';
 import type {
   AccountReader,
@@ -32,6 +42,11 @@ export type Services = {
   recordTransfer(input: RecordTransferInput): Promise<Transaction>;
   updateTransaction(input: UpdateTransactionInput): Promise<Transaction>;
   duplicateTransaction(id: string): Promise<Transaction>;
+  createCategory(input: CategoryInput): Promise<Category>;
+  updateCategory(id: string, input: CategoryInput): Promise<Category>;
+  setCategoryHidden(id: string, hidden: boolean): Promise<void>;
+  deleteCategory(id: string, options?: { moveTo?: string }): Promise<CategoryDeletion>;
+  restoreCategoryDeletion(deletion: CategoryDeletion): Promise<void>;
   deleteEntry(id: string): Promise<void>;
   restoreEntry(id: string): Promise<void>;
 };
@@ -57,6 +72,11 @@ export function bindServices(
     recordTransfer: (input) => recordTransfer({ ...repos, ids, calendar }, input),
     updateTransaction: (input) => updateTransaction({ ...repos, calendar }, input),
     duplicateTransaction: (id) => duplicateTransaction({ ...repos, ids, calendar }, id),
+    createCategory: (input) => createCategory({ ...repos, ids }, input),
+    updateCategory: (id, input) => updateCategory({ ...repos, ids }, id, input),
+    setCategoryHidden: (id, hidden) => setCategoryHidden({ ...repos, ids }, id, hidden),
+    deleteCategory: (id, options) => deleteCategory({ ...repos, ids }, id, options),
+    restoreCategoryDeletion: (deletion) => restoreCategoryDeletion({ ...repos, ids }, deletion),
     deleteEntry: (id) => deleteEntry(repos, id),
     restoreEntry: (id) => restoreEntry(repos, id),
   };

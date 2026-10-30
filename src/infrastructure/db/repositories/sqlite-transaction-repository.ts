@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, max } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, max, or } from 'drizzle-orm';
 
 import {
   type LedgerRef,
@@ -11,7 +11,13 @@ import {
   systemRef,
 } from '@/domain/ledger';
 import { type FxRate, currency, money } from '@/domain/money';
-import type { Clock, IdGenerator, TransactionReader, TransactionWriter } from '@/domain/ports';
+import type {
+  CategoryMoves,
+  Clock,
+  IdGenerator,
+  TransactionReader,
+  TransactionWriter,
+} from '@/domain/ports';
 import { localDate } from '@/domain/time';
 
 import type { ChangeFeed } from '../change-feed';
@@ -86,6 +92,95 @@ export class SqliteTransactionRepository implements TransactionReader, Transacti
       .orderBy(asc(postings.line))
       .all();
     return toTransaction(row, postingRows);
+  }
+
+  async countCategoryUses(categoryIds: readonly string[]): Promise<number> {
+    if (categoryIds.length === 0) return 0;
+    const ids = [...categoryIds];
+    const used = new Set(
+      this.db
+        .select({ id: transactions.id })
+        .from(transactions)
+        .leftJoin(postings, eq(postings.transactionId, transactions.id))
+        .where(
+          and(
+            isNull(transactions.deletedAt),
+            or(inArray(postings.categoryId, ids), inArray(transactions.labelCategoryId, ids)),
+          ),
+        )
+        .all()
+        .map((row) => row.id),
+    );
+    return used.size;
+  }
+
+  async reassignCategories(fromIds: readonly string[], toId: string): Promise<CategoryMoves> {
+    if (fromIds.length === 0) return { postings: [], labels: [] };
+    const ids = [...fromIds];
+    const now = this.clock.now();
+    const moves = this.db.transaction((tx) => {
+      const movedPostings = tx
+        .select({
+          transactionId: postings.transactionId,
+          line: postings.line,
+          categoryId: postings.categoryId,
+        })
+        .from(postings)
+        .where(inArray(postings.categoryId, ids))
+        .all()
+        .map((row) => ({ ...row, categoryId: row.categoryId! }));
+      const movedLabels = tx
+        .select({ transactionId: transactions.id, categoryId: transactions.labelCategoryId })
+        .from(transactions)
+        .where(inArray(transactions.labelCategoryId, ids))
+        .all()
+        .map((row) => ({ ...row, categoryId: row.categoryId! }));
+      tx.update(postings).set({ categoryId: toId }).where(inArray(postings.categoryId, ids)).run();
+      tx.update(transactions)
+        .set({ labelCategoryId: toId })
+        .where(inArray(transactions.labelCategoryId, ids))
+        .run();
+      this.touch(
+        tx,
+        [...movedPostings, ...movedLabels].map((m) => m.transactionId),
+        now,
+      );
+      return { postings: movedPostings, labels: movedLabels };
+    });
+    if (moves.postings.length + moves.labels.length > 0) this.changes.notify();
+    return moves;
+  }
+
+  async restoreCategoryMoves(moves: CategoryMoves): Promise<void> {
+    const now = this.clock.now();
+    this.db.transaction((tx) => {
+      for (const move of moves.postings) {
+        tx.update(postings)
+          .set({ categoryId: move.categoryId })
+          .where(and(eq(postings.transactionId, move.transactionId), eq(postings.line, move.line)))
+          .run();
+      }
+      for (const move of moves.labels) {
+        tx.update(transactions)
+          .set({ labelCategoryId: move.categoryId })
+          .where(eq(transactions.id, move.transactionId))
+          .run();
+      }
+      this.touch(
+        tx,
+        [...moves.postings, ...moves.labels].map((m) => m.transactionId),
+        now,
+      );
+    });
+    this.changes.notify();
+  }
+
+  /** Each changed transaction syncs as a whole: bump it and log it once. */
+  private touch(tx: Pick<RunaDatabase, 'update' | 'insert'>, ids: string[], now: number): void {
+    for (const id of new Set(ids)) {
+      tx.update(transactions).set({ updatedAt: now }).where(eq(transactions.id, id)).run();
+      recordChange(tx, 'transaction', id, 'upsert', now);
+    }
   }
 
   async saveTransaction(transaction: Transaction): Promise<Transaction> {

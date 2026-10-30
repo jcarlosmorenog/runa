@@ -12,7 +12,11 @@ export type DomainErrorCode =
   | 'duplicate_name'
   | 'unknown_account'
   | 'invalid_category'
-  | 'unknown_transaction';
+  | 'unknown_transaction'
+  | 'unknown_category'
+  | 'invalid_parent'
+  | 'built_in_locked'
+  | 'type_locked';
 
 export class DomainError extends Error {
   constructor(

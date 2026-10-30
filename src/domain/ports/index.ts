@@ -4,6 +4,7 @@ export type { Clock } from './clock';
 export type { IdGenerator } from './id-generator';
 export type {
   AccountBalance,
+  CategoryUsage,
   DayEntry,
   LedgerQueries,
   MonthToDate,
@@ -13,4 +14,4 @@ export type {
   Unsubscribe,
 } from './ledger-queries';
 export type { LocalCalendar, TimeOfDay } from './local-calendar';
-export type { TransactionReader, TransactionWriter } from './transaction-repository';
+export type { CategoryMoves, TransactionReader, TransactionWriter } from './transaction-repository';

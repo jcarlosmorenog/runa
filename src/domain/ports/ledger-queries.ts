@@ -43,6 +43,12 @@ export interface LedgerQueries {
   transaction(id: string): Query<StoredTransaction | null>;
   /** Visible categories of a type, in list order (pickers, the transfer label). */
   categories(type: CategoryType): Query<Category[]>;
+  /** Every live category of a type, hidden ones included (the Categories screen). */
+  allCategories(type: CategoryType): Query<Category[]>;
+  /** Per category id: entries using it, and its total this month in the base currency. */
+  categoryUsage(today: LocalDate): Query<Readonly<Record<string, CategoryUsage>>>;
+  /** Entries of a type whose category was deleted, newest first (Flow 7 F). */
+  uncategorized(type: 'expense' | 'income'): Query<DayEntry[]>;
   /** Open accounts in list order, with their balances. */
   accountBalances(): Query<AccountBalance[]>;
   /** Most recently used categories of a type, latest first (category picker "Recent"). */
@@ -54,6 +60,8 @@ export interface LedgerQueries {
   /** Newest cached Banxico rate between two currencies, either direction; null offline-only. */
   referenceRate(base: CurrencyCode, quote: CurrencyCode): Query<ReferenceRate | null>;
 }
+
+export type CategoryUsage = { readonly entries: number; readonly monthTotal: Money };
 
 export type StoredTransaction = { readonly transaction: Transaction; readonly updatedAt: number };
 

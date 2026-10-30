@@ -91,6 +91,37 @@ export class SqliteCategoryRepository implements CategoryReader, CategoryWriter 
     this.changes.notify();
   }
 
+  async deleteCategory(id: string): Promise<void> {
+    this.setDeleted(id, this.clock.now());
+  }
+
+  async restoreCategory(id: string): Promise<void> {
+    try {
+      this.setDeleted(id, null);
+    } catch (error) {
+      if (isUniqueViolation(error, 'categories.name_key')) {
+        throw new DomainError('duplicate_name', 'Another category already has this name');
+      }
+      throw error;
+    }
+  }
+
+  private setDeleted(id: string, deletedAt: number | null): void {
+    const now = this.clock.now();
+    const changed = this.db.transaction((tx) => {
+      const row = tx
+        .select({ deletedAt: categories.deletedAt })
+        .from(categories)
+        .where(eq(categories.id, id))
+        .get();
+      if (!row || (row.deletedAt === null) === (deletedAt === null)) return false;
+      tx.update(categories).set({ deletedAt, updatedAt: now }).where(eq(categories.id, id)).run();
+      recordChange(tx, 'category', id, deletedAt === null ? 'upsert' : 'delete', now);
+      return true;
+    });
+    if (changed) this.changes.notify();
+  }
+
   private findOne(condition: ReturnType<typeof eq>): Category | null {
     const row = this.db.select().from(categories).where(and(condition, notDeleted)).get();
     return row ? toCategory(row) : null;

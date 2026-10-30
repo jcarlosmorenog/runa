@@ -122,6 +122,26 @@ export function describeRepositoryContracts(name: string, create: () => Reposito
       );
       expect((await repos.categories.getCategory('super'))?.parentId).toBe('groceries');
     });
+
+    test('delete hides it everywhere and frees the name; restore brings it back', async () => {
+      await repos.categories.saveCategory(aCategory());
+      await repos.categories.deleteCategory(CATEGORIES.food);
+      expect(await repos.categories.getCategory(CATEGORIES.food)).toBeNull();
+      expect(await repos.categories.listCategories({ includeHidden: true })).toEqual([]);
+      expect(await repos.categories.findCategoryByName('Food')).toBeNull();
+
+      await repos.categories.restoreCategory(CATEGORIES.food);
+      expect(await repos.categories.getCategory(CATEGORIES.food)).toEqual(aCategory());
+    });
+
+    test('restore fails if the name was taken meanwhile', async () => {
+      await repos.categories.saveCategory(aCategory());
+      await repos.categories.deleteCategory(CATEGORIES.food);
+      await repos.categories.saveCategory(aCategory({ id: 'food-2' }));
+      await expect(repos.categories.restoreCategory(CATEGORIES.food)).rejects.toMatchObject({
+        code: 'duplicate_name',
+      });
+    });
   });
 
   describe(`${name} · TransactionReader/TransactionWriter`, () => {
@@ -197,6 +217,55 @@ export function describeRepositoryContracts(name: string, create: () => Reposito
 
       await repos.transactions.restoreTransaction(saved.id);
       expect(await repos.transactions.getTransaction(saved.id)).toEqual(saved);
+    });
+
+    test('counts category uses in postings and movement labels', async () => {
+      const expense = buildTransaction('expense', {
+        accountId: ACCOUNTS.bbva,
+        categoryId: CATEGORIES.food,
+        amount: mxn(250),
+      });
+      await repos.transactions.saveTransaction(aTransaction(expense, { id: 't1' }));
+      await repos.transactions.saveTransaction(
+        aTransaction(s6(), { id: 't2', labelCategoryId: CATEGORIES.food }),
+      );
+      await repos.transactions.saveTransaction(aTransaction(s6(), { id: 't3' }));
+      expect(await repos.transactions.countCategoryUses([CATEGORIES.food])).toBe(2);
+      expect(await repos.transactions.countCategoryUses([CATEGORIES.fees])).toBe(2);
+      await repos.transactions.deleteTransaction('t1');
+      expect(await repos.transactions.countCategoryUses([CATEGORIES.food])).toBe(1);
+    });
+
+    test('reassign moves postings and labels; restoring the moves undoes it', async () => {
+      const expense = buildTransaction('expense', {
+        accountId: ACCOUNTS.bbva,
+        categoryId: CATEGORIES.food,
+        amount: mxn(250),
+      });
+      const t1 = await repos.transactions.saveTransaction(aTransaction(expense, { id: 't1' }));
+      const t2 = await repos.transactions.saveTransaction(
+        aTransaction(s6(), { id: 't2', labelCategoryId: CATEGORIES.food }),
+      );
+
+      const moves = await repos.transactions.reassignCategories(
+        [CATEGORIES.food],
+        CATEGORIES.salary,
+      );
+      expect(moves.postings).toEqual([
+        { transactionId: 't1', line: 1, categoryId: CATEGORIES.food },
+      ]);
+      expect(moves.labels).toEqual([{ transactionId: 't2', categoryId: CATEGORIES.food }]);
+      expect((await repos.transactions.getTransaction('t1'))?.postings[1]?.ref).toEqual({
+        type: 'category',
+        id: CATEGORIES.salary,
+      });
+      expect((await repos.transactions.getTransaction('t2'))?.labelCategoryId).toBe(
+        CATEGORIES.salary,
+      );
+
+      await repos.transactions.restoreCategoryMoves(moves);
+      expect(await repos.transactions.getTransaction('t1')).toEqual(t1);
+      expect(await repos.transactions.getTransaction('t2')).toEqual(t2);
     });
 
     test('delete and restore ignore unknown ids', async () => {

@@ -208,3 +208,38 @@ test('transaction(id) follows edits and goes null once deleted', async () => {
   stop();
   expect(seen).toEqual(['Tacos El Güero', null]);
 });
+
+describe('categories screen queries (Flow 7)', () => {
+  test('a deleted category reads as Uncategorized but still counts in Net balance', async () => {
+    const { repos, record } = await setup();
+    const saved = await record({ amount: mxn(250) });
+    await repos.categories.deleteCategory(CATEGORIES.food);
+
+    const [entry] = await repos.ledger.dayEntries(TODAY).get();
+    expect(entry?.category).toBeNull();
+    expect((await repos.ledger.uncategorized('expense').get()).map((e) => e.id)).toEqual([
+      saved.id,
+    ]);
+    expect(await repos.ledger.uncategorized('income').get()).toEqual([]);
+    expect((await repos.ledger.monthToDate(TODAY).get()).expenses).toEqual(mxn(250));
+  });
+
+  test('usage counts entries and this month’s total; allCategories keeps hidden ones', async () => {
+    const { repos, record } = await setup();
+    await record({ amount: mxn(250) });
+    await record({ amount: mxn(100), day: localDate('2026-09-30') });
+    const usage = await repos.ledger.categoryUsage(TODAY).get();
+    expect(usage[CATEGORIES.food]).toEqual({ entries: 2, monthTotal: mxn(250) });
+
+    await repos.categories.saveCategory({
+      ...(await repos.categories.getCategory(CATEGORIES.food))!,
+      hidden: true,
+    });
+    expect((await repos.ledger.allCategories('expense').get()).map((c) => c.id)).toContain(
+      CATEGORIES.food,
+    );
+    expect((await repos.ledger.categories('expense').get()).map((c) => c.id)).not.toContain(
+      CATEGORIES.food,
+    );
+  });
+});

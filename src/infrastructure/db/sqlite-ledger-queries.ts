@@ -20,6 +20,7 @@ import { type CurrencyCode, type FxRate, currency, money } from '@/domain/money'
 import { type DayEntry, toDayEntry } from '@/domain/ledger';
 import type {
   AccountBalance,
+  CategoryUsage,
   LedgerQueries,
   MonthToDate,
   Query,
@@ -64,52 +65,132 @@ export class SqliteLedgerQueries implements LedgerQueries {
         )
         .orderBy(desc(transactions.occurredAt), desc(transactions.seq))
         .all();
-      if (rows.length === 0) return [];
+      return this.toEntries(rows);
+    });
+  }
 
-      const legs = this.db
-        .select()
-        .from(postings)
-        .where(
-          inArray(
-            postings.transactionId,
-            rows.map((r) => r.id),
-          ),
-        )
-        .orderBy(asc(postings.line))
-        .all();
-      // Names include archived and deleted ones: old rows keep showing what they were.
-      const accountNames = new Map(
-        this.db
-          .select({ id: accounts.id, name: accounts.name })
-          .from(accounts)
-          .all()
-          .map((a) => [a.id, a]),
-      );
-      const looks = new Map(
-        this.db
-          .select({
-            id: categories.id,
-            name: categories.name,
-            icon: categories.icon,
-            color: categories.color,
-          })
-          .from(categories)
-          .all()
-          .map((c) => [c.id, c]),
-      );
-      const lookup = {
-        account: (id: string) => accountNames.get(id),
-        category: (id: string) => looks.get(id),
-      };
-      return rows.map((row) =>
-        toDayEntry(
-          toTransaction(
-            row,
-            legs.filter((leg) => leg.transactionId === row.id),
-          ),
-          lookup,
+  /** Rows → day-list entries. A deleted category reads as Uncategorized (null). */
+  private toEntries(rows: (typeof transactions.$inferSelect)[]): DayEntry[] {
+    if (rows.length === 0) return [];
+    const legs = this.db
+      .select()
+      .from(postings)
+      .where(
+        inArray(
+          postings.transactionId,
+          rows.map((r) => r.id),
         ),
+      )
+      .orderBy(asc(postings.line))
+      .all();
+    // Account names include archived and deleted ones: old rows keep showing what they were.
+    const accountNames = new Map(
+      this.db
+        .select({ id: accounts.id, name: accounts.name })
+        .from(accounts)
+        .all()
+        .map((a) => [a.id, a]),
+    );
+    const looks = new Map(
+      this.db
+        .select({
+          id: categories.id,
+          name: categories.name,
+          icon: categories.icon,
+          color: categories.color,
+        })
+        .from(categories)
+        .where(isNull(categories.deletedAt))
+        .all()
+        .map((c) => [c.id, c]),
+    );
+    const lookup = {
+      account: (id: string) => accountNames.get(id),
+      category: (id: string) => looks.get(id),
+    };
+    return rows.map((row) =>
+      toDayEntry(
+        toTransaction(
+          row,
+          legs.filter((leg) => leg.transactionId === row.id),
+        ),
+        lookup,
+      ),
+    );
+  }
+
+  allCategories(type: CategoryType): Query<Category[]> {
+    return this.live(`all-categories:${type}`, () =>
+      this.db
+        .select()
+        .from(categories)
+        .where(and(eq(categories.type, type), isNull(categories.deletedAt)))
+        .orderBy(asc(categories.sortOrder), asc(categories.nameKey))
+        .all()
+        .map(toCategory),
+    );
+  }
+
+  categoryUsage(today: LocalDate): Query<Readonly<Record<string, CategoryUsage>>> {
+    const from = firstOfMonth(today);
+    return this.live(`usage:${today}`, () => {
+      const usage: Record<string, { entries: Set<string>; month: number }> = {};
+      const entry = (id: string) => (usage[id] ??= { entries: new Set(), month: 0 });
+      const legs = this.db
+        .select({
+          categoryId: postings.categoryId,
+          transactionId: postings.transactionId,
+          amountMinor: postings.amountMinor,
+          currency: postings.currency,
+          baseMinor: postings.amountBaseMinor,
+          occurredOn: transactions.occurredOn,
+          status: transactions.status,
+        })
+        .from(postings)
+        .innerJoin(transactions, eq(transactions.id, postings.transactionId))
+        .where(and(isNotNull(postings.categoryId), isNull(transactions.deletedAt)))
+        .all();
+      for (const leg of legs) {
+        const u = entry(leg.categoryId!);
+        u.entries.add(leg.transactionId);
+        const base = leg.currency === BASE_CURRENCY ? leg.amountMinor : leg.baseMinor;
+        const counted = leg.status === 'cleared' || leg.status === 'pending';
+        if (counted && base !== null && leg.occurredOn >= from && leg.occurredOn <= today) {
+          u.month += Math.abs(base);
+        }
+      }
+      const labels = this.db
+        .select({ id: transactions.id, labelId: transactions.labelCategoryId })
+        .from(transactions)
+        .where(and(isNotNull(transactions.labelCategoryId), isNull(transactions.deletedAt)))
+        .all();
+      for (const label of labels) entry(label.labelId!).entries.add(label.id);
+      return Object.fromEntries(
+        Object.entries(usage).map(([id, u]) => [
+          id,
+          { entries: u.entries.size, monthTotal: money(u.month, BASE_CURRENCY) },
+        ]),
       );
+    });
+  }
+
+  uncategorized(type: 'expense' | 'income'): Query<DayEntry[]> {
+    return this.live(`uncategorized:${type}`, () => {
+      const ids = this.db
+        .selectDistinct({ id: postings.transactionId })
+        .from(postings)
+        .innerJoin(categories, eq(categories.id, postings.categoryId))
+        .where(and(eq(categories.type, type), isNotNull(categories.deletedAt)))
+        .all()
+        .map((row) => row.id);
+      if (ids.length === 0) return [];
+      const rows = this.db
+        .select()
+        .from(transactions)
+        .where(and(inArray(transactions.id, ids), isNull(transactions.deletedAt)))
+        .orderBy(desc(transactions.occurredAt), desc(transactions.seq))
+        .all();
+      return this.toEntries(rows);
     });
   }
 
