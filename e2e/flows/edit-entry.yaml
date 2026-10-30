@@ -1,0 +1,85 @@
+appId: com.cmoreno-9930.runa
+name: Flow 2 D - Edit, duplicate and delete an entry
+---
+- runFlow: ../subflows/launch.yaml
+- extendedWaitUntil:
+    visible:
+      id: home-mark
+    timeout: 60000
+# An expense to work on: 250 at Food.
+- tapOn:
+    id: amount
+- inputText: '250'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- tapOn:
+    id: pick-category
+- tapOn:
+    id: category-Food
+- tapOn:
+    id: add-entry
+- scrollUntilVisible:
+    element:
+      id: entry-1
+# The Undo toast covers the last row for 5 s.
+- extendedWaitUntil:
+    notVisible: Expense added
+    timeout: 8000
+# Tap → Edit sheet: 300, Pending, Save.
+- tapOn:
+    id: entry-1
+- extendedWaitUntil:
+    visible:
+      id: edit-sheet
+    timeout: 10000
+- assertVisible: 'Save'
+# Tapping selects the amount, so typing replaces it.
+- tapOn:
+    id: edit-amount
+- inputText: '300'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- tapOn:
+    id: edit-status
+- tapOn: Pending
+- waitForAnimationToEnd
+- takeScreenshot: edit-sheet
+- tapOn:
+    id: edit-save
+- assertVisible: Changes saved
+- extendedWaitUntil:
+    notVisible: Changes saved
+    timeout: 8000
+- scrollUntilVisible:
+    element:
+      id: entry-1
+- assertVisible:
+    id: entry-1
+    text: 'Expense, Food, BBVA Débito, -300.00 Mexican pesos'
+# Long press → Duplicate to today.
+- longPressOn:
+    id: entry-1
+- tapOn: Duplicate to today
+- assertVisible: Duplicated to today
+- extendedWaitUntil:
+    notVisible: Duplicated to today
+    timeout: 8000
+- scrollUntilVisible:
+    element:
+      id: entry-2
+# Open the copy → Delete → confirm.
+- tapOn:
+    id: entry-2
+- extendedWaitUntil:
+    visible:
+      id: edit-sheet
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: edit-delete
+- tapOn:
+    id: edit-delete
+# The confirmation is modal: its button is the only "Delete transaction" on screen.
+- tapOn: Delete transaction
+- assertVisible: Entry deleted
+- assertNotVisible:
+    id: entry-2
+- takeScreenshot: edit-entry-done

@@ -5,16 +5,17 @@ import { useServices } from '@/di';
 import { useObservable } from '@/shared/use-observable';
 import { CategoryPicker, spacing, useTheme } from '@/ui';
 
-import { useLedgerStore } from '../state/ledger-store';
+import { useDraftStore } from '../state/use-draft-store';
 
 /** Sheet behind quick add's Category: only categories of the selected type, hidden ones left out. */
 export function CategoryPickerSheet() {
   const { colors } = useTheme();
   const { ledger } = useServices();
   // The category sheet only opens from Expense / Income.
-  const kind = useLedgerStore((s) => (s.kind === 'income' ? 'income' : 'expense'));
-  const selected = useLedgerStore((s) => s.category);
-  const setCategory = useLedgerStore((s) => s.setCategory);
+  const { useDraft } = useDraftStore();
+  const kind = useDraft((s) => (s.kind === 'income' ? 'income' : 'expense'));
+  const selected = useDraft((s) => s.category);
+  const setCategory = useDraft((s) => s.setCategory);
   const recentIds = useObservable(ledger.recentCategoryIds(kind, 4)) ?? [];
   const list = useObservable(ledger.categories(kind)) ?? [];
 

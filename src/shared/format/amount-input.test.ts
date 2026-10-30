@@ -1,7 +1,7 @@
 import { currency } from '@/domain/money';
 import { mxn } from '@/testing/fixtures';
 
-import { parseAmountInput, sanitizeAmountInput } from './amount-input';
+import { amountInputText, parseAmountInput, sanitizeAmountInput } from './amount-input';
 
 const MXN = currency('MXN');
 const JPY = currency('JPY');
@@ -38,4 +38,9 @@ describe('parseAmountInput', () => {
     expect(sanitizeAmountInput('.', MXN)).toBe('0.');
     expect(parseAmountInput('.', MXN)).toEqual(mxn(0));
   });
+});
+
+test('amountInputText drops sign and grouping', () => {
+  expect(amountInputText(mxn('-12345.5'))).toBe('12345.50');
+  expect(amountInputText(mxn(0))).toBe('0.00');
 });

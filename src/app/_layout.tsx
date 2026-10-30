@@ -28,6 +28,13 @@ export default function RootLayout() {
         <ToastProvider>
           <Stack screenOptions={{ headerShown: false }}>
             <Stack.Screen name="(tabs)" />
+            <Stack.Screen
+              name="entry/[id]"
+              options={{
+                presentation: 'modal',
+                contentStyle: { backgroundColor: colors.screenBg },
+              }}
+            />
             <Stack.Screen name="pick-account" options={{ ...sheet, title: t('pickers.account') }} />
             <Stack.Screen
               name="pick-label"

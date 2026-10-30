@@ -9,13 +9,24 @@ type ButtonProps = {
   onPress: () => void;
   icon?: IconName;
   disabled?: boolean;
+  /** `danger`: red text on a red tint (Delete transaction). */
+  variant?: 'primary' | 'danger';
   testID?: string;
 };
 
 /** Full-width primary action (Add expense). Disabled = gray, like the mock's empty form. */
-export function Button({ label, onPress, icon, disabled = false, testID }: ButtonProps) {
+export function Button({
+  label,
+  onPress,
+  icon,
+  disabled = false,
+  variant = 'primary',
+  testID,
+}: ButtonProps) {
   const { colors } = useTheme();
-  const foreground = disabled ? colors.textTertiary : colors.onColor;
+  const danger = variant === 'danger';
+  const foreground = disabled ? colors.textTertiary : danger ? colors.expense : colors.onColor;
+  const background = disabled ? colors.fieldBg : danger ? colors.expenseSoft : colors.accent;
   return (
     <Pressable
       accessibilityRole="button"
@@ -25,7 +36,7 @@ export function Button({ label, onPress, icon, disabled = false, testID }: Butto
       testID={testID}
       style={({ pressed }) => [
         styles.button,
-        { backgroundColor: disabled ? colors.fieldBg : colors.accent },
+        { backgroundColor: background },
         pressed && styles.pressed,
       ]}
     >

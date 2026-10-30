@@ -10,6 +10,10 @@ type TextFieldProps = {
   placeholder: string;
   icon?: IconName;
   maxLength?: number;
+  /** Grows with the text (the Edit sheet's description). */
+  multiline?: boolean;
+  /** `surface`: white box on the gray screen (Edit sheet); default sits on a card. */
+  background?: 'field' | 'surface';
   testID?: string;
 };
 
@@ -20,11 +24,18 @@ export function TextField({
   placeholder,
   icon,
   maxLength,
+  multiline = false,
+  background = 'field',
   testID,
 }: TextFieldProps) {
   const { colors } = useTheme();
   return (
-    <View style={[styles.field, { backgroundColor: colors.fieldBg }]}>
+    <View
+      style={[
+        styles.field,
+        { backgroundColor: background === 'surface' ? colors.surface : colors.fieldBg },
+      ]}
+    >
       {icon && <Icon name={icon} size={17} color={colors.textTertiary} />}
       <TextInput
         value={value}
@@ -33,7 +44,8 @@ export function TextField({
         placeholderTextColor={colors.textTertiary}
         accessibilityLabel={placeholder}
         maxLength={maxLength}
-        returnKeyType="done"
+        multiline={multiline}
+        returnKeyType={multiline ? 'default' : 'done'}
         testID={testID}
         style={[typography.field, styles.input, { color: colors.textPrimary }]}
       />

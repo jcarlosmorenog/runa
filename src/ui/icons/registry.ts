@@ -25,6 +25,7 @@ import House from 'lucide-react-native/icons/house';
 import Info from 'lucide-react-native/icons/info';
 import Landmark from 'lucide-react-native/icons/landmark';
 import Leaf from 'lucide-react-native/icons/leaf';
+import Pencil from 'lucide-react-native/icons/pencil';
 import Percent from 'lucide-react-native/icons/percent';
 import PiggyBank from 'lucide-react-native/icons/piggy-bank';
 import Plus from 'lucide-react-native/icons/plus';
@@ -76,6 +77,7 @@ export const icons = {
   info: Info,
   landmark: Landmark,
   leaf: Leaf,
+  pencil: Pencil,
   percent: Percent,
   'piggy-bank': PiggyBank,
   plus: Plus,

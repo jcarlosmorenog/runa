@@ -6,9 +6,13 @@ export { Button } from './components/button';
 export { CategoryIcon, DirectionIcon } from './components/category-icon';
 export { CategoryPicker } from './components/category-picker';
 export { Chip } from './components/chip';
+export { DateTimeField } from './components/date-time-field';
+export { DetailRow, FieldError } from './components/detail-row';
 export { EmptyState } from './components/empty-state';
 export { ExchangeAmountField } from './components/exchange-amount-field';
 export { FeeField } from './components/fee-field';
+export { HeaderButton } from './components/header-button';
+export { HeroAmountInput } from './components/hero-amount-input';
 export { KeyboardDoneBar } from './components/keyboard-done-bar';
 export { LinkButton } from './components/link-button';
 export { ListDivider, ListRow } from './components/list-row';
@@ -20,6 +24,7 @@ export { RoundIconButton } from './components/round-icon-button';
 export { SectionLabel } from './components/section-label';
 export { SegmentedControl } from './components/segmented-control';
 export { TextField } from './components/text-field';
+export { TypePill } from './components/type-pill';
 export {
   TOAST_DURATION_MS,
   Toast,

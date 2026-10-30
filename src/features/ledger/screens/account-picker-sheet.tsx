@@ -7,7 +7,7 @@ import { useObservable } from '@/shared/use-observable';
 import { AccountPicker, spacing, useTheme } from '@/ui';
 
 import { useTransferForm } from '../hooks/use-transfer-form';
-import { useLedgerStore } from '../state/ledger-store';
+import { useDraftStore } from '../state/use-draft-store';
 
 /** Sheet behind Paid from / Received in, and a transfer's From / To (`?side=to`). */
 export function AccountPickerSheet() {
@@ -15,10 +15,16 @@ export function AccountPickerSheet() {
   const { t } = useT();
   const { ledger } = useServices();
   const { side } = useLocalSearchParams<{ side?: 'from' | 'to' }>();
-  const kind = useLedgerStore((s) => s.kind);
-  const setAccountId = useLedgerStore((s) => s.setAccountId);
-  const setToAccountId = useLedgerStore((s) => s.setToAccountId);
-  const { from, to } = useTransferForm();
+  const { useDraft, isEdit } = useDraftStore();
+  const kind = useDraft((s) => s.kind);
+  const setAccountId = useDraft((s) => s.setAccountId);
+  const setToAccountId = useDraft((s) => s.setToAccountId);
+  // Quick add resolves defaults (last used, last target); the Edit sheet has explicit ids.
+  const quickAdd = useTransferForm();
+  const draftFrom = useDraft((s) => s.accountId);
+  const draftTo = useDraft((s) => s.toAccountId);
+  const fromId = isEdit ? draftFrom : quickAdd.from?.id;
+  const toId = isEdit ? draftTo : quickAdd.to?.id;
   const balances = useObservable(ledger.accountBalances()) ?? [];
   const isTransfer = kind === 'transfer';
   const picksTo = side === 'to';
@@ -33,9 +39,9 @@ export function AccountPickerSheet() {
     >
       <AccountPicker
         accounts={balances}
-        selectedId={picksTo ? to?.id : from?.id}
+        selectedId={(picksTo ? toId : fromId) ?? undefined}
         // The other side of a transfer can't be picked again (Flow 3 A).
-        disabledId={isTransfer ? (picksTo ? from?.id : to?.id) : undefined}
+        disabledId={isTransfer ? ((picksTo ? fromId : toId) ?? undefined) : undefined}
         footnote={isTransfer ? t('pickers.movementsFootnote') : undefined}
         onSelect={(id) => {
           (picksTo ? setToAccountId : setAccountId)(id);

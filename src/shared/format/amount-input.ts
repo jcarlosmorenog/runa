@@ -1,5 +1,7 @@
 import { type CurrencyCode, type Money, minorUnits, roundToMinor } from '@/domain/money';
 
+import { formatAmount } from './money';
+
 /**
  * Cleans what the decimal pad typed: digits, one decimal point (a comma counts as one), at most
  * the currency's minor digits. No minus sign: the Expense/Income tab decides the sign.
@@ -20,4 +22,9 @@ export function parseAmountInput(text: string, currency: CurrencyCode): Money | 
   const clean = sanitizeAmountInput(text, currency);
   if (clean === '') return null;
   return roundToMinor(clean.endsWith('.') ? clean.slice(0, -1) : clean, currency);
+}
+
+/** Money as the amount field shows it while editing: `1184.50`, no sign or grouping. */
+export function amountInputText(value: Money): string {
+  return formatAmount(value, 'negativeOnly').replace(/[,−]/g, '');
 }

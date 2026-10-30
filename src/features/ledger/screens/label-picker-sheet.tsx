@@ -5,14 +5,17 @@ import { ScrollView, StyleSheet } from 'react-native';
 import { CategoryIcon, Icon, ListDivider, ListRow, Surface, spacing, useTheme } from '@/ui';
 
 import { useMovementLabels, useTransferForm } from '../hooks/use-transfer-form';
-import { useLedgerStore } from '../state/ledger-store';
+import { useDraftStore } from '../state/use-draft-store';
 
 /** The transfer's Label: Transfer · Card payment · Currency exchange + custom movement categories. */
 export function LabelPickerSheet() {
   const { colors } = useTheme();
   const labels = useMovementLabels();
-  const { label } = useTransferForm();
-  const setLabel = useLedgerStore((s) => s.setLabel);
+  const { useDraft, isEdit } = useDraftStore();
+  const quickAddLabel = useTransferForm().label;
+  const editLabel = useDraft((s) => s.label);
+  const label = isEdit ? editLabel : quickAddLabel;
+  const setLabel = useDraft((s) => s.setLabel);
 
   return (
     <ScrollView

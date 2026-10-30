@@ -21,11 +21,16 @@ type Translate = ReturnType<typeof useT>['t'];
 
 type EntryRowProps = {
   entry: DayEntry;
+  /** Tap: the Edit sheet (Flow 2 D). */
+  onOpen: (entry: DayEntry) => void;
+  /** Long press: Edit · Duplicate to today · Delete. */
+  onMenu: (entry: DayEntry) => void;
+  onDuplicate: (entry: DayEntry) => void;
   onDelete: (entry: DayEntry) => void;
 };
 
 /** One day-list row (Flow 2 C, Flow 3 D). Swipe ← or the VoiceOver action deletes it. */
-export function EntryRow({ entry, onDelete }: EntryRowProps) {
+export function EntryRow({ entry, onOpen, onMenu, onDuplicate, onDelete }: EntryRowProps) {
   const { colors } = useTheme();
   const { t, language } = useT();
   const hidden = useHideAmounts((s) => s.hidden);
@@ -84,8 +89,15 @@ export function EntryRow({ entry, onDelete }: EntryRowProps) {
           ]
             .filter(Boolean)
             .join(', ')}
-          accessibilityActions={[{ name: 'delete', label: t('ledger.delete') }]}
+          onPress={() => onOpen(entry)}
+          onLongPress={() => onMenu(entry)}
+          // The long-press menu for VoiceOver: the Actions rotor (Flow 2 C accessibility).
+          accessibilityActions={[
+            { name: 'duplicate', label: t('edit.menuDuplicate') },
+            { name: 'delete', label: t('ledger.delete') },
+          ]}
           onAccessibilityAction={(event) => {
+            if (event.nativeEvent.actionName === 'duplicate') onDuplicate(entry);
             if (event.nativeEvent.actionName === 'delete') onDelete(entry);
           }}
           testID={`entry-${entry.seq}`}
