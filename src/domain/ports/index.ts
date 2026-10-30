@@ -9,7 +9,8 @@ export type {
   MonthToDate,
   Query,
   ReferenceRate,
+  StoredTransaction,
   Unsubscribe,
 } from './ledger-queries';
-export type { LocalCalendar } from './local-calendar';
+export type { LocalCalendar, TimeOfDay } from './local-calendar';
 export type { TransactionReader, TransactionWriter } from './transaction-repository';

@@ -24,6 +24,7 @@ import type {
   MonthToDate,
   Query,
   ReferenceRate,
+  StoredTransaction,
 } from '@/domain/ports';
 import { type LocalDate, firstOfMonth, localDate } from '@/domain/time';
 
@@ -141,6 +142,24 @@ export class SqliteLedgerQueries implements LedgerQueries {
           baseAmountMinor: row.baseAmountMinor,
         }));
       return { from, to: day, ...monthTotals(legs, this.latestRates(day)) };
+    });
+  }
+
+  transaction(id: string): Query<StoredTransaction | null> {
+    return this.live(`transaction:${id}`, () => {
+      const row = this.db
+        .select()
+        .from(transactions)
+        .where(and(eq(transactions.id, id), isNull(transactions.deletedAt)))
+        .get();
+      if (!row) return null;
+      const legs = this.db
+        .select()
+        .from(postings)
+        .where(eq(postings.transactionId, id))
+        .orderBy(asc(postings.line))
+        .all();
+      return { transaction: toTransaction(row, legs), updatedAt: row.updatedAt };
     });
   }
 

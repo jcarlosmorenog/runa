@@ -194,3 +194,17 @@ test('categories(type) is live: a category saved later shows up', async () => {
   stop();
   expect(seen.at(-1)).toEqual(['Transfer']);
 });
+
+test('transaction(id) follows edits and goes null once deleted', async () => {
+  const { repos, record } = await setup();
+  const saved = await record({ description: 'Tacos' });
+  const seen: (string | null)[] = [];
+  const stop = repos.ledger
+    .transaction(saved.id)
+    .observe((v) => seen.push(v?.transaction.description ?? null));
+  expect((await repos.ledger.transaction(saved.id).get())?.transaction).toEqual(saved);
+  await repos.transactions.saveTransaction({ ...saved, description: 'Tacos El Güero' });
+  await repos.transactions.deleteTransaction(saved.id);
+  stop();
+  expect(seen).toEqual(['Tacos El Güero', null]);
+});

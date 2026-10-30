@@ -1,10 +1,13 @@
 import {
   type RecordEntryInput,
   type RecordTransferInput,
+  type UpdateTransactionInput,
   deleteEntry,
+  duplicateTransaction,
   recordEntry,
   recordTransfer,
   restoreEntry,
+  updateTransaction,
 } from '@/application/ledger';
 import type { Transaction } from '@/domain/ledger';
 import type {
@@ -27,6 +30,8 @@ export type Services = {
   readonly calendar: LocalCalendar;
   recordEntry(input: RecordEntryInput): Promise<Transaction>;
   recordTransfer(input: RecordTransferInput): Promise<Transaction>;
+  updateTransaction(input: UpdateTransactionInput): Promise<Transaction>;
+  duplicateTransaction(id: string): Promise<Transaction>;
   deleteEntry(id: string): Promise<void>;
   restoreEntry(id: string): Promise<void>;
 };
@@ -50,6 +55,8 @@ export function bindServices(
     calendar,
     recordEntry: (input) => recordEntry({ ...repos, ids, calendar }, input),
     recordTransfer: (input) => recordTransfer({ ...repos, ids, calendar }, input),
+    updateTransaction: (input) => updateTransaction({ ...repos, calendar }, input),
+    duplicateTransaction: (id) => duplicateTransaction({ ...repos, ids, calendar }, id),
     deleteEntry: (id) => deleteEntry(repos, id),
     restoreEntry: (id) => restoreEntry(repos, id),
   };

@@ -1,6 +1,7 @@
 import type { Account } from '../accounts/account';
 import type { Category, CategoryType } from '../categories/category';
 import type { DayEntry } from '../ledger/day-entry';
+import type { Transaction } from '../ledger/transaction';
 import type { CurrencyCode, FxRate, Money } from '../money';
 import type { LocalDate } from '../time/local-date';
 
@@ -38,6 +39,8 @@ export interface LedgerQueries {
   /** Expenses, income and moves between accounts on a day, newest first. */
   dayEntries(day: LocalDate): Query<DayEntry[]>;
   monthToDate(day: LocalDate): Query<MonthToDate>;
+  /** One transaction for the Edit sheet and when it was last edited; null once deleted. */
+  transaction(id: string): Query<StoredTransaction | null>;
   /** Visible categories of a type, in list order (pickers, the transfer label). */
   categories(type: CategoryType): Query<Category[]>;
   /** Open accounts in list order, with their balances. */
@@ -51,6 +54,8 @@ export interface LedgerQueries {
   /** Newest cached Banxico rate between two currencies, either direction; null offline-only. */
   referenceRate(base: CurrencyCode, quote: CurrencyCode): Query<ReferenceRate | null>;
 }
+
+export type StoredTransaction = { readonly transaction: Transaction; readonly updatedAt: number };
 
 /** A cached reference rate and the day it is for. */
 export type ReferenceRate = FxRate & { readonly date: LocalDate };

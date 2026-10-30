@@ -1,4 +1,4 @@
-import type { Clock, LocalCalendar } from '@/domain/ports';
+import type { Clock, LocalCalendar, TimeOfDay } from '@/domain/ports';
 import { type LocalDate, dateParts, localDate } from '@/domain/time';
 
 export class SystemClock implements Clock {
@@ -33,5 +33,15 @@ export class DeviceCalendar implements LocalCalendar {
       now.getSeconds(),
       now.getMilliseconds(),
     ).getTime();
+  }
+
+  instantAt(day: LocalDate, { hours, minutes }: TimeOfDay): number {
+    const { year, month, day: date } = dateParts(day);
+    return new Date(year, month - 1, date, hours, minutes).getTime();
+  }
+
+  timeOf(instant: number): TimeOfDay {
+    const at = new Date(instant);
+    return { hours: at.getHours(), minutes: at.getMinutes() };
   }
 }

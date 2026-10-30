@@ -18,6 +18,12 @@ describe('DeviceCalendar', () => {
     expect([at.getHours(), at.getMinutes(), at.getSeconds()]).toEqual([9, 41, 5]);
   });
 
+  test('instantAt and timeOf use local wall-clock time', () => {
+    const at = calendar.instantAt(localDate('2026-10-05'), { hours: 23, minutes: 15 });
+    expect(new Date(at).getDate()).toBe(5);
+    expect(calendar.timeOf(at)).toEqual({ hours: 23, minutes: 15 });
+  });
+
   test('reports an IANA time zone', () => {
     expect(calendar.timeZone()).toMatch(/\w/);
   });

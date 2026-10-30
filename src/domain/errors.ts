@@ -11,7 +11,8 @@ export type DomainErrorCode =
   | 'invalid_name'
   | 'duplicate_name'
   | 'unknown_account'
-  | 'invalid_category';
+  | 'invalid_category'
+  | 'unknown_transaction';
 
 export class DomainError extends Error {
   constructor(
