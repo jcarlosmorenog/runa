@@ -1,0 +1,177 @@
+import { act, render, screen, userEvent } from '@testing-library/react-native';
+import type { ReactElement } from 'react';
+import { ActionSheetIOS } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+import { type Services, ServicesProvider } from '@/di';
+import { useCreatedCategory } from '@/shared/created-category';
+import { ACCOUNTS, CATEGORIES, mxn } from '@/testing/fixtures';
+import { createTestServices } from '@/testing/test-services';
+import { ToastProvider } from '@/ui';
+
+import { useCategoriesTab } from '../state/category-form-store';
+import { CategoriesScreen } from './categories-screen';
+import { CategoryFormSheet } from './category-form-sheet';
+
+const mockRouter = { back: jest.fn(), push: jest.fn(), dismissTo: jest.fn() };
+let mockParams: Record<string, string> = {};
+jest.mock('expo-router', () => ({
+  get router() {
+    return mockRouter;
+  },
+  useLocalSearchParams: () => mockParams,
+  Stack: { Screen: () => null },
+}));
+
+const METRICS = {
+  frame: { x: 0, y: 0, width: 430, height: 932 },
+  insets: { top: 54, left: 0, right: 0, bottom: 34 },
+};
+
+async function show(services: Services, ui: ReactElement, params: Record<string, string> = {}) {
+  mockParams = params;
+  await render(
+    <SafeAreaProvider initialMetrics={METRICS}>
+      <ServicesProvider services={services}>
+        <ToastProvider>{ui}</ToastProvider>
+      </ServicesProvider>
+    </SafeAreaProvider>,
+  );
+  return userEvent.setup();
+}
+
+/** Runs the callback of the last action sheet with the option at `index`. */
+const chooseInSheet = (index: number) =>
+  act(() => {
+    const [, choose] = (ActionSheetIOS.showActionSheetWithOptions as jest.Mock).mock.calls.at(-1)!;
+    choose(index);
+  });
+const lastSheet = () =>
+  (ActionSheetIOS.showActionSheetWithOptions as jest.Mock).mock.calls.at(-1)![0];
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation(() => {});
+  useCategoriesTab.setState({ tab: 'expense' });
+});
+
+describe('Categories list (Flow 7 A)', () => {
+  test('tabs, built-in section with a lock, movements caption', async () => {
+    const user = await show(await createTestServices(), <CategoriesScreen />);
+    expect(await screen.findByTestId('category-row-Food')).toBeOnTheScreen();
+    expect(screen.getByText('Built-in')).toBeOnTheScreen();
+    expect(screen.getByTestId('category-row-Fees')).toBeOnTheScreen();
+
+    await user.press(screen.getByRole('tab', { name: 'Movements' }));
+    expect(await screen.findByTestId('category-row-Transfer')).toBeOnTheScreen();
+    expect(screen.getByText(/Labels for moves between your accounts/)).toBeOnTheScreen();
+  });
+
+  test('long press → Hide; Show hidden lists it with Unhide', async () => {
+    const services = await createTestServices();
+    const user = await show(services, <CategoriesScreen />);
+    await user.longPress(await screen.findByTestId('category-row-Food'));
+    expect(lastSheet().options).toEqual(['Edit', 'Hide category', 'Delete category', 'Cancel']);
+    await chooseInSheet(1);
+
+    expect(await screen.findByText('Food hidden')).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Show hidden (1)' }));
+    await user.press(screen.getByRole('button', { name: 'Unhide Food' }));
+    expect((await services.categories.getCategory(CATEGORIES.food))?.hidden).toBe(false);
+  });
+
+  test('a deleted, used category leaves an Uncategorized row', async () => {
+    const services = await createTestServices();
+    await services.recordEntry({
+      kind: 'expense',
+      accountId: ACCOUNTS.bbva,
+      categoryId: CATEGORIES.food,
+      amount: mxn(250),
+      description: '',
+      day: services.calendar.today(),
+    });
+    const user = await show(services, <CategoriesScreen />);
+    await user.longPress(await screen.findByTestId('category-row-Food'));
+    await chooseInSheet(2); // Delete category
+    expect(lastSheet()).toMatchObject({
+      title: 'Delete “Food”?',
+      message: 'Used in 1 entry.',
+      options: ['Move entries to…', 'Delete and leave uncategorized', 'Hide instead', 'Cancel'],
+    });
+    await chooseInSheet(1); // leave uncategorized
+
+    expect(await screen.findByTestId('uncategorized-row')).toHaveTextContent(
+      /Uncategorized1 entry/,
+    );
+    await user.press(screen.getByRole('button', { name: 'Undo' }));
+    expect(await screen.findByTestId('category-row-Food')).toBeOnTheScreen();
+  });
+});
+
+describe('Category form (Flow 7 B)', () => {
+  test('New: creates it in the tab’s type with icon and color', async () => {
+    const services = await createTestServices();
+    const user = await show(services, <CategoryFormSheet />, { type: 'expense' });
+    await user.type(await screen.findByLabelText('Name'), 'Coffee');
+    await user.press(screen.getByTestId('color-teal'));
+    await user.press(screen.getByTestId('icon-coffee'));
+    await user.press(screen.getByRole('button', { name: 'Create category' }));
+
+    const created = await services.categories.findCategoryByName('Coffee');
+    expect(created).toMatchObject({
+      type: 'expense',
+      icon: 'coffee',
+      color: 'teal',
+      parentId: null,
+    });
+    expect(mockRouter.back).toHaveBeenCalled();
+  });
+
+  test('a duplicate name shows which category already has it', async () => {
+    const user = await show(await createTestServices(), <CategoryFormSheet />, { type: 'income' });
+    await user.type(await screen.findByLabelText('Name'), 'food');
+    await user.press(screen.getByRole('button', { name: 'Create category' }));
+    expect(await screen.findByTestId('name-error')).toHaveTextContent(
+      'You already have a category called Food (Expenses).',
+    );
+  });
+
+  test('from a picker it publishes the new category for selection', async () => {
+    const user = await show(await createTestServices(), <CategoryFormSheet />, {
+      type: 'expense',
+      from: 'picker',
+    });
+    await user.type(await screen.findByLabelText('Name'), 'Pets');
+    await user.press(screen.getByRole('button', { name: 'Create category' }));
+    expect(useCreatedCategory.getState().created).toMatchObject({ name: 'Pets' });
+  });
+
+  test('Edit: a used category’s type is locked; built-ins keep their name', async () => {
+    const services = await createTestServices();
+    await services.recordEntry({
+      kind: 'expense',
+      accountId: ACCOUNTS.bbva,
+      categoryId: CATEGORIES.food,
+      amount: mxn(250),
+      description: '',
+      day: services.calendar.today(),
+    });
+    await show(services, <CategoryFormSheet />, { id: CATEGORIES.food });
+    expect(
+      await screen.findByText(
+        'Used in 1 entry, so the type can’t change. Create a new category instead.',
+      ),
+    ).toBeOnTheScreen();
+    expect(screen.getByText(/1 entry · MXN 250.00 this month/)).toBeOnTheScreen();
+  });
+
+  test('Edit Fees: only icon and color; no hide or delete', async () => {
+    const services = await createTestServices();
+    const user = await show(services, <CategoryFormSheet />, { id: CATEGORIES.fees });
+    expect(await screen.findByLabelText('Name')).toHaveProp('editable', false);
+    expect(screen.queryByTestId('category-delete')).not.toBeOnTheScreen();
+    await user.press(screen.getByTestId('color-blue'));
+    await user.press(screen.getByRole('button', { name: 'Save' }));
+    expect((await services.categories.getCategory(CATEGORIES.fees))?.color).toBe('blue');
+  });
+});

@@ -1,0 +1,27 @@
+import { Stack } from 'expo-router';
+
+import { useT } from '@/shared/i18n';
+import { useTheme } from '@/ui';
+
+export default function SettingsLayout() {
+  const { colors } = useTheme();
+  const { t } = useT();
+  return (
+    <Stack
+      screenOptions={{
+        headerTintColor: colors.accent,
+        headerTitleStyle: { color: colors.textPrimary },
+        headerStyle: { backgroundColor: colors.screenBg },
+        headerShadowVisible: false,
+        contentStyle: { backgroundColor: colors.screenBg },
+      }}
+    >
+      <Stack.Screen
+        name="index"
+        options={{ title: t('settings.title'), headerLargeTitleEnabled: true }}
+      />
+      <Stack.Screen name="categories" options={{ title: t('categories.title') }} />
+      <Stack.Screen name="uncategorized" options={{ title: t('categories.uncategorized') }} />
+    </Stack>
+  );
+}

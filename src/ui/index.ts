@@ -6,6 +6,7 @@ export { Button } from './components/button';
 export { CategoryIcon, DirectionIcon } from './components/category-icon';
 export { CategoryPicker } from './components/category-picker';
 export { Chip } from './components/chip';
+export { ColorSwatches } from './components/color-swatches';
 export { DateTimeField } from './components/date-time-field';
 export { DetailRow, FieldError } from './components/detail-row';
 export { EmptyState } from './components/empty-state';
@@ -13,6 +14,7 @@ export { ExchangeAmountField } from './components/exchange-amount-field';
 export { FeeField } from './components/fee-field';
 export { HeaderButton } from './components/header-button';
 export { HeroAmountInput } from './components/hero-amount-input';
+export { IconGrid } from './components/icon-grid';
 export { KeyboardDoneBar } from './components/keyboard-done-bar';
 export { LinkButton } from './components/link-button';
 export { ListDivider, ListRow } from './components/list-row';
@@ -32,6 +34,7 @@ export {
   ToastProvider,
   useToast,
 } from './components/toast';
+export { CURATED_ICONS, ICON_GROUPS, type IconGroup } from './icons/picker-icons';
 export { type IconName, icons, isIconName } from './icons/registry';
 export { Icon } from './primitives/icon';
 export { IconTile } from './primitives/icon-tile';

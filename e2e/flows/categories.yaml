@@ -1,0 +1,83 @@
+appId: com.cmoreno-9930.runa
+name: Flow 7 - Create, hide, delete a category; create one from the picker
+---
+- runFlow: ../subflows/launch.yaml
+- extendedWaitUntil:
+    visible:
+      id: home-mark
+    timeout: 60000
+# Settings → Categories
+- tapOn:
+    id: tab-settings
+- tapOn:
+    id: settings-categories
+- assertVisible:
+    id: category-row-Food
+- takeScreenshot: categories-list
+# New category: Coffee, teal, coffee icon
+- scrollUntilVisible:
+    element:
+      id: new-category
+- tapOn:
+    id: new-category
+- inputText: Coffee
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- tapOn:
+    id: color-teal
+- tapOn:
+    id: icon-coffee
+- takeScreenshot: category-form
+- tapOn:
+    id: category-create
+- assertVisible: Category created
+- extendedWaitUntil:
+    notVisible: Category created
+    timeout: 8000
+- scrollUntilVisible:
+    element:
+      id: category-row-Coffee
+# Long press → Hide → Show hidden → Unhide
+- longPressOn:
+    id: category-row-Coffee
+- tapOn: Hide category
+- assertVisible: Coffee hidden
+- scrollUntilVisible:
+    element: 'Show hidden \(1\)'
+    direction: UP
+- tapOn: 'Show hidden \(1\)'
+- scrollUntilVisible:
+    element: Unhide Coffee
+- tapOn: Unhide Coffee
+- assertVisible: Coffee visible again
+- extendedWaitUntil:
+    notVisible: Coffee visible again
+    timeout: 8000
+# Long press → Delete (unused: a simple confirm)
+- scrollUntilVisible:
+    element:
+      id: category-row-Coffee
+- longPressOn:
+    id: category-row-Coffee
+- tapOn: Delete category
+- tapOn: Delete
+- assertVisible: Coffee deleted
+- assertNotVisible:
+    id: category-row-Coffee
+# From quick add: + New category comes back selected
+- tapOn:
+    id: tab-ledger
+- tapOn:
+    id: pick-category
+- scrollUntilVisible:
+    element:
+      id: create-category
+- tapOn:
+    id: create-category
+- inputText: Pets
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- tapOn:
+    id: category-create
+- extendedWaitUntil:
+    visible: 'Category, Pets'
+    timeout: 10000
+- takeScreenshot: picker-created

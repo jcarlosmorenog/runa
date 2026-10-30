@@ -2,9 +2,11 @@ import { router } from 'expo-router';
 import { ScrollView, StyleSheet } from 'react-native';
 
 import { useServices } from '@/di';
+import { useT } from '@/shared/i18n';
 import { useObservable } from '@/shared/use-observable';
 import { CategoryPicker, spacing, useTheme } from '@/ui';
 
+import { useSelectCreated } from '../hooks/use-select-created';
 import { useDraftStore } from '../state/use-draft-store';
 
 /** Sheet behind quick add's Category: only categories of the selected type, hidden ones left out. */
@@ -18,6 +20,8 @@ export function CategoryPickerSheet() {
   const setCategory = useDraft((s) => s.setCategory);
   const recentIds = useObservable(ledger.recentCategoryIds(kind, 4)) ?? [];
   const list = useObservable(ledger.categories(kind)) ?? [];
+  const { t } = useT();
+  useSelectCreated(kind, setCategory);
 
   return (
     <ScrollView
@@ -32,6 +36,11 @@ export function CategoryPickerSheet() {
         categories={list}
         recentIds={recentIds}
         selectedId={selected?.id}
+        create={{
+          label: t('categories.newCategory'),
+          onPress: () =>
+            router.push({ pathname: '/category/new', params: { type: kind, from: 'picker' } }),
+        }}
         onSelect={(id) => {
           const category = list.find((c) => c.id === id);
           if (!category) return;

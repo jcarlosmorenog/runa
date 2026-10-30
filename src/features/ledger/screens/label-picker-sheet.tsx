@@ -1,10 +1,21 @@
 import { router } from 'expo-router';
 import { Fragment } from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { CategoryIcon, Icon, ListDivider, ListRow, Surface, spacing, useTheme } from '@/ui';
+import { useT } from '@/shared/i18n';
+import {
+  CategoryIcon,
+  Icon,
+  LinkButton,
+  ListDivider,
+  ListRow,
+  Surface,
+  spacing,
+  useTheme,
+} from '@/ui';
 
 import { useMovementLabels, useTransferForm } from '../hooks/use-transfer-form';
+import { useSelectCreated } from '../hooks/use-select-created';
 import { useDraftStore } from '../state/use-draft-store';
 
 /** The transfer's Label: Transfer · Card payment · Currency exchange + custom movement categories. */
@@ -16,6 +27,8 @@ export function LabelPickerSheet() {
   const editLabel = useDraft((s) => s.label);
   const label = isEdit ? editLabel : quickAddLabel;
   const setLabel = useDraft((s) => s.setLabel);
+  const { t } = useT();
+  useSelectCreated('movement', setLabel);
 
   return (
     <ScrollView
@@ -47,6 +60,16 @@ export function LabelPickerSheet() {
           </Fragment>
         ))}
       </Surface>
+      <View style={styles.create}>
+        <LinkButton
+          icon="circle-plus"
+          label={t('categories.newLabel')}
+          onPress={() =>
+            router.push({ pathname: '/category/new', params: { type: 'movement', from: 'picker' } })
+          }
+          testID="create-label"
+        />
+      </View>
     </ScrollView>
   );
 }
@@ -54,5 +77,8 @@ export function LabelPickerSheet() {
 const styles = StyleSheet.create({
   content: {
     padding: spacing.gutter,
+  },
+  create: {
+    paddingTop: spacing.lg,
   },
 });

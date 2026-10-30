@@ -35,6 +35,32 @@ export default function RootLayout() {
                 contentStyle: { backgroundColor: colors.screenBg },
               }}
             />
+            <Stack.Screen
+              name="category/new"
+              options={{
+                presentation: 'modal',
+                contentStyle: { backgroundColor: colors.screenBg },
+              }}
+            />
+            <Stack.Screen
+              name="category/[id]"
+              options={{
+                presentation: 'modal',
+                contentStyle: { backgroundColor: colors.screenBg },
+              }}
+            />
+            <Stack.Screen
+              name="category/icons"
+              options={{
+                ...sheet,
+                sheetAllowedDetents: [0.7, 1],
+                title: t('categories.moreIcons'),
+              }}
+            />
+            <Stack.Screen
+              name="category/move"
+              options={{ ...sheet, title: t('categories.moveTitle') }}
+            />
             <Stack.Screen name="pick-account" options={{ ...sheet, title: t('pickers.account') }} />
             <Stack.Screen
               name="pick-label"

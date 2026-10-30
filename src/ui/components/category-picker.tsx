@@ -8,6 +8,7 @@ import { Icon } from '../primitives/icon';
 import { Surface } from '../primitives/surface';
 import { spacing, tileSize, typography, useTheme } from '../tokens';
 import { CategoryIcon } from './category-icon';
+import { LinkButton } from './link-button';
 import { ListDivider, ListRow } from './list-row';
 import { SectionLabel } from './section-label';
 import { TextField } from './text-field';
@@ -19,6 +20,8 @@ type CategoryPickerProps = {
   recentIds: readonly string[];
   selectedId?: string;
   onSelect: (categoryId: string) => void;
+  /** "+ New category" at the bottom (Flow 2 B → Flow 7 form). */
+  create?: { label: string; onPress: () => void };
 };
 
 const SUB_INSET = spacing.gutter * 2 + tileSize.small + spacing.xl;
@@ -37,6 +40,7 @@ export function CategoryPicker({
   recentIds,
   selectedId,
   onSelect,
+  create,
 }: CategoryPickerProps) {
   const { colors } = useTheme();
   const { t } = useT();
@@ -134,6 +138,14 @@ export function CategoryPicker({
             {list(parents)}
           </View>
         </>
+      )}
+      {create && (
+        <LinkButton
+          icon="circle-plus"
+          label={create.label}
+          onPress={create.onPress}
+          testID="create-category"
+        />
       )}
     </View>
   );
