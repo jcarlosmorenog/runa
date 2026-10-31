@@ -25,6 +25,7 @@ import Check from 'lucide-react-native/icons/check';
 import ChevronDown from 'lucide-react-native/icons/chevron-down';
 import ChevronLeft from 'lucide-react-native/icons/chevron-left';
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
+import Circle from 'lucide-react-native/icons/circle';
 import CircleAlert from 'lucide-react-native/icons/circle-alert';
 import CircleCheck from 'lucide-react-native/icons/circle-check';
 import CircleDollarSign from 'lucide-react-native/icons/circle-dollar-sign';
@@ -147,6 +148,7 @@ export const icons = {
   'chevron-down': ChevronDown,
   'chevron-left': ChevronLeft,
   'chevron-right': ChevronRight,
+  circle: Circle,
   'circle-alert': CircleAlert,
   'circle-check': CircleCheck,
   'circle-dollar-sign': CircleDollarSign,

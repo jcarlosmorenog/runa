@@ -8,6 +8,11 @@ export {
   recordTransfer,
 } from './record-transfer';
 export {
+  type SetEntriesCategoryDeps,
+  restoreEntries,
+  setEntriesCategory,
+} from './set-entries-category';
+export {
   type UpdateTransactionDeps,
   type UpdateTransactionInput,
   updateTransaction,

@@ -13,6 +13,7 @@ import {
   Icon,
   ListDivider,
   ListRow,
+  ReorderableList,
   SectionLabel,
   SegmentedControl,
   Surface,
@@ -32,7 +33,8 @@ const SUB_INSET = spacing.gutter * 2 + tileSize.small + spacing.xl;
 export function CategoriesScreen() {
   const { colors } = useTheme();
   const { t } = useT();
-  const { ledger } = useServices();
+  const services = useServices();
+  const { ledger } = services;
   const { tab, setTab } = useCategoriesTab();
   const [showHidden, setShowHidden] = useState(false);
   const actions = useCategoryActions();
@@ -55,6 +57,21 @@ export function CategoriesScreen() {
     { value: 'income', label: t('categories.income') },
     { value: 'movement', label: t('categories.movements') },
   ];
+
+  const siblingsOf = (c: Category) => parents.filter(visible).filter((p) => p.type === c.type);
+  /** `to` is an index among `shown` (what's on screen); the use case wants it among all siblings. */
+  const move = (key: string, to: number, shown: readonly Category[]) => {
+    const target = shown[Math.max(0, Math.min(shown.length - 1, to))];
+    const moved = all.find((c) => c.id === key);
+    if (!target || !moved) return;
+    const siblings = all.filter(
+      (c) => c.parentId === moved.parentId && (c.builtIn === null) === (moved.builtIn === null),
+    );
+    void services.moveCategory(
+      key,
+      siblings.findIndex((c) => c.id === target.id),
+    );
+  };
 
   const open = (c: Category) => router.push({ pathname: '/category/[id]', params: { id: c.id } });
   // Long press: Edit · Hide · Delete (Flow 7 A). Built-ins: Edit only.
@@ -80,7 +97,8 @@ export function CategoriesScreen() {
     );
   };
 
-  const row = (c: Category, sub = false) => (
+  /** `siblings` = reorderable with Move up / Move down (VoiceOver) and drag; built-ins aren't. */
+  const row = (c: Category, sub = false, siblings?: readonly Category[]) => (
     <View style={c.hidden && styles.hiddenRow}>
       <ListRow
         title={c.name}
@@ -118,7 +136,22 @@ export function CategoriesScreen() {
           )
         }
         onPress={() => open(c)}
-        onLongPress={() => menu(c)}
+        // Draggable rows get their long press from the drag gesture (lift, or menu if unmoved).
+        onLongPress={siblings ? undefined : () => menu(c)}
+        accessibilityActions={
+          siblings
+            ? [
+                { name: 'moveUp', label: t('categories.moveUp') },
+                { name: 'moveDown', label: t('categories.moveDown') },
+              ]
+            : undefined
+        }
+        onAccessibilityAction={(event) => {
+          if (!siblings) return;
+          const at = siblings.findIndex((x) => x.id === c.id);
+          if (event.nativeEvent.actionName === 'moveUp') move(c.id, at - 1, siblings);
+          if (event.nativeEvent.actionName === 'moveDown') move(c.id, at + 1, siblings);
+        }}
         testID={`category-row-${c.name}`}
       />
     </View>
@@ -187,20 +220,30 @@ export function CategoriesScreen() {
 
       {parents.filter(visible).length > 0 ? (
         <Surface padded={false}>
-          {parents.filter(visible).map((parent, index) => (
-            <Fragment key={parent.id}>
-              {index > 0 && <ListDivider inset={spacing.gutter + tileSize.medium + spacing.xl} />}
-              {row(parent)}
-              {childrenOf(parent.id)
-                .filter(visible)
-                .map((child) => (
-                  <Fragment key={child.id}>
-                    <ListDivider inset={SUB_INSET} />
-                    {row(child, true)}
-                  </Fragment>
-                ))}
-            </Fragment>
-          ))}
+          <ReorderableList
+            items={parents.filter(visible).map((parent) => ({ key: parent.id, parent }))}
+            onReorder={(key, to) => move(key, to, parents.filter(visible))}
+            onLongPress={(key) => menu(all.find((c) => c.id === key)!)}
+            renderItem={({ parent }, handle, index) => (
+              <>
+                {index > 0 && <ListDivider inset={spacing.gutter + tileSize.medium + spacing.xl} />}
+                {handle(row(parent, false, siblingsOf(parent)))}
+                <ReorderableList
+                  items={childrenOf(parent.id)
+                    .filter(visible)
+                    .map((child) => ({ key: child.id, child }))}
+                  onReorder={(key, to) => move(key, to, childrenOf(parent.id).filter(visible))}
+                  onLongPress={(key) => menu(all.find((c) => c.id === key)!)}
+                  renderItem={({ child }, childHandle) => (
+                    <>
+                      <ListDivider inset={SUB_INSET} />
+                      {childHandle(row(child, true, childrenOf(parent.id)))}
+                    </>
+                  )}
+                />
+              </>
+            )}
+          />
         </Surface>
       ) : (
         <Text style={[typography.subhead, styles.empty, { color: colors.textSecondary }]}>

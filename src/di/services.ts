@@ -5,6 +5,8 @@ import {
   deleteEntry,
   duplicateTransaction,
   recordEntry,
+  restoreEntries,
+  setEntriesCategory,
   recordTransfer,
   restoreEntry,
   updateTransaction,
@@ -14,6 +16,7 @@ import {
   type CategoryInput,
   createCategory,
   deleteCategory,
+  moveCategory,
   restoreCategoryDeletion,
   setCategoryHidden,
   updateCategory,
@@ -47,6 +50,9 @@ export type Services = {
   setCategoryHidden(id: string, hidden: boolean): Promise<void>;
   deleteCategory(id: string, options?: { moveTo?: string }): Promise<CategoryDeletion>;
   restoreCategoryDeletion(deletion: CategoryDeletion): Promise<void>;
+  moveCategory(id: string, toIndex: number): Promise<void>;
+  setEntriesCategory(ids: readonly string[], categoryId: string): Promise<Transaction[]>;
+  restoreEntries(originals: readonly Transaction[]): Promise<void>;
   deleteEntry(id: string): Promise<void>;
   restoreEntry(id: string): Promise<void>;
 };
@@ -77,6 +83,9 @@ export function bindServices(
     setCategoryHidden: (id, hidden) => setCategoryHidden({ ...repos, ids }, id, hidden),
     deleteCategory: (id, options) => deleteCategory({ ...repos, ids }, id, options),
     restoreCategoryDeletion: (deletion) => restoreCategoryDeletion({ ...repos, ids }, deletion),
+    moveCategory: (id, toIndex) => moveCategory({ ...repos, ids }, id, toIndex),
+    setEntriesCategory: (entryIds, categoryId) => setEntriesCategory(repos, entryIds, categoryId),
+    restoreEntries: (originals) => restoreEntries(repos, originals),
     deleteEntry: (id) => deleteEntry(repos, id),
     restoreEntry: (id) => restoreEntry(repos, id),
   };

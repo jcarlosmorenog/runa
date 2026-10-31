@@ -14,6 +14,7 @@ import {
   type CategoryInput,
   createCategory,
   deleteCategory,
+  moveCategory,
   restoreCategoryDeletion,
   setCategoryHidden,
   updateCategory,
@@ -186,5 +187,39 @@ describe('deleteCategory (R10, Flow 7 D)', () => {
     await deleteCategory(deps, supermarket.id, { moveTo: groceries.id });
     expect(await deps.transactions.countCategoryUses([groceries.id])).toBe(1);
     expect(await deps.categories.getCategory(groceries.id)).not.toBeNull();
+  });
+});
+
+describe('moveCategory (Flow 7 A reorder)', () => {
+  test('moves among siblings and keeps the other types’ order', async () => {
+    const { deps, create } = await setup();
+    await create({ name: 'A' });
+    await create({ name: 'B' });
+    const c = await create({ name: 'C' });
+    const expenseNames = async () =>
+      (await deps.categories.listCategories({ type: 'expense' }))
+        .filter((x) => !x.builtIn)
+        .map((x) => x.name);
+    expect(await expenseNames()).toEqual(['Food', 'A', 'B', 'C']);
+
+    await moveCategory(deps, c.id, 0);
+    expect(await expenseNames()).toEqual(['C', 'Food', 'A', 'B']);
+    await moveCategory(deps, c.id, 2);
+    expect(await expenseNames()).toEqual(['Food', 'A', 'C', 'B']);
+    expect((await deps.categories.listCategories({ type: 'income' })).map((x) => x.name)).toEqual([
+      'Salary',
+    ]);
+  });
+
+  test('subcategories reorder within their parent only', async () => {
+    const { deps, create } = await setup();
+    const parent = await create({ name: 'Groceries' });
+    await create({ name: 'Super', parentId: parent.id });
+    const market = await create({ name: 'Market', parentId: parent.id });
+    await moveCategory(deps, market.id, 0);
+    const subs = (await deps.categories.listCategories({ type: 'expense' })).filter(
+      (x) => x.parentId === parent.id,
+    );
+    expect(subs.map((x) => x.name)).toEqual(['Market', 'Super']);
   });
 });

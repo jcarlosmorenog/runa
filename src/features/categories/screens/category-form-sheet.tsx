@@ -282,7 +282,8 @@ export function CategoryFormSheet() {
             />
           </View>
 
-          {isNew && form.type !== 'movement' && (
+          {/* Also when editing: moving a subcategory to another parent (Flow 7 C). */}
+          {form.type !== 'movement' && !builtIn && children.length === 0 && (
             <Surface padded={false}>
               <DetailRow
                 icon="corner-down-right"

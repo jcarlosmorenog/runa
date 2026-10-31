@@ -27,10 +27,19 @@ type EntryRowProps = {
   onMenu: (entry: DayEntry) => void;
   onDuplicate: (entry: DayEntry) => void;
   onDelete: (entry: DayEntry) => void;
+  /** Select mode (Flow 7 F): tap toggles, a check shows, no swipe or menu. */
+  selection?: { selected: boolean; onToggle: () => void };
 };
 
 /** One day-list row (Flow 2 C, Flow 3 D). Swipe ← or the VoiceOver action deletes it. */
-export function EntryRow({ entry, onOpen, onMenu, onDuplicate, onDelete }: EntryRowProps) {
+export function EntryRow({
+  entry,
+  onOpen,
+  onMenu,
+  onDuplicate,
+  onDelete,
+  selection,
+}: EntryRowProps) {
   const { colors } = useTheme();
   const { t, language } = useT();
   const hidden = useHideAmounts((s) => s.hidden);
@@ -38,6 +47,76 @@ export function EntryRow({ entry, onOpen, onMenu, onDuplicate, onDelete }: Entry
   const scheduled = entry.status === 'scheduled';
   const spoken = (money: DayEntry['amount']) =>
     hidden ? t('amount.hidden') : spokenAmount(money, language);
+
+  const content = (
+    <ListRow
+      title={row.title}
+      subtitle={row.route}
+      leading={
+        selection ? (
+          <View style={styles.selectLeading}>
+            <Icon
+              name={selection.selected ? 'circle-check' : 'circle'}
+              size={22}
+              color={selection.selected ? colors.accent : colors.textTertiary}
+            />
+            {row.leading}
+          </View>
+        ) : (
+          row.leading
+        )
+      }
+      badges={
+        scheduled || entry.fee ? (
+          <>
+            {entry.fee && (
+              <Badge
+                tone="expense"
+                label={t('ledger.feeBadge', {
+                  amount: formatAmount(entry.fee, 'negativeOnly'),
+                })}
+              />
+            )}
+            {scheduled && <Badge label={t('ledger.scheduled')} icon="clock" />}
+          </>
+        ) : undefined
+      }
+      trailing={
+        <AmountText
+          value={entry.amount}
+          code="below"
+          // Moves are neither income nor expense: neutral and unsigned (Flow 3 D).
+          colored={!entry.toAccount}
+          sign={entry.toAccount ? 'negativeOnly' : 'exceptZero'}
+        />
+      }
+      accessibilityLabel={[
+        row.a11y(spoken(entry.amount)),
+        entry.fee && t('ledger.feeA11y', { amount: spoken(entry.fee) }),
+        scheduled && t('ledger.scheduled'),
+      ]
+        .filter(Boolean)
+        .join(', ')}
+      onPress={selection ? selection.onToggle : () => onOpen(entry)}
+      onLongPress={selection ? undefined : () => onMenu(entry)}
+      selected={selection?.selected}
+      // The long-press menu for VoiceOver: the Actions rotor (Flow 2 C accessibility).
+      accessibilityActions={
+        selection
+          ? undefined
+          : [
+              { name: 'duplicate', label: t('edit.menuDuplicate') },
+              { name: 'delete', label: t('ledger.delete') },
+            ]
+      }
+      onAccessibilityAction={(event) => {
+        if (event.nativeEvent.actionName === 'duplicate') onDuplicate(entry);
+        if (event.nativeEvent.actionName === 'delete') onDelete(entry);
+      }}
+      testID={`entry-${entry.seq}`}
+    />
+  );
+  if (selection) return <View style={{ backgroundColor: colors.surface }}>{content}</View>;
 
   return (
     <Swipeable
@@ -53,56 +132,7 @@ export function EntryRow({ entry, onOpen, onMenu, onDuplicate, onDelete }: Entry
       )}
     >
       {/* Opaque, so the Delete action stays hidden until the row is swiped. */}
-      <View style={{ backgroundColor: colors.surface }}>
-        <ListRow
-          title={row.title}
-          subtitle={row.route}
-          leading={row.leading}
-          badges={
-            scheduled || entry.fee ? (
-              <>
-                {entry.fee && (
-                  <Badge
-                    tone="expense"
-                    label={t('ledger.feeBadge', {
-                      amount: formatAmount(entry.fee, 'negativeOnly'),
-                    })}
-                  />
-                )}
-                {scheduled && <Badge label={t('ledger.scheduled')} icon="clock" />}
-              </>
-            ) : undefined
-          }
-          trailing={
-            <AmountText
-              value={entry.amount}
-              code="below"
-              // Moves are neither income nor expense: neutral and unsigned (Flow 3 D).
-              colored={!entry.toAccount}
-              sign={entry.toAccount ? 'negativeOnly' : 'exceptZero'}
-            />
-          }
-          accessibilityLabel={[
-            row.a11y(spoken(entry.amount)),
-            entry.fee && t('ledger.feeA11y', { amount: spoken(entry.fee) }),
-            scheduled && t('ledger.scheduled'),
-          ]
-            .filter(Boolean)
-            .join(', ')}
-          onPress={() => onOpen(entry)}
-          onLongPress={() => onMenu(entry)}
-          // The long-press menu for VoiceOver: the Actions rotor (Flow 2 C accessibility).
-          accessibilityActions={[
-            { name: 'duplicate', label: t('edit.menuDuplicate') },
-            { name: 'delete', label: t('ledger.delete') },
-          ]}
-          onAccessibilityAction={(event) => {
-            if (event.nativeEvent.actionName === 'duplicate') onDuplicate(entry);
-            if (event.nativeEvent.actionName === 'delete') onDelete(entry);
-          }}
-          testID={`entry-${entry.seq}`}
-        />
-      </View>
+      <View style={{ backgroundColor: colors.surface }}>{content}</View>
     </Swipeable>
   );
 }
@@ -182,6 +212,11 @@ function DeleteAction({ label, methods, onPress }: DeleteActionProps) {
 }
 
 const styles = StyleSheet.create({
+  selectLeading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
   action: {
     width: 88,
     alignItems: 'center',

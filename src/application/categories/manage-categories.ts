@@ -181,3 +181,33 @@ async function checkParent(
     );
   }
 }
+
+/**
+ * Reorder (Flow 7 A): moves a category to `toIndex` among its siblings (same type and parent,
+ * built-ins apart). The siblings keep the same sort slots, so other types don't move.
+ */
+export async function moveCategory(
+  { categories }: ManageCategoriesDeps,
+  id: string,
+  toIndex: number,
+): Promise<void> {
+  const current = await categories.getCategory(id);
+  if (!current) throw new DomainError('unknown_category', `No category ${id}`);
+  const siblings = (await categories.listCategories({ includeHidden: true })).filter(
+    (c) =>
+      c.type === current.type &&
+      c.parentId === current.parentId &&
+      (c.builtIn === null) === (current.builtIn === null),
+  );
+  const from = siblings.findIndex((c) => c.id === id);
+  const to = Math.max(0, Math.min(siblings.length - 1, toIndex));
+  if (from === to) return;
+  const slots = siblings.map((c) => c.sortOrder);
+  const reordered = [...siblings];
+  reordered.splice(to, 0, ...reordered.splice(from, 1));
+  for (const [index, category] of reordered.entries()) {
+    if (category.sortOrder !== slots[index]) {
+      await categories.saveCategory({ ...category, sortOrder: slots[index]! });
+    }
+  }
+}

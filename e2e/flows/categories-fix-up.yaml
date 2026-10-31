@@ -1,0 +1,52 @@
+appId: com.cmoreno-9930.runa
+name: Flow 7 - Delete leaving entries uncategorized, fix them up
+---
+- runFlow: ../subflows/launch.yaml
+- extendedWaitUntil:
+    visible:
+      id: home-mark
+    timeout: 60000
+# An expense in Food
+- tapOn:
+    id: amount
+- inputText: '250'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- tapOn:
+    id: pick-category
+- tapOn:
+    id: category-Food
+- tapOn:
+    id: add-entry
+- assertVisible: Expense added
+# Settings → Categories. (Drag to reorder needs a hold before moving, which Maestro's swipe can't do;
+# the reorder itself is covered by Jest through the VoiceOver Move up / Move down actions.)
+- tapOn:
+    id: tab-settings
+- tapOn:
+    id: settings-categories
+- extendedWaitUntil:
+    visible:
+      id: category-row-Cars
+    timeout: 10000
+# Hold Food without moving → menu → Delete → leave uncategorized
+- longPressOn:
+    id: category-row-Food
+- tapOn: Delete category
+- tapOn: Delete and leave uncategorized
+- assertVisible: Food deleted
+# Uncategorized → Select → the entry → Set category → Groceries
+- scrollUntilVisible:
+    element:
+      id: uncategorized-row
+    direction: UP
+- tapOn:
+    id: uncategorized-row
+- tapOn: Select
+- tapOn:
+    id: entry-1
+- tapOn: 'Set category \(1\)'
+- tapOn:
+    id: category-Groceries
+- assertVisible: 1 entry moved to Groceries
+- assertVisible: Nothing uncategorized.
+- takeScreenshot: fixed-up
