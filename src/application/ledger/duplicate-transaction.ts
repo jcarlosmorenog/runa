@@ -31,5 +31,6 @@ export async function duplicateTransaction(
     status: 'cleared',
     source: 'manual',
     scheduleId: null,
+    installments: null,
   });
 }

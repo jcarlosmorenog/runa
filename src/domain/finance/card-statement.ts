@@ -1,14 +1,35 @@
 import type { CreditCardTerms } from '../accounts';
-import type { TransactionKind } from '../ledger/transaction';
+import type { Installments, TransactionKind } from '../ledger/transaction';
 import { type CurrencyCode, type Money, add, money, negate, subtract } from '../money';
-import { type LocalDate, addDays, clampedDay, dateParts, daysBetween } from '../time';
+import { type LocalDate, addDays, daysBetween } from '../time';
+import { dueAfter, lastCut, nextCut, previousCut } from './card-cycle';
+import { type Installment, installmentSchedule } from './installments';
 
 /** One posting on the card, as the statement math needs it. */
 export type CardMovement = {
+  readonly transactionId: string;
   readonly occurredOn: LocalDate;
   readonly kind: TransactionKind;
   /** The card's leg: negative = more owed (a purchase), positive = less owed (a payment, a refund). */
   readonly amount: Money;
+  /** MSI purchases: billed by installments instead of as one charge (S3). */
+  readonly installments: Installments | null;
+};
+
+export type InstallmentState = 'billed' | 'this_cycle' | 'upcoming';
+
+/** An MSI plan on the card and how far along it is (Flow 5 D). */
+export type InstallmentPlanStatus = {
+  readonly transactionId: string;
+  readonly purchasedOn: LocalDate;
+  readonly total: Money;
+  readonly months: number;
+  /** The usual monthly amount (the last one may differ by cents). */
+  readonly monthly: Money;
+  readonly billed: number;
+  /** Not billed yet. */
+  readonly left: Money;
+  readonly schedule: readonly (Installment & { readonly state: InstallmentState })[];
 };
 
 export type StatementStatus = 'paid' | 'partial' | 'unpaid' | 'nothing_due';
@@ -59,6 +80,8 @@ export type CardStatus = {
   readonly badge: DueBadge;
   /** Closed statements, newest first. */
   readonly history: readonly Statement[];
+  /** MSI plans with installments still to bill, oldest purchase first. */
+  readonly plans: readonly InstallmentPlanStatus[];
 };
 
 /** "Soon" from this many days before the due date (amber badge). */
@@ -73,37 +96,9 @@ const PAYMENT_KINDS: ReadonlySet<TransactionKind> = new Set([
 /** Not charges or payments: the starting point and corrections. */
 const IGNORED_KINDS: ReadonlySet<TransactionKind> = new Set(['opening_balance', 'adjustment']);
 
-/** The cut on or before `day`. */
-export function lastCut(day: LocalDate, statementDay: number): LocalDate {
-  const { year, month } = dateParts(day);
-  const thisMonth = clampedDay(year, month, statementDay);
-  if (thisMonth <= day) return thisMonth;
-  return month === 1
-    ? clampedDay(year - 1, 12, statementDay)
-    : clampedDay(year, month - 1, statementDay);
-}
-
-function previousCut(cut: LocalDate, statementDay: number): LocalDate {
-  return lastCut(addDays(cut, -1), statementDay);
-}
-
-function nextCut(cut: LocalDate, statementDay: number): LocalDate {
-  const { year, month } = dateParts(cut);
-  return month === 12
-    ? clampedDay(year + 1, 1, statementDay)
-    : clampedDay(year, month + 1, statementDay);
-}
-
-/** The first `dueDay` after the cut. */
-function dueAfter(cut: LocalDate, dueDay: number): LocalDate {
-  const { year, month } = dateParts(cut);
-  const same = clampedDay(year, month, dueDay);
-  if (same > cut) return same;
-  return month === 12 ? clampedDay(year + 1, 1, dueDay) : clampedDay(year, month + 1, dueDay);
-}
-
 const isPayment = (m: CardMovement) => PAYMENT_KINDS.has(m.kind) && m.amount.amountMinor > 0;
-const isCharge = (m: CardMovement) => !IGNORED_KINDS.has(m.kind) && !isPayment(m);
+const isMsi = (m: CardMovement) => m.installments !== null && m.amount.amountMinor < 0;
+const isCharge = (m: CardMovement) => !IGNORED_KINDS.has(m.kind) && !isPayment(m) && !isMsi(m);
 const within = (m: CardMovement, after: LocalDate, through: LocalDate) =>
   m.occurredOn > after && m.occurredOn <= through;
 const max0 = (amount: Money) => (amount.amountMinor < 0 ? money(0, amount.currency) : amount);
@@ -134,6 +129,15 @@ export function cardStatus({
   today: LocalDate;
 }): CardStatus {
   const zero = money(0, code);
+  const schedules = movements.filter(isMsi).map((m) => ({
+    movement: m,
+    schedule: installmentSchedule(negate(m.amount), m.installments!, terms.statementDay),
+  }));
+  const msiDueOn = (cut: LocalDate) =>
+    schedules
+      .flatMap((p) => p.schedule)
+      .filter((i) => i.statement === cut)
+      .reduce((total, i) => add(total, i.amount), zero);
   const statementFor = (cut: LocalDate): Statement => {
     const opensAfter = previousCut(cut, terms.statementDay);
     const following = nextCut(cut, terms.statementDay);
@@ -142,7 +146,8 @@ export function cardStatus({
       code,
       -1,
     );
-    const calculated = max0(charges);
+    const msiDue = msiDueOn(cut);
+    const calculated = max0(add(charges, msiDue));
     const overridden = terms.statementOverride !== null && terms.statementOverrideFor === cut;
     const toPay = overridden ? terms.statementOverride! : calculated;
     const payments = movements.filter((m) => isPayment(m) && within(m, cut, following));
@@ -165,7 +170,7 @@ export function cardStatus({
       dueOn: dueAfter(cut, terms.dueDay),
       paymentsThrough: following,
       charges,
-      msiDue: zero,
+      msiDue,
       calculated,
       toPay,
       overridden,
@@ -200,6 +205,34 @@ export function cardStatus({
     c = previousCut(c, terms.statementDay);
   }
 
+  const plans: InstallmentPlanStatus[] = schedules
+    .map(({ movement, schedule }) => {
+      const billed = schedule.filter((i) => i.statement <= cut);
+      return {
+        transactionId: movement.transactionId,
+        purchasedOn: movement.occurredOn,
+        total: negate(movement.amount),
+        months: schedule.length,
+        monthly: schedule[0]!.amount,
+        billed: billed.length,
+        left: subtract(
+          negate(movement.amount),
+          billed.reduce((total, i) => add(total, i.amount), zero),
+        ),
+        schedule: schedule.map((i) => ({
+          ...i,
+          state:
+            i.statement <= cut
+              ? ('billed' as const)
+              : i.statement === closesOn
+                ? ('this_cycle' as const)
+                : ('upcoming' as const),
+        })),
+      };
+    })
+    .filter((p) => p.billed < p.months)
+    .sort((a, b) => (a.purchasedOn < b.purchasedOn ? -1 : 1));
+
   const owed = max0(negate(balance));
   const credit = max0(balance);
   const toPay = max0(subtract(statement.toPay, statement.paid));
@@ -228,5 +261,6 @@ export function cardStatus({
     daysLeft,
     badge,
     history,
+    plans,
   };
 }

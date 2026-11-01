@@ -50,5 +50,11 @@ export async function updateTransaction(
     status: day > deps.calendar.today() ? 'scheduled' : status,
     description: description.trim(),
     labelCategoryId,
+    // MSI stays with an expense on the same card; any other change drops it.
+    installments:
+      change.kind === 'expense' &&
+      existing.postings.some((p) => p.ref.type === 'account' && p.ref.id === change.accountId)
+        ? existing.installments
+        : null,
   });
 }

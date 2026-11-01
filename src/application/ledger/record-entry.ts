@@ -1,4 +1,6 @@
-import type { Transaction } from '@/domain/ledger';
+import { DomainError } from '@/domain/errors';
+import { MAX_INSTALLMENTS, MIN_INSTALLMENTS, firstStatementFor } from '@/domain/finance';
+import type { Installments, Transaction } from '@/domain/ledger';
 import type {
   AccountReader,
   CategoryReader,
@@ -23,6 +25,8 @@ export type RecordEntryInput = EntryFields & {
   description: string;
   /** The day selected in the date navigator; the time is now. */
   day: LocalDate;
+  /** MSI (S3): pay a card expense in this many monthly installments. */
+  installments?: number;
 };
 
 /**
@@ -31,9 +35,10 @@ export type RecordEntryInput = EntryFields & {
  */
 export async function recordEntry(
   deps: RecordEntryDeps,
-  { description, day, ...entry }: RecordEntryInput,
+  { description, day, installments, ...entry }: RecordEntryInput,
 ): Promise<Transaction> {
   const { draft } = await draftFor(deps, entry);
+  const plan = installments ? await installmentPlan(deps, entry, day, installments) : null;
   return deps.transactions.saveTransaction({
     ...draft,
     id: deps.ids.next(),
@@ -46,5 +51,26 @@ export async function recordEntry(
     labelCategoryId: null,
     source: 'manual',
     scheduleId: null,
+    installments: plan,
   });
+}
+
+/**
+ * The full amount posts today (Net balance counts it in full, R14); the card bills one
+ * installment per statement from the next one (S3).
+ */
+async function installmentPlan(
+  { accounts }: Pick<RecordEntryDeps, 'accounts'>,
+  entry: EntryFields,
+  day: LocalDate,
+  months: number,
+): Promise<Installments> {
+  const account = await accounts.getAccount(entry.accountId);
+  if (entry.kind !== 'expense' || !account?.cardTerms) {
+    throw new DomainError('invalid_installments', 'Installments are for credit card expenses');
+  }
+  if (!Number.isInteger(months) || months < MIN_INSTALLMENTS || months > MAX_INSTALLMENTS) {
+    throw new DomainError('invalid_installments', `Installments must be 2 to 48, got ${months}`);
+  }
+  return { months, firstStatement: firstStatementFor(day, account.cardTerms.statementDay) };
 }

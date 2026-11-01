@@ -20,6 +20,8 @@ export type DraftFields = {
   receivedText: string;
   /** Movement label; null = automatic for the shape. */
   label: ChosenCategory | null;
+  /** MSI months on a card expense (S3); null = paid at once. */
+  installments: number | null;
 };
 
 export type DraftActions = {
@@ -35,6 +37,7 @@ export type DraftActions = {
   setFeeText(text: string): void;
   setReceivedText(text: string): void;
   setLabel(label: ChosenCategory): void;
+  setInstallments(months: number | null): void;
 };
 
 export type Draft = DraftFields & DraftActions;
@@ -50,6 +53,7 @@ export const EMPTY_DRAFT: DraftFields = {
   feeText: '',
   receivedText: '',
   label: null,
+  installments: null,
 };
 
 type Set = (partial: Partial<DraftFields> | ((s: DraftFields) => Partial<DraftFields>)) => void;
@@ -58,10 +62,12 @@ type Set = (partial: Partial<DraftFields> | ((s: DraftFields) => Partial<DraftFi
 export function draftActions(set: Set): DraftActions {
   return {
     // A category belongs to one type, so switching tabs clears it.
-    setKind: (kind) => set((s) => (s.kind === kind ? {} : { kind, category: null })),
+    setKind: (kind) =>
+      set((s) => (s.kind === kind ? {} : { kind, category: null, installments: null })),
     setAmountText: (amountText) => set({ amountText }),
     // A new account can change the currency or the shape: typed amounts no longer apply.
-    setAccountId: (accountId) => set({ accountId, receivedText: '', label: null }),
+    setAccountId: (accountId) =>
+      set({ accountId, receivedText: '', label: null, installments: null }),
     setCategory: (category) => set({ category }),
     setDescription: (description) => set({ description }),
     setToAccountId: (toAccountId) => set({ toAccountId, receivedText: '', label: null }),
@@ -77,5 +83,6 @@ export function draftActions(set: Set): DraftActions {
     setFeeText: (feeText) => set({ feeText }),
     setReceivedText: (receivedText) => set({ receivedText }),
     setLabel: (label) => set({ label }),
+    setInstallments: (installments) => set({ installments }),
   };
 }

@@ -30,5 +30,6 @@ export const useLedgerStore = create<LedgerState>()((set) => ({
       feeText: '',
       receivedText: '',
       label: null,
+      installments: null,
     }),
 }));

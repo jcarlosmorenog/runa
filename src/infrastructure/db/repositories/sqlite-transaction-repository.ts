@@ -67,6 +67,13 @@ export function toTransaction(row: TransactionRow, postingRows: PostingRow[]): T
     labelCategoryId: row.labelCategoryId,
     source: row.source,
     scheduleId: row.scheduleId,
+    installments:
+      row.installmentMonths && row.installmentFirstStatement
+        ? {
+            months: row.installmentMonths,
+            firstStatement: localDate(row.installmentFirstStatement),
+          }
+        : null,
   };
 }
 
@@ -215,7 +222,7 @@ export class SqliteTransactionRepository implements TransactionReader, Transacti
   async saveTransaction(transaction: Transaction): Promise<Transaction> {
     assertBalanced(transaction.postings);
     const now = this.clock.now();
-    const { id, postings: legs, fxRate, seq: _seq, ...fields } = transaction;
+    const { id, postings: legs, fxRate, seq: _seq, installments, ...fields } = transaction;
 
     const seq = this.db.transaction((tx) => {
       const existing = tx
@@ -235,6 +242,8 @@ export class SqliteTransactionRepository implements TransactionReader, Transacti
         fxBase: fxRate?.base ?? null,
         fxQuote: fxRate?.quote ?? null,
         fxRate: fxRate?.rate ?? null,
+        installmentMonths: installments?.months ?? null,
+        installmentFirstStatement: installments?.firstStatement ?? null,
       };
       tx.insert(transactions)
         .values({ id, ...values, createdAt: now, updatedAt: now })

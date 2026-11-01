@@ -6,6 +6,12 @@ import { useLedgerStore } from '../state/ledger-store';
 import { useEntryFeedback } from './use-entry-feedback';
 import { useLedgerDay } from './use-ledger-day';
 import { useQuickAddAccounts } from './use-quick-add-accounts';
+import {
+  MAX_INSTALLMENTS,
+  MIN_INSTALLMENTS,
+  firstStatementFor,
+  installmentAmounts,
+} from '@/domain/finance';
 
 /** The Expense / Income form: draft from the store, default account, and Add. */
 export function useQuickAdd() {
@@ -18,7 +24,18 @@ export function useQuickAdd() {
   const kind = draft.kind === 'income' ? 'income' : 'expense';
 
   const amount = account ? parseAmountInput(draft.amountText, account.currency) : null;
-  const canAdd = !!account && !!draft.category && !!amount && amount.amountMinor > 0;
+  // MSI (S3): only a card expense, on a card with a cut day.
+  const terms = kind === 'expense' && account?.type === 'credit_card' ? account.cardTerms : null;
+  const months = terms ? draft.installments : null;
+  const monthsValid = months === null || (months >= MIN_INSTALLMENTS && months <= MAX_INSTALLMENTS);
+  const msi = terms
+    ? {
+        months,
+        firstStatement: firstStatementFor(day, terms.statementDay),
+        amounts: months && monthsValid && amount ? installmentAmounts(amount, months) : null,
+      }
+    : null;
+  const canAdd = !!account && !!draft.category && !!amount && amount.amountMinor > 0 && monthsValid;
 
   const buttonLabel = t(
     isFuture
@@ -49,6 +66,7 @@ export function useQuickAdd() {
         amount,
         description: draft.description,
         day,
+        installments: months ?? undefined,
       });
       draft.resetAfterAdd(account.id);
       feedback.saved(savedMessage, saved.id);
@@ -61,6 +79,7 @@ export function useQuickAdd() {
     draft,
     account,
     canAdd,
+    msi,
     buttonLabel,
     scheduleNote: isFuture
       ? t('quickAdd.willBeScheduled', { date: formatDayMonth(day, language) })

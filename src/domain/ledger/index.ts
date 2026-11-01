@@ -27,6 +27,7 @@ export {
   systemRef,
 } from './posting';
 export {
+  type Installments,
   type Transaction,
   type TransactionDraft,
   type TransactionKind,

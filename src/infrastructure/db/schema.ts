@@ -127,6 +127,9 @@ export const transactions = sqliteTable(
     fxRate: text('fx_rate'),
     source: text('source', { enum: TRANSACTION_SOURCES }).notNull().default('manual'),
     scheduleId: text('schedule_id').references(() => schedules.id),
+    /** MSI (S3): number of monthly installments and the cut date that bills the first. */
+    installmentMonths: integer('installment_months'),
+    installmentFirstStatement: text('installment_first_statement'),
     ...synced,
   },
   (t) => [

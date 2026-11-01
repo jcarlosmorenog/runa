@@ -13,6 +13,7 @@ export const en = {
     comingSoon: 'Coming in a later milestone.',
   },
   ledger: {
+    msiBadge: 'MSI {{billed}}/{{months}}',
     adjustment: 'Balance Adjustment',
     notInNetBalance: 'Not in Net balance',
     today: 'Today',
@@ -43,6 +44,13 @@ export const en = {
     rowScheduledA11y: '{{type}}, {{details}}, {{amount}}, scheduled',
   },
   quickAdd: {
+    installments: 'Pay in installments',
+    installmentsCustom: 'Custom',
+    installmentsMonths: 'Months',
+    installmentsMonthsHint: '2 to 48 months',
+    installmentsPreview: '{{count}} × {{amount}} · first on the {{month}} statement',
+    installmentsCaption: 'Counts as {{amount}} spent this month.',
+    installmentsChip: '{{count}} months',
     expense: 'Expense',
     income: 'Income',
     amount: 'Amount',
@@ -323,6 +331,10 @@ export const en = {
     later: 'Loans, investments and assets come in a later version.',
   },
   cards: {
+    msiTitle: 'Interest-free installments',
+    msiTag: 'MSI',
+    msiRow: '{{billed}} of {{months}} · {{amount}}/month',
+    left: 'left',
     edit: 'Edit',
     thisStatement: 'This statement',
     toPayThisStatement: 'To pay this statement',

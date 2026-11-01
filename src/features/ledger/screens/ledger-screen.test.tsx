@@ -5,7 +5,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { type Services, ServicesProvider } from '@/di';
 import { localDate } from '@/domain/time';
 import { FakeCalendar } from '@/testing/fakes/fake-calendar';
-import { CATEGORIES } from '@/testing/fixtures';
+import { CATEGORIES, MXN, mxn } from '@/testing/fixtures';
 import { createTestServices } from '@/testing/test-services';
 import { ToastProvider } from '@/ui';
 
@@ -118,4 +118,48 @@ describe('Ledger · quick add (Flow 2 B, S2)', () => {
     await user.press(screen.getByRole('button', { name: 'Undo' }));
     expect(await screen.findByTestId('entry-1')).toBeOnTheScreen();
   });
+});
+
+test('S3: a card expense in 12 MSI counts in full this month and shows MSI 0/12', async () => {
+  const services = await createTestServices();
+  await services.createAccount({
+    id: 'acc-oro',
+    openingId: 'open-oro',
+    kind: 'credit_card',
+    name: 'Oro',
+    institution: null,
+    currency: MXN,
+    balance: mxn(0),
+    color: 'purple',
+    cardTerms: {
+      creditLimit: mxn(80000),
+      statementDay: 28,
+      dueDay: 19,
+      last4: null,
+      statementOverride: null,
+      statementOverrideFor: null,
+    },
+  });
+  await renderLedger(services);
+  const user = userEvent.setup();
+  await act(() => {
+    const store = useLedgerStore.getState();
+    store.setAccountId('acc-oro');
+    store.setCategory(FOOD);
+  });
+  await user.type(await screen.findByLabelText('Amount'), '12000');
+  // A Switch toggles through its value-change event.
+  await fireEvent(screen.getByTestId('installments-toggle'), 'valueChange', true);
+  expect(screen.getByTestId('installments-preview')).toHaveTextContent(
+    '12 × MXN 1,000.00 · first on the Oct statement',
+  );
+  expect(screen.getByText('Counts as MXN 12,000.00 spent this month.')).toBeOnTheScreen();
+  await user.press(screen.getByTestId('installments-6'));
+  expect(screen.getByTestId('installments-preview')).toHaveTextContent(/^6 × MXN 2,000.00/);
+
+  await user.press(screen.getByRole('button', { name: 'Add expense' }));
+  expect(await screen.findByText('MSI 0/6')).toBeOnTheScreen();
+  expect(screen.getByTestId('net-balance-value')).toHaveTextContent('−12,000.00MXN');
+  const status = await services.ledger.cardStatus('acc-oro', services.calendar.today()).get();
+  expect(status?.plans[0]).toMatchObject({ months: 6, monthly: mxn(2000), billed: 0 });
 });

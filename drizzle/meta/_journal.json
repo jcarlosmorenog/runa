@@ -29,6 +29,13 @@
       "when": 1793568667374,
       "tag": "0003_card_statement_override_for",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1793574273394,
+      "tag": "0004_transaction_installments",
+      "breakpoints": true
     }
   ]
 }

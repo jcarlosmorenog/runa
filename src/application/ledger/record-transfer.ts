@@ -45,5 +45,6 @@ export async function recordTransfer(
     labelCategoryId,
     source: 'manual',
     scheduleId: null,
+    installments: null,
   });
 }

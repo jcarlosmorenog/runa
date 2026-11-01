@@ -3,7 +3,7 @@ import type { Category } from '../categories/category';
 import type { FxRate, Money } from '../money';
 import type { LocalDate } from '../time/local-date';
 import type { Posting } from './posting';
-import type { Transaction, TransactionKind, TransactionStatus } from './transaction';
+import type { Installments, Transaction, TransactionKind, TransactionStatus } from './transaction';
 
 export type NamedAccount = Pick<Account, 'id' | 'name'>;
 export type CategoryLook = Pick<Category, 'id' | 'name' | 'icon' | 'color'>;
@@ -34,6 +34,8 @@ export type DayEntry = {
   /** Exchanges: what left From, and the rate (received ÷ sent). */
   readonly sent: Money | null;
   readonly fxRate: FxRate | null;
+  /** MSI card purchases (S3). */
+  readonly installments: Installments | null;
 };
 
 export type EntryLookup = {
@@ -63,6 +65,7 @@ export function toDayEntry(transaction: Transaction, lookup: EntryLookup): DayEn
     description: transaction.description,
     fee,
     fxRate: transaction.fxRate,
+    installments: transaction.installments,
   };
 
   if (accountLegs.length >= 2) {

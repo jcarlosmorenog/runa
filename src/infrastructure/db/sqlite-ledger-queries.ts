@@ -389,9 +389,12 @@ export class SqliteLedgerQueries implements LedgerQueries {
       if (!account?.cardTerms) return null;
       const movements = this.db
         .select({
+          transactionId: transactions.id,
           occurredOn: transactions.occurredOn,
           kind: transactions.kind,
           amountMinor: postings.amountMinor,
+          installmentMonths: transactions.installmentMonths,
+          installmentFirstStatement: transactions.installmentFirstStatement,
         })
         .from(postings)
         .innerJoin(transactions, eq(transactions.id, postings.transactionId))
@@ -404,9 +407,17 @@ export class SqliteLedgerQueries implements LedgerQueries {
         )
         .all()
         .map((m) => ({
+          transactionId: m.transactionId,
           occurredOn: localDate(m.occurredOn),
           kind: m.kind,
           amount: money(m.amountMinor, account.currency),
+          installments:
+            m.installmentMonths && m.installmentFirstStatement
+              ? {
+                  months: m.installmentMonths,
+                  firstStatement: localDate(m.installmentFirstStatement),
+                }
+              : null,
         }));
       const balance = money(this.accountTotals(accountId).get(accountId) ?? 0, account.currency);
       return cardStatus({

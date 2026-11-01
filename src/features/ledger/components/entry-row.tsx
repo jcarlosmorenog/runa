@@ -1,6 +1,8 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Swipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 
+import { useServices } from '@/di';
+import { billedInstallments } from '@/domain/finance';
 import type { DayEntry } from '@/domain/ports';
 import { displayRate } from '@/domain/money';
 import { formatAmount, spokenAmount } from '@/shared/format';
@@ -43,6 +45,7 @@ export function EntryRow({
   const { colors } = useTheme();
   const { t, language } = useT();
   const hidden = useHideAmounts((s) => s.hidden);
+  const today = useServices().calendar.today();
   const row = entry.toAccount
     ? moveRow(entry, t)
     : entry.kind === 'adjustment'
@@ -71,8 +74,16 @@ export function EntryRow({
         )
       }
       badges={
-        scheduled || entry.fee ? (
+        scheduled || entry.fee || entry.installments ? (
           <>
+            {entry.installments && (
+              <Badge
+                label={t('ledger.msiBadge', {
+                  billed: billedInstallments(entry.installments, today),
+                  months: entry.installments.months,
+                })}
+              />
+            )}
             {entry.fee && (
               <Badge
                 tone="expense"

@@ -7,6 +7,7 @@ import {
   CATEGORIES,
   SCENARIO_ACCOUNTS,
   SCENARIO_CATEGORIES,
+  anAccount,
   mxn,
   usd,
 } from '@/testing/fixtures';
@@ -17,6 +18,21 @@ import { type RecordEntryInput, recordEntry } from './record-entry';
 async function setup() {
   const repos = createInMemoryRepositories();
   for (const account of SCENARIO_ACCOUNTS) await repos.accounts.saveAccount(account);
+  await repos.accounts.saveAccount(
+    anAccount({
+      id: 'acc-card',
+      name: 'BBVA Oro',
+      type: 'credit_card',
+      cardTerms: {
+        creditLimit: mxn(80000),
+        statementDay: 28,
+        dueDay: 19,
+        last4: null,
+        statementOverride: null,
+        statementOverrideFor: null,
+      },
+    }),
+  );
   for (const category of SCENARIO_CATEGORIES) await repos.categories.saveCategory(category);
   const deps = { ...repos, ids: new SequentialIds('txn'), calendar: new FakeCalendar() };
   const record = (input: Partial<RecordEntryInput> = {}) =>
@@ -31,6 +47,33 @@ async function setup() {
     });
   return { repos, record };
 }
+
+describe('recordEntry · MSI (S3)', () => {
+  test('TV 12,000 in 12 MSI: posts in full today, first installment on the next statement', async () => {
+    const { record } = await setup();
+    const saved = await record({ accountId: 'acc-card', amount: mxn(12000), installments: 12 });
+    expect(saved.postings.map((p) => p.amount)).toEqual([mxn(-12000), mxn(12000)]);
+    expect(saved.installments).toEqual({ months: 12, firstStatement: '2026-10-28' });
+  });
+
+  test('only credit card expenses, 2 to 48 months', async () => {
+    const { record } = await setup();
+    await expect(record({ installments: 12 })).rejects.toMatchObject({
+      code: 'invalid_installments',
+    });
+    await expect(
+      record({
+        accountId: 'acc-card',
+        kind: 'income',
+        categoryId: CATEGORIES.salary,
+        installments: 3,
+      }),
+    ).rejects.toMatchObject({ code: 'invalid_installments' });
+    await expect(record({ accountId: 'acc-card', installments: 1 })).rejects.toMatchObject({
+      code: 'invalid_installments',
+    });
+  });
+});
 
 describe('recordEntry', () => {
   test('S2: a food expense today is cleared, with balanced postings', async () => {

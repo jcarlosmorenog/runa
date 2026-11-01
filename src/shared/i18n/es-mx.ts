@@ -15,6 +15,7 @@ export const esMX: Translations = {
     comingSoon: 'Llega en una etapa posterior.',
   },
   ledger: {
+    msiBadge: 'MSI {{billed}}/{{months}}',
     adjustment: 'Ajuste de saldo',
     notInNetBalance: 'No cuenta en el Balance neto',
     today: 'Hoy',
@@ -45,6 +46,13 @@ export const esMX: Translations = {
     rowScheduledA11y: '{{type}}, {{details}}, {{amount}}, programado',
   },
   quickAdd: {
+    installments: 'Pagar a meses sin intereses',
+    installmentsCustom: 'Otro',
+    installmentsMonths: 'Meses',
+    installmentsMonthsHint: 'De 2 a 48 meses',
+    installmentsPreview: '{{count}} × {{amount}} · primero en el estado de cuenta de {{month}}',
+    installmentsCaption: 'Cuenta como {{amount}} gastados este mes.',
+    installmentsChip: '{{count}} meses',
     expense: 'Gasto',
     income: 'Ingreso',
     amount: 'Monto',
@@ -325,6 +333,10 @@ export const esMX: Translations = {
     later: 'Préstamos, inversiones y bienes llegan en una versión posterior.',
   },
   cards: {
+    msiTitle: 'Meses sin intereses',
+    msiTag: 'MSI',
+    msiRow: '{{billed}} de {{months}} · {{amount}}/mes',
+    left: 'restante',
     edit: 'Editar',
     thisStatement: 'Este estado de cuenta',
     toPayThisStatement: 'Pago de este estado de cuenta',

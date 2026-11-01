@@ -35,6 +35,13 @@ export type TransactionDraft = {
   readonly fxRate: FxRate | null;
 };
 
+/** An interest-free installment plan (MSI) on a card purchase (S3). The total is the purchase. */
+export type Installments = {
+  readonly months: number;
+  /** The cut date of the statement that bills the first installment. */
+  readonly firstStatement: LocalDate;
+};
+
 /** One user action, as stored: a draft plus when, status and labels. */
 export type Transaction = TransactionDraft & {
   readonly id: string;
@@ -52,4 +59,6 @@ export type Transaction = TransactionDraft & {
   readonly labelCategoryId: string | null;
   readonly source: TransactionSource;
   readonly scheduleId: string | null;
+  /** Card expenses paid in MSI only. */
+  readonly installments: Installments | null;
 };

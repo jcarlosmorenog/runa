@@ -85,6 +85,7 @@ export function aTransaction(
     labelCategoryId: null,
     source: 'manual',
     scheduleId: null,
+    installments: null,
     ...overrides,
   };
 }

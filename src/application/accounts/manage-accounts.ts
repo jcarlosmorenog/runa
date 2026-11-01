@@ -102,6 +102,7 @@ export async function adjustBalance(
     labelCategoryId: label?.id ?? null,
     source: 'manual',
     scheduleId: null,
+    installments: null,
   });
 }
 

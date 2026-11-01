@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { useQuickAddRequest } from '@/shared/quick-add-request';
+import { parseAmountInput } from '@/shared/format';
 import { useT } from '@/shared/i18n';
 import {
   AmountInput,
@@ -20,6 +21,7 @@ import {
 import { useQuickAdd } from '../hooks/use-quick-add';
 import { useTransferForm } from '../hooks/use-transfer-form';
 import type { EntryKind } from '../state/ledger-store';
+import { InstallmentsField } from './installments-field';
 import { TransferFields } from './transfer-fields';
 
 const DESCRIPTION_MAX = 80;
@@ -84,7 +86,7 @@ export function QuickAddCard() {
 /** Expense / Income (Flow 2 B): amount, account, category. */
 function EntryFields({ focusKey }: { focusKey: number }) {
   const { t } = useT();
-  const { draft, account } = useQuickAdd();
+  const { draft, account, msi } = useQuickAdd();
   return (
     <>
       {account && (
@@ -122,6 +124,15 @@ function EntryFields({ focusKey }: { focusKey: number }) {
           testID="pick-category"
         />
       </View>
+      {msi && account && (
+        <InstallmentsField
+          months={msi.months}
+          onChange={draft.setInstallments}
+          firstStatement={msi.firstStatement}
+          amount={parseAmountInput(draft.amountText, account.currency)}
+          amounts={msi.amounts}
+        />
+      )}
     </>
   );
 }

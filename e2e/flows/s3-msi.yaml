@@ -1,0 +1,70 @@
+appId: com.cmoreno-9930.runa
+name: S3 - TV in 12 interest-free installments on a card
+---
+# Notion page 6, S3: TV 12,000 on BBVA Oro in 12 MSI. Card −12,000 · Shopping +12,000 + a plan of
+# 12 × 1,000. Net balance counts −12,000 in full now; Available drops by 12,000.
+- runFlow: ../subflows/launch.yaml
+- extendedWaitUntil:
+    visible:
+      id: home-mark
+    timeout: 60000
+- tapOn:
+    id: pick-account
+- tapOn:
+    id: account-BBVA Oro
+- tapOn:
+    id: amount
+- inputText: '12000'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- tapOn:
+    id: pick-category
+- scrollUntilVisible:
+    element:
+      id: category-Shopping
+- tapOn:
+    id: category-Shopping
+- tapOn:
+    id: description
+- inputText: TV
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- scrollUntilVisible:
+    element:
+      id: installments-toggle
+- tapOn:
+    id: installments-toggle
+- assertVisible:
+    id: installments-preview
+    text: '12 × MXN 1,000.00 · first on the .* statement'
+- assertVisible: 'Counts as MXN 12,000.00 spent this month.'
+- takeScreenshot: s3-1-quick-add
+- scrollUntilVisible:
+    element:
+      id: add-entry
+    centerElement: true
+- tapOn:
+    id: add-entry
+- assertVisible: Expense added
+- scrollUntilVisible:
+    element:
+      id: entry-1
+- takeScreenshot: s3-2-row
+- assertVisible:
+    id: net-balance
+    text: 'Net balance from .*: -12,000.00 Mexican pesos'
+
+- extendedWaitUntil:
+    notVisible: Expense added
+    timeout: 8000
+- tapOn:
+    id: tab-accounts
+- tapOn:
+    id: account-row-BBVA Oro
+    retryTapIfNoChange: true
+- assertVisible:
+    id: card-available
+    text: '68,000.00 Mexican pesos'
+- scrollUntilVisible:
+    element:
+      id: card-msi
+- assertVisible: '.*TV.*0 of 12.*'
+- takeScreenshot: s3-3-card-msi

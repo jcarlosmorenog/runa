@@ -44,6 +44,7 @@ export async function saveAccountDraft(
     labelCategoryId: null,
     source: 'manual',
     scheduleId: null,
+    installments: null,
   });
 }
 

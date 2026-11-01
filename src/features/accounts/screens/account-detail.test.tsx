@@ -253,3 +253,25 @@ test('Flow 5 D · Statement detail: total, status and summary', async () => {
   expect(screen.getByText('Not paid')).toBeOnTheScreen();
   expect(screen.getByText('entries')).toBeOnTheScreen();
 });
+
+test('Flow 5 D · MSI: the TV bought 12 Jul in 12 MSI is 3 of 12 with 9,000 left', async () => {
+  const services = await cardWithSepStatement();
+  await services.recordEntry({
+    kind: 'expense',
+    accountId: 'acc-card',
+    categoryId: CATEGORIES.food,
+    amount: mxn(12000),
+    description: 'TV',
+    day: localDate('2026-07-12'),
+    installments: 12,
+  });
+  await show(
+    services,
+    <AccountDetailScreen accountId="acc-card" activity={<Text>activity</Text>} />,
+  );
+  expect(await screen.findByText('Interest-free installments')).toBeOnTheScreen();
+  expect(screen.getByText('3 of 12 · MXN 1,000.00/month')).toBeOnTheScreen();
+  expect(screen.getByText('9,000.00')).toBeOnTheScreen();
+  // Sep statement: 7,320 charges + one 1,000 installment.
+  expect(screen.getByTestId('card-to-pay-value')).toHaveTextContent('8,320.00');
+});

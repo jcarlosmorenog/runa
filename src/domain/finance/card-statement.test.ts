@@ -3,7 +3,8 @@ import { MXN, mxn } from '@/testing/fixtures';
 import type { CreditCardTerms } from '../accounts';
 import type { TransactionKind } from '../ledger/transaction';
 import { localDate } from '../time';
-import { type CardMovement, cardStatus, lastCut } from './card-statement';
+import { lastCut } from './card-cycle';
+import { type CardMovement, cardStatus } from './card-statement';
 
 const terms: CreditCardTerms = {
   creditLimit: mxn(80000),
@@ -14,10 +15,18 @@ const terms: CreditCardTerms = {
   statementOverrideFor: null,
 };
 const day = localDate;
-const move = (on: string, kind: TransactionKind, amount: number): CardMovement => ({
+let nextId = 0;
+const move = (
+  on: string,
+  kind: TransactionKind,
+  amount: number,
+  installments: CardMovement['installments'] = null,
+): CardMovement => ({
+  transactionId: `t-${(nextId += 1)}`,
   occurredOn: day(on),
   kind,
   amount: mxn(amount),
+  installments,
 });
 
 // The Flow 5 D mock: Sep statement 7,320.00, due 19 Oct; this cycle's spend 6,120.50.
@@ -159,6 +168,66 @@ describe('cardStatus (R13, Flow 5 D)', () => {
       today: day('2026-10-14'),
     });
     expect(over.available).toEqual(mxn(-1200));
+  });
+});
+
+describe('MSI on the card (S3)', () => {
+  // The Flow 5 D mock: TV 12,000 in 12 MSI bought 12 Jul (first on the Jul statement).
+  const tv = move('2026-07-12', 'expense', -12000, {
+    months: 12,
+    firstStatement: day('2026-07-28'),
+  });
+
+  test('only the installment due counts toward To pay; Available drops by the full amount', () => {
+    const list = [...movements, tv];
+    const status = cardStatus({
+      terms,
+      currency: MXN,
+      balance: mxn(balance.amountMinor / 100 - 12000),
+      movements: list,
+      today: day('2026-10-14'),
+    });
+    expect(status.statement).toMatchObject({
+      charges: mxn(7320),
+      msiDue: mxn(1000),
+      toPay: mxn(8320),
+    });
+    expect(status.cycle.spend).toEqual(mxn(6120.5)); // the TV isn't this cycle's spend
+    expect(status.available).toEqual(mxn(80000 - 33440.5 - 12000));
+  });
+
+  test('plans show progress: TV 3 of 12, 9,000 left, the next one this cycle', () => {
+    const status = cardStatus({
+      terms,
+      currency: MXN,
+      balance: mxn(-12000),
+      movements: [tv],
+      today: day('2026-10-14'),
+    });
+    expect(status.plans).toHaveLength(1);
+    expect(status.plans[0]).toMatchObject({
+      total: mxn(12000),
+      months: 12,
+      monthly: mxn(1000),
+      billed: 3,
+      left: mxn(9000),
+    });
+    expect(status.plans[0]!.schedule.slice(2, 5).map((i) => i.state)).toEqual([
+      'billed',
+      'this_cycle',
+      'upcoming',
+    ]);
+  });
+
+  test('a fully billed plan drops off the list', () => {
+    const status = cardStatus({
+      terms,
+      currency: MXN,
+      balance: mxn(0),
+      movements: [tv],
+      today: day('2027-07-01'),
+    });
+    expect(status.plans).toEqual([]);
   });
 });
 

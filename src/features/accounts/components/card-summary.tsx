@@ -24,6 +24,8 @@ import {
   useTheme,
 } from '@/ui';
 
+import { MsiPlans } from './msi-plans';
+
 /** Flow 5 D: How much do I pay, and by when? Card, Available, To pay, statements. */
 export function CardSummary({ account, status }: { account: Account; status: CardStatus }) {
   return (
@@ -31,6 +33,7 @@ export function CardSummary({ account, status }: { account: Account; status: Car
       <CardVisual account={account} />
       {status.available && status.limit && <AvailableBar account={account} status={status} />}
       <ToPayCard account={account} status={status} />
+      <MsiPlans accountId={account.id} plans={status.plans} />
       <Statements accountId={account.id} status={status} />
     </View>
   );
