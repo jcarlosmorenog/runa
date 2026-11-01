@@ -6,7 +6,8 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { type Services, ServicesProvider } from '@/di';
 import { useQuickAddRequest } from '@/shared/quick-add-request';
-import { ACCOUNTS, CATEGORIES, mxn } from '@/testing/fixtures';
+import { ACCOUNTS, CATEGORIES, MXN, mxn } from '@/testing/fixtures';
+import { localDate } from '@/domain/time';
 import { createTestServices } from '@/testing/test-services';
 import { ToastProvider } from '@/ui';
 
@@ -132,4 +133,60 @@ test('Flow 5 H: Edit has no balance field and locks the currency once used', asy
   await user.press(screen.getByTestId('account-add'));
   expect((await services.accounts.getAccount(ACCOUNTS.bbva))?.name).toBe('BBVA Nómina');
   expect(mockRouter.back).toHaveBeenCalled();
+});
+
+test('Flow 5 D: a card shows To pay with its due badge, breakdown and statements', async () => {
+  const services = await createTestServices();
+  await services.createAccount({
+    id: 'acc-card',
+    openingId: 'open-card',
+    kind: 'credit_card',
+    name: 'Oro',
+    institution: null,
+    currency: MXN,
+    balance: mxn(0),
+    color: 'purple',
+    cardTerms: {
+      creditLimit: mxn(80000),
+      statementDay: 28,
+      dueDay: 19,
+      last4: '4471',
+      statementOverride: null,
+      statementOverrideFor: null,
+    },
+  });
+  // Today is 14 Oct: the Sep statement (closed 28 Sep) is due 19 Oct.
+  await services.recordEntry({
+    kind: 'expense',
+    accountId: 'acc-card',
+    categoryId: CATEGORIES.food,
+    amount: mxn(7320),
+    description: '',
+    day: localDate('2026-09-20'),
+  });
+  await services.recordEntry({
+    kind: 'expense',
+    accountId: 'acc-card',
+    categoryId: CATEGORIES.food,
+    amount: mxn(1000),
+    description: '',
+    day: services.calendar.today(),
+  });
+  const user = await show(
+    services,
+    <AccountDetailScreen accountId="acc-card" activity={<Text>activity</Text>} />,
+  );
+  expect(await screen.findByTestId('card-to-pay-value')).toHaveTextContent('7,320.00');
+  expect(screen.getByText('Due in 5d')).toBeOnTheScreen();
+  expect(screen.getByTestId('card-available')).toHaveTextContent('71,680.00');
+  await user.press(screen.getByTestId('card-breakdown'));
+  expect(screen.getByText('Statement charges')).toBeOnTheScreen();
+  expect(screen.getByText('Sep 2026')).toBeOnTheScreen();
+  expect(screen.getByText('Not paid')).toBeOnTheScreen();
+
+  await user.press(screen.getByTestId('card-pay'));
+  expect(mockRouter.push).toHaveBeenCalledWith({
+    pathname: '/pay-card',
+    params: { id: 'acc-card' },
+  });
 });

@@ -11,12 +11,22 @@ type ChipProps = {
   /** Small trailing hint, e.g. "auto". */
   tag?: string;
   accessibilityLabel?: string;
+  /** A chip that opens a choice shows ⌄; one that just fills a value (amount chips) doesn't. */
+  opensChoice?: boolean;
   onPress: () => void;
   testID?: string;
 };
 
-/** A compact pill that opens a choice (the transfer's Label chip). */
-export function Chip({ label, tile, tag, accessibilityLabel, onPress, testID }: ChipProps) {
+/** A compact pill: opens a choice (the transfer's Label chip) or fills a value (Pay card amounts). */
+export function Chip({
+  label,
+  tile,
+  tag,
+  accessibilityLabel,
+  opensChoice = true,
+  onPress,
+  testID,
+}: ChipProps) {
   const { colors } = useTheme();
   return (
     <Pressable
@@ -34,7 +44,7 @@ export function Chip({ label, tile, tag, accessibilityLabel, onPress, testID }: 
       {tile && <CategoryIcon icon={tile.icon} color={tile.color} size="micro" />}
       <Text style={[styles.label, { color: colors.textPrimary }]}>{label}</Text>
       {tag && <Text style={[styles.tag, { color: colors.textTertiary }]}>{tag}</Text>}
-      <Icon name="chevron-down" size={15} color={colors.textTertiary} />
+      {opensChoice && <Icon name="chevron-down" size={15} color={colors.textTertiary} />}
     </Pressable>
   );
 }

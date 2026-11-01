@@ -1,6 +1,6 @@
 import { seedDefaultCategories } from '@/application/categories/seed-default-categories';
 import type { Account } from '@/domain/accounts';
-import { currency } from '@/domain/money';
+import { currency, money } from '@/domain/money';
 import type {
   AccountReader,
   AccountWriter,
@@ -47,9 +47,16 @@ const DEV_ACCOUNTS: readonly Omit<Account, 'id'>[] = [
     type: 'credit_card',
     currency: MXN,
     icon: 'credit-card',
-    color: 'yellow',
-    institution: null,
-    cardTerms: null,
+    color: 'purple',
+    institution: 'BBVA',
+    cardTerms: {
+      creditLimit: money(8_000_000, MXN),
+      statementDay: 28,
+      dueDay: 19,
+      last4: '4471',
+      statementOverride: null,
+      statementOverrideFor: null,
+    },
     archived: false,
     sortOrder: 2,
   },

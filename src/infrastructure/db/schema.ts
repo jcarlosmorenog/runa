@@ -53,6 +53,8 @@ export const creditCardTerms = sqliteTable(
     dueDay: integer('due_day').notNull(),
     last4: text('last4'),
     statementOverrideMinor: integer('statement_override_minor'),
+    /** The cut date (YYYY-MM-DD) of the statement the override is for. */
+    statementOverrideFor: text('statement_override_for'),
   },
   (t) => [
     check('credit_card_terms_statement_day', sql`${t.statementDay} BETWEEN 1 AND 31`),

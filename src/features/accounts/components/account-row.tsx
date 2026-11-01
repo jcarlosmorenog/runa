@@ -1,9 +1,22 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import type { NetWorthRow } from '@/domain/finance';
-import { formatAmount } from '@/shared/format';
+import { formatAmount, formatWholeAmount } from '@/shared/format';
 import { useT } from '@/shared/i18n';
-import { AmountText, CategoryIcon, ListRow, typography, useTheme } from '@/ui';
+import { useServices } from '@/di';
+import type { Money } from '@/domain/money';
+import { useObservable } from '@/shared/use-observable';
+import {
+  AmountText,
+  CategoryIcon,
+  DueBadge,
+  ListRow,
+  radius,
+  spacing,
+  tileSize,
+  typography,
+  useTheme,
+} from '@/ui';
 
 /** One account on the Accounts tab (Flow 5 A): icon, name, type · currency, balance. */
 type AccountRowProps = {
@@ -22,15 +35,16 @@ export function AccountRow({ row, onPress, onMove }: AccountRowProps) {
   const subtitle = isCard
     ? [
         terms?.last4 && `•••• ${terms.last4}`,
-        terms?.creditLimit &&
-          t('accounts.limit', { amount: formatAmount(terms.creditLimit, 'negativeOnly') }),
+        terms?.creditLimit && t('accounts.limit', { amount: formatWholeAmount(terms.creditLimit) }),
       ]
         .filter(Boolean)
         .join(' · ') || t('pickers.accountType.credit_card')
     : `${t(`pickers.accountType.${account.type}`)} · ${account.currency}`;
   const foreign = inBase && inBase.currency !== balance.currency && balance.amountMinor !== 0;
+  const services = useServices();
+  const card = useObservable(services.ledger.cardStatus(account.id, services.calendar.today()));
 
-  return (
+  const content = (
     <ListRow
       title={account.name}
       subtitle={subtitle}
@@ -62,13 +76,60 @@ export function AccountRow({ row, onPress, onMove }: AccountRowProps) {
           : undefined
       }
       onAccessibilityAction={(e) => onMove?.(e.nativeEvent.actionName === 'moveUp' ? -1 : 1)}
+      badges={card ? <DueBadge badge={card.badge} daysLeft={card.daysLeft} /> : undefined}
       testID={`account-row-${account.name}`}
     />
+  );
+  if (!card) return content;
+  // Card rows add To pay · Cycle spend · Available (Flow 5 A).
+  return (
+    <View>
+      {content}
+      <View style={styles.strip}>
+        <StripTile label={t('cards.toPay')} value={card.toPay} />
+        <StripTile label={t('cards.cycleSpend')} value={card.cycle.spend} />
+        {card.available && (
+          <StripTile label={t('cards.available')} value={card.available} colored />
+        )}
+      </View>
+    </View>
+  );
+}
+
+function StripTile({
+  label,
+  value,
+  colored = false,
+}: {
+  label: string;
+  value: Money;
+  colored?: boolean;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View style={[styles.tile, { backgroundColor: colors.fieldBg }]}>
+      <Text style={[typography.label, { color: colors.textSecondary }]}>{label}</Text>
+      <AmountText value={value} size="tile" sign="negativeOnly" colored={colored} />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   amount: {
     alignItems: 'flex-end',
+  },
+  strip: {
+    flexDirection: 'row',
+    gap: spacing.md,
+    paddingLeft: spacing.gutter * 2 + tileSize.large,
+    paddingRight: spacing.gutter,
+    paddingBottom: spacing.xl,
+  },
+  tile: {
+    flex: 1,
+    gap: spacing.xs,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.lg,
+    borderRadius: radius.field,
   },
 });

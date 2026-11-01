@@ -91,6 +91,7 @@ export function describeRepositoryContracts(name: string, create: () => Reposito
           dueDay: 17,
           last4: '4471',
           statementOverride: mxn(9320),
+          statementOverrideFor: null,
         },
       });
       await repos.accounts.saveAccount(card);

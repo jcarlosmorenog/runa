@@ -1,5 +1,6 @@
 import type { Account } from '../accounts/account';
 import type { Category, CategoryType } from '../categories/category';
+import type { CardStatus } from '../finance/card-statement';
 import type { NetWorth } from '../finance/net-worth';
 import type { DayEntry } from '../ledger/day-entry';
 import type { Transaction } from '../ledger/transaction';
@@ -76,6 +77,8 @@ export interface LedgerQueries {
   account(id: string): Query<AccountDetail | null>;
   /** The account's entries and adjustments, newest first; scheduled ones included. */
   accountEntries(accountId: string): Query<DayEntry[]>;
+  /** A credit card's statement, To pay and due badge on `day` (R13); null for other accounts. */
+  cardStatus(accountId: string, day: LocalDate): Query<CardStatus | null>;
   /** In and out of the account from the 1st of `day`'s month to `day`. */
   accountMonth(accountId: string, day: LocalDate): Query<AccountMonth>;
   /** Most recently used categories of a type, latest first (category picker "Recent"). */

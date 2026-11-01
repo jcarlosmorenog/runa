@@ -12,6 +12,7 @@ export { Chip } from './components/chip';
 export { ColorSwatches } from './components/color-swatches';
 export { DateTimeField } from './components/date-time-field';
 export { DayPickerField } from './components/day-picker-field';
+export { DueBadge } from './components/due-badge';
 export { DetailRow, FieldError } from './components/detail-row';
 export { EmptyState } from './components/empty-state';
 export { ExchangeAmountField } from './components/exchange-amount-field';

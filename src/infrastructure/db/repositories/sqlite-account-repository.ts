@@ -3,6 +3,7 @@ import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 import type { Account, CreditCardTerms } from '@/domain/accounts';
 import { type CurrencyCode, currency, money } from '@/domain/money';
 import type { AccountReader, AccountWriter, Clock } from '@/domain/ports';
+import { localDate } from '@/domain/time';
 
 import type { ChangeFeed } from '../change-feed';
 import { recordChange } from '../change-log';
@@ -20,6 +21,7 @@ function toTerms(row: TermsRow, code: CurrencyCode): CreditCardTerms {
     dueDay: row.dueDay,
     last4: row.last4,
     statementOverride: amount(row.statementOverrideMinor),
+    statementOverrideFor: row.statementOverrideFor ? localDate(row.statementOverrideFor) : null,
   };
 }
 
@@ -100,6 +102,7 @@ export class SqliteAccountRepository implements AccountReader, AccountWriter {
             dueDay: cardTerms.dueDay,
             last4: cardTerms.last4,
             statementOverrideMinor: cardTerms.statementOverride?.amountMinor ?? null,
+            statementOverrideFor: cardTerms.statementOverrideFor,
           })
           .run();
       }

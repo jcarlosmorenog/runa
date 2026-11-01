@@ -1,5 +1,6 @@
 import { DomainError } from '../errors';
 import type { Money } from '../money';
+import type { LocalDate } from '../time/local-date';
 
 /** A credit card's statement terms (Data model · CREDIT_CARD_TERMS). Part of the account. */
 export type CreditCardTerms = {
@@ -10,8 +11,10 @@ export type CreditCardTerms = {
   readonly dueDay: number;
   /** Last 4 digits, shown as ••• 4471. */
   readonly last4: string | null;
-  /** What the current statement asks for, when the user typed it (Flow 1 · Credit card). */
+  /** What a statement asks for, when the user typed it (Flow 1 · Credit card, Flow 5 D · Edit). */
   readonly statementOverride: Money | null;
+  /** The cut date of the statement the override is for; other statements are calculated. */
+  readonly statementOverrideFor: LocalDate | null;
 };
 
 const LAST4 = /^\d{4}$/;

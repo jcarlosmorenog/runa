@@ -1,1 +1,9 @@
-export { type LocalDate, addDays, dateParts, firstOfMonth, localDate } from './local-date';
+export {
+  type LocalDate,
+  addDays,
+  clampedDay,
+  dateParts,
+  daysBetween,
+  firstOfMonth,
+  localDate,
+} from './local-date';

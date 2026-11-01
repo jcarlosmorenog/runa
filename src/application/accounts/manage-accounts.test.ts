@@ -157,6 +157,7 @@ describe('Reorder (Flow 5 A)', () => {
         dueDay: 20,
         last4: null,
         statementOverride: null,
+        statementOverrideFor: null,
       },
     });
     await createAccount(deps, {

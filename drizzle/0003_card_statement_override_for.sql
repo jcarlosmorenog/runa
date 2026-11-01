@@ -1,0 +1,1 @@
+ALTER TABLE `credit_card_terms` ADD `statement_override_for` text;

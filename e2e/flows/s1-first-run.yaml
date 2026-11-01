@@ -66,9 +66,17 @@ name: S1 - First run setup with opening balances
 - waitForAnimationToEnd
 - takeScreenshot: s1-5-card-sheet
 # Right after the keyboard closes, the simulator can drop the first tap.
+- waitForAnimationToEnd
 - tapOn:
     id: account-add
     retryTapIfNoChange: true
+- runFlow:
+    when:
+      visible:
+        id: account-add
+    commands:
+      - tapOn:
+          id: account-add
 
 # 61,480 in the bank − 12,480 owed on the card.
 - assertVisible:

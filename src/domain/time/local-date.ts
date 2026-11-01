@@ -30,3 +30,20 @@ export function addDays(day: LocalDate, days: number): LocalDate {
 export function firstOfMonth(day: LocalDate): LocalDate {
   return `${day.slice(0, 8)}01` as LocalDate;
 }
+
+/** Whole days from `from` to `to` (negative when `to` is earlier). */
+export function daysBetween(from: LocalDate, to: LocalDate): number {
+  const ms = (day: LocalDate) => {
+    const { year, month, day: date } = dateParts(day);
+    return Date.UTC(year, month - 1, date);
+  };
+  return Math.round((ms(to) - ms(from)) / 86_400_000);
+}
+
+/** Day `day` of a month, or its last day when the month is shorter (a card's cut day 31 in Feb). */
+export function clampedDay(year: number, month: number, day: number): LocalDate {
+  const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return new Date(Date.UTC(year, month - 1, Math.min(day, last)))
+    .toISOString()
+    .slice(0, 10) as LocalDate;
+}

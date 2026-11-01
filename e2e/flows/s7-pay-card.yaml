@@ -1,0 +1,65 @@
+appId: com.cmoreno-9930.runa
+name: S7 - Pay a credit card from debit
+---
+# Notion page 6, S7: a 32,480 purchase on BBVA Oro, then Pay card from BBVA Débito.
+# Postings BBVA −32,480 · Card +32,480: no effect on Net balance (the purchase already counted).
+- runFlow: ../subflows/launch.yaml
+- extendedWaitUntil:
+    visible:
+      id: home-mark
+    timeout: 60000
+- tapOn:
+    id: pick-account
+- tapOn:
+    id: account-BBVA Oro
+- tapOn:
+    id: amount
+- inputText: '32480'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- tapOn:
+    id: pick-category
+- tapOn:
+    id: category-Food
+- tapOn:
+    id: add-entry
+- assertVisible: Expense added
+
+- tapOn:
+    id: tab-accounts
+- assertVisible:
+    id: account-row-BBVA Oro
+- takeScreenshot: s7-1-accounts
+- extendedWaitUntil:
+    notVisible: Expense added
+    timeout: 8000
+- waitForAnimationToEnd
+- tapOn:
+    id: account-row-BBVA Oro
+    retryTapIfNoChange: true
+- assertVisible:
+    id: card-visual
+- assertVisible:
+    id: card-to-pay
+- takeScreenshot: s7-2-card-detail
+- tapOn:
+    id: card-pay
+- assertVisible: 'Pay BBVA Oro'
+- assertVisible:
+    id: pay-from
+    text: '.*BBVA Débito.*'
+- takeScreenshot: s7-3-pay-sheet
+- tapOn:
+    id: pay-confirm
+    retryTapIfNoChange: true
+- assertVisible: 'Card payment added'
+- assertVisible:
+    id: card-available
+    text: '80,000.00 Mexican pesos'
+- takeScreenshot: s7-4-paid
+
+# Net balance only has the purchase.
+- tapOn:
+    id: tab-ledger
+- assertVisible:
+    id: net-balance
+    text: 'Net balance from .*: -32,480.00 Mexican pesos'

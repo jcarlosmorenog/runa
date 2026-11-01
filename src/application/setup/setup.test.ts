@@ -43,6 +43,7 @@ const oro: AccountDraft = {
     dueDay: 17,
     last4: '4471',
     statementOverride: mxn(9320),
+    statementOverrideFor: null,
   },
 };
 const progress: SetupProgress = {
@@ -69,7 +70,10 @@ describe('finishSetup (Flow 1, S1)', () => {
       ['Wise', 'cash', usd(2000)],
       ['BBVA Oro', 'credit_card', mxn(-12480)],
     ]);
-    expect(balances[2]!.account.cardTerms).toEqual(oro.cardTerms);
+    expect(balances[2]!.account.cardTerms).toEqual({
+      ...oro.cardTerms,
+      statementOverrideFor: '2026-09-30',
+    });
 
     const opening = await repos.transactions.getTransaction('txn-open-bbva');
     expect(opening).toMatchObject({ kind: 'opening_balance', status: 'cleared' });
@@ -80,6 +84,19 @@ describe('finishSetup (Flow 1, S1)', () => {
 
     const net = await repos.ledger.monthToDate(deps.calendar.today()).get();
     expect(net.net).toEqual(mxn(0));
+  });
+
+  test('the card’s typed To pay is for the statement that closed last', async () => {
+    const { repos, deps } = setup();
+    await finishSetup(deps, progress, 'en');
+    const status = await repos.ledger.cardStatus('acc-oro', deps.calendar.today()).get();
+    expect(status?.statement).toMatchObject({
+      closedOn: '2026-09-30',
+      toPay: mxn(9320),
+      overridden: true,
+    });
+    expect(status?.owed).toEqual(mxn(12480));
+    expect(status?.available).toEqual(mxn(80000 - 12480));
   });
 
   test('categories: skipped seeds and their subcategories left out, built-ins always created', async () => {

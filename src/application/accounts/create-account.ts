@@ -1,5 +1,6 @@
 import { type AccountDraft, assertCardTerms, openingBalanceOf, toAccount } from '@/domain/accounts';
 import { DomainError } from '@/domain/errors';
+import { lastCut } from '@/domain/finance';
 import { buildTransaction } from '@/domain/ledger';
 import type {
   AccountReader,
@@ -27,7 +28,7 @@ export async function saveAccountDraft(
   sortOrder: number,
 ): Promise<void> {
   if (draft.cardTerms) assertCardTerms(draft.cardTerms);
-  await deps.accounts.saveAccount(toAccount(draft, sortOrder));
+  await deps.accounts.saveAccount(toAccount(withOverrideDate(draft, deps.calendar), sortOrder));
   const balance = openingBalanceOf(draft);
   if (balance.amountMinor === 0) return;
   const today = deps.calendar.today();
@@ -44,6 +45,19 @@ export async function saveAccountDraft(
     source: 'manual',
     scheduleId: null,
   });
+}
+
+/** "To pay this statement" typed in the form is for the statement that closed last (Flow 1). */
+function withOverrideDate(draft: AccountDraft, calendar: LocalCalendar): AccountDraft {
+  const terms = draft.cardTerms;
+  if (!terms?.statementOverride || terms.statementOverrideFor) return draft;
+  return {
+    ...draft,
+    cardTerms: {
+      ...terms,
+      statementOverrideFor: lastCut(calendar.today(), terms.statementDay),
+    },
+  };
 }
 
 /** Account names are unique among open accounts, ignoring case and surrounding spaces (Flow 5 B). */

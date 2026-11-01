@@ -20,6 +20,11 @@ export function formatAmount(value: Money, sign: AmountSign = 'exceptZero'): str
   return number;
 }
 
+/** A limit as the mocks write it: whole units when there are no cents (`80,000`). */
+export function formatWholeAmount(value: Money): string {
+  return formatAmount(value, 'negativeOnly').replace(/\.0+$/, '');
+}
+
 /** What VoiceOver reads: the currency as words, never letter by letter ("-250.00 Mexican pesos"). */
 export function spokenAmount(value: Money, language: AppLanguage): string {
   const { whole, fraction } = splitMinor(value);

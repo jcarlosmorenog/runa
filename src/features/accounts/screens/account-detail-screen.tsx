@@ -19,6 +19,7 @@ import {
   useTheme,
 } from '@/ui';
 
+import { CardSummary } from '../components/card-summary';
 import { useAccountActions } from '../hooks/use-account-actions';
 
 type AccountDetailScreenProps = {
@@ -38,6 +39,7 @@ export function AccountDetailScreen({ accountId, activity }: AccountDetailScreen
   const code = detail?.account.currency ?? BASE_CURRENCY;
   const rate = useObservable(services.ledger.referenceRate(code, BASE_CURRENCY));
   const actions = useAccountActions(detail);
+  const card = useObservable(services.ledger.cardStatus(accountId, today));
   if (!detail) return <View style={{ flex: 1, backgroundColor: colors.screenBg }} />;
 
   const { account, balance } = detail;
@@ -87,84 +89,92 @@ export function AccountDetailScreen({ accountId, activity }: AccountDetailScreen
         keyboardDismissMode="on-drag"
         testID="account-detail"
       >
-        <View style={styles.header}>
-          <CategoryIcon icon={account.icon} color={account.color} />
-          <View style={styles.flex}>
-            <Text
-              accessibilityRole="header"
-              style={[typography.title, { color: colors.textPrimary }]}
-            >
-              {account.name}
-            </Text>
-            <Text style={[typography.subhead, { color: colors.textSecondary }]}>{subtitle}</Text>
-          </View>
-        </View>
-        <View style={styles.balance}>
-          <AmountText
-            value={balance}
-            size="hero"
-            sign="negativeOnly"
-            colored={balance.amountMinor < 0}
-            code="after"
-            testID="account-balance-value"
-          />
-          {oriented && balance.amountMinor !== 0 && (
-            <Text style={[typography.subhead, { color: colors.textSecondary }]}>
-              {t('accounts.rateLine', {
-                amount: `${BASE_CURRENCY} ${formatAmount(convert(balance, oriented), 'negativeOnly')}`,
-                rate: displayRate(oriented),
-              })}
-            </Text>
-          )}
-          {!detail.hasEntries && detail.openedOn && (
-            <Text style={[typography.subhead, { color: colors.textSecondary }]}>
-              {t('accounts.openedOn', { day: formatDayMonth(detail.openedOn, language) })}
-            </Text>
-          )}
-        </View>
+        {card ? (
+          <CardSummary account={account} status={card} />
+        ) : (
+          <>
+            <View style={styles.header}>
+              <CategoryIcon icon={account.icon} color={account.color} />
+              <View style={styles.flex}>
+                <Text
+                  accessibilityRole="header"
+                  style={[typography.title, { color: colors.textPrimary }]}
+                >
+                  {account.name}
+                </Text>
+                <Text style={[typography.subhead, { color: colors.textSecondary }]}>
+                  {subtitle}
+                </Text>
+              </View>
+            </View>
+            <View style={styles.balance}>
+              <AmountText
+                value={balance}
+                size="hero"
+                sign="negativeOnly"
+                colored={balance.amountMinor < 0}
+                code="after"
+                testID="account-balance-value"
+              />
+              {oriented && balance.amountMinor !== 0 && (
+                <Text style={[typography.subhead, { color: colors.textSecondary }]}>
+                  {t('accounts.rateLine', {
+                    amount: `${BASE_CURRENCY} ${formatAmount(convert(balance, oriented), 'negativeOnly')}`,
+                    rate: displayRate(oriented),
+                  })}
+                </Text>
+              )}
+              {!detail.hasEntries && detail.openedOn && (
+                <Text style={[typography.subhead, { color: colors.textSecondary }]}>
+                  {t('accounts.openedOn', { day: formatDayMonth(detail.openedOn, language) })}
+                </Text>
+              )}
+            </View>
 
-        <View style={styles.actions}>
-          <Action
-            icon="arrow-up-right"
-            label={t('quickAdd.expense')}
-            onPress={() => actions.quickAdd('expense')}
-            testID="account-expense"
-          />
-          <Action
-            icon="arrow-down-left"
-            label={t('quickAdd.income')}
-            onPress={() => actions.quickAdd('income')}
-            testID="account-income"
-          />
-          <Action
-            icon="arrow-left-right"
-            label={t('quickAdd.transfer')}
-            onPress={() => actions.quickAdd('transfer')}
-            testID="account-transfer"
-          />
-          <Action
-            icon="ellipsis"
-            label={t('accounts.more')}
-            onPress={showMenu}
-            testID="account-more"
-          />
-        </View>
+            <View style={styles.actions}>
+              <Action
+                icon="arrow-up-right"
+                label={t('quickAdd.expense')}
+                onPress={() => actions.quickAdd('expense')}
+                testID="account-expense"
+              />
+              <Action
+                icon="arrow-down-left"
+                label={t('quickAdd.income')}
+                onPress={() => actions.quickAdd('income')}
+                testID="account-income"
+              />
+              <Action
+                icon="arrow-left-right"
+                label={t('quickAdd.transfer')}
+                onPress={() => actions.quickAdd('transfer')}
+                testID="account-transfer"
+              />
+              <Action
+                icon="ellipsis"
+                label={t('accounts.more')}
+                onPress={showMenu}
+                testID="account-more"
+              />
+            </View>
 
-        {month && detail.hasEntries && (
-          <View style={styles.month}>
-            <MonthTile
-              icon="arrow-down-left"
-              color={colors.income}
-              label={t('accounts.inMonth', { month: formatMonth(today, language) })}
-              value={month.in}
-            />
-            <MonthTile
-              icon="arrow-up-right"
-              color={colors.expense}
-              label={t('accounts.outMonth', { month: formatMonth(today, language) })}
-              value={negate(month.out)}
-            />
-          </View>
+            {month && detail.hasEntries && (
+              <View style={styles.month}>
+                <MonthTile
+                  icon="arrow-down-left"
+                  color={colors.income}
+                  label={t('accounts.inMonth', { month: formatMonth(today, language) })}
+                  value={month.in}
+                />
+                <MonthTile
+                  icon="arrow-up-right"
+                  color={colors.expense}
+                  label={t('accounts.outMonth', { month: formatMonth(today, language) })}
+                  value={negate(month.out)}
+                />
+              </View>
+            )}
+          </>
         )}
 
         {activity}

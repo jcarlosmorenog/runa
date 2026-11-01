@@ -22,6 +22,13 @@
       "when": 1793463355994,
       "tag": "0002_card_terms_and_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1793568667374,
+      "tag": "0003_card_statement_override_for",
+      "breakpoints": true
     }
   ]
 }

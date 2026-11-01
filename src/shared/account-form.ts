@@ -63,6 +63,7 @@ export function useAccountForm(kind: AccountDraftKind, initial?: AccountFields) 
             dueDay: dueDay!,
             last4: last4 || null,
             statementOverride: amount(statementText),
+            statementOverrideFor: terms?.statementOverrideFor ?? null,
           }
         : null,
     };

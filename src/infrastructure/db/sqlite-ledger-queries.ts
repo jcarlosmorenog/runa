@@ -16,7 +16,9 @@ import {
 import type { Category, CategoryType } from '@/domain/categories';
 import {
   BASE_CURRENCY,
+  type CardStatus,
   type CategoryLeg,
+  cardStatus,
   type NetWorth,
   monthTotals,
   netWorth,
@@ -373,6 +375,47 @@ export class SqliteLedgerQueries implements LedgerQueries {
         .orderBy(desc(transactions.occurredAt), desc(transactions.seq))
         .all();
       return this.toEntries(rows);
+    });
+  }
+
+  cardStatus(accountId: string, day: LocalDate): Query<CardStatus | null> {
+    return this.live(`card:${accountId}:${day}`, () => {
+      const row = this.db
+        .select()
+        .from(accounts)
+        .where(and(eq(accounts.id, accountId), isNull(accounts.deletedAt)))
+        .get();
+      const [account] = row ? withCardTerms(this.db, [row]) : [];
+      if (!account?.cardTerms) return null;
+      const movements = this.db
+        .select({
+          occurredOn: transactions.occurredOn,
+          kind: transactions.kind,
+          amountMinor: postings.amountMinor,
+        })
+        .from(postings)
+        .innerJoin(transactions, eq(transactions.id, postings.transactionId))
+        .where(
+          and(
+            eq(postings.accountId, accountId),
+            isNull(transactions.deletedAt),
+            inArray(transactions.status, COUNTED),
+          ),
+        )
+        .all()
+        .map((m) => ({
+          occurredOn: localDate(m.occurredOn),
+          kind: m.kind,
+          amount: money(m.amountMinor, account.currency),
+        }));
+      const balance = money(this.accountTotals(accountId).get(accountId) ?? 0, account.currency);
+      return cardStatus({
+        terms: account.cardTerms,
+        currency: account.currency,
+        balance,
+        movements,
+        today: day,
+      });
     });
   }
 

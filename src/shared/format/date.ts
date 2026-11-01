@@ -12,8 +12,9 @@ function format(day: LocalDate, language: AppLanguage, options: Intl.DateTimeFor
   );
 }
 
-// Intl adds abbreviation points in Spanish (oct., dom.); the mocks drop them.
-const noDots = (text: string) => text.replace(/\./g, '');
+// Intl adds abbreviation points in Spanish (oct., dom.) and some en-GB data says "Sept"; the
+// mocks use oct, dom and Sep.
+const noDots = (text: string) => text.replace(/\./g, '').replace(/\bSept\b/, 'Sep');
 
 /** 14 Oct 2026 */
 export function formatDay(day: LocalDate, language: AppLanguage): string {
@@ -44,4 +45,9 @@ export function formatDayRange(from: LocalDate, to: LocalDate, language: AppLang
 /** Oct / oct: the account's In · Oct strip (Flow 5 C). */
 export function formatMonth(day: LocalDate, language: AppLanguage): string {
   return noDots(format(day, language, { month: 'short' }));
+}
+
+/** Sep 2026 / sep 2026: a card statement's name (Flow 5 D). */
+export function formatMonthYear(day: LocalDate, language: AppLanguage): string {
+  return noDots(format(day, language, { month: 'short', year: 'numeric' }));
 }

@@ -77,6 +77,15 @@ export default function RootLayout() {
                   }}
                 />
                 <Stack.Screen
+                  name="pay-card"
+                  options={{
+                    ...sheet,
+                    headerShown: false,
+                    sheetAllowedDetents: [0.7, 1],
+                    contentStyle: { backgroundColor: colors.surface },
+                  }}
+                />
+                <Stack.Screen
                   name="account/new"
                   options={{
                     presentation: 'modal',
