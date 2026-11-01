@@ -1,0 +1,274 @@
+import { Stack } from 'expo-router';
+import type { ReactNode } from 'react';
+import { ActionSheetIOS, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+
+import { useServices } from '@/di';
+import { BASE_CURRENCY } from '@/domain/finance';
+import { convert, displayRate, negate, orientRate } from '@/domain/money';
+import { formatAmount, formatDayMonth, formatMonth } from '@/shared/format';
+import { useT } from '@/shared/i18n';
+import { useObservable } from '@/shared/use-observable';
+import {
+  AmountText,
+  CategoryIcon,
+  Icon,
+  type IconName,
+  radius,
+  spacing,
+  typography,
+  useTheme,
+} from '@/ui';
+
+import { useAccountActions } from '../hooks/use-account-actions';
+
+type AccountDetailScreenProps = {
+  accountId: string;
+  /** The account's entries (Ledger feature), composed by the route. */
+  activity: ReactNode;
+};
+
+/** Flow 5 C: How much do I have? Balance, quick-add actions, this month, then activity. */
+export function AccountDetailScreen({ accountId, activity }: AccountDetailScreenProps) {
+  const { colors } = useTheme();
+  const { t, language } = useT();
+  const services = useServices();
+  const today = services.calendar.today();
+  const detail = useObservable(services.ledger.account(accountId));
+  const month = useObservable(services.ledger.accountMonth(accountId, today));
+  const code = detail?.account.currency ?? BASE_CURRENCY;
+  const rate = useObservable(services.ledger.referenceRate(code, BASE_CURRENCY));
+  const actions = useAccountActions(detail);
+  if (!detail) return <View style={{ flex: 1, backgroundColor: colors.screenBg }} />;
+
+  const { account, balance } = detail;
+  const foreign = account.currency !== BASE_CURRENCY;
+  const oriented = foreign && rate ? orientRate(rate, account.currency) : null;
+  const subtitle = `${t(`pickers.accountType.${account.type}`)} · ${account.currency}`;
+
+  const menuItems = [
+    ...(actions.canEdit ? [{ label: t('accounts.menuEdit'), run: actions.edit }] : []),
+    { label: t('accounts.menuAdjust'), run: actions.adjust },
+    actions.hasEntries
+      ? { label: t('accounts.menuArchive'), run: actions.archive, destructive: true }
+      : { label: t('accounts.menuDelete'), run: actions.remove, destructive: true },
+  ];
+  const showMenu = () => {
+    const options = [...menuItems.map((m) => m.label), t('edit.cancel')];
+    ActionSheetIOS.showActionSheetWithOptions(
+      {
+        options,
+        cancelButtonIndex: options.length - 1,
+        destructiveButtonIndex: menuItems.length - 1,
+      },
+      (index) => menuItems[index]?.run(),
+    );
+  };
+
+  return (
+    <>
+      <Stack.Toolbar placement="right">
+        <Stack.Toolbar.Menu accessibilityLabel={t('accounts.moreA11y')} title="⋯">
+          {menuItems.map((item) => (
+            <Stack.Toolbar.MenuAction
+              key={item.label}
+              destructive={item.destructive}
+              onPress={item.run}
+            >
+              {item.label}
+            </Stack.Toolbar.MenuAction>
+          ))}
+        </Stack.Toolbar.Menu>
+      </Stack.Toolbar>
+      <ScrollView
+        style={{ backgroundColor: colors.screenBg }}
+        contentContainerStyle={styles.content}
+        contentInsetAdjustmentBehavior="automatic"
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        testID="account-detail"
+      >
+        <View style={styles.header}>
+          <CategoryIcon icon={account.icon} color={account.color} />
+          <View style={styles.flex}>
+            <Text
+              accessibilityRole="header"
+              style={[typography.title, { color: colors.textPrimary }]}
+            >
+              {account.name}
+            </Text>
+            <Text style={[typography.subhead, { color: colors.textSecondary }]}>{subtitle}</Text>
+          </View>
+        </View>
+        <View style={styles.balance}>
+          <AmountText
+            value={balance}
+            size="hero"
+            sign="negativeOnly"
+            colored={balance.amountMinor < 0}
+            code="after"
+            testID="account-balance-value"
+          />
+          {oriented && balance.amountMinor !== 0 && (
+            <Text style={[typography.subhead, { color: colors.textSecondary }]}>
+              {t('accounts.rateLine', {
+                amount: `${BASE_CURRENCY} ${formatAmount(convert(balance, oriented), 'negativeOnly')}`,
+                rate: displayRate(oriented),
+              })}
+            </Text>
+          )}
+          {!detail.hasEntries && detail.openedOn && (
+            <Text style={[typography.subhead, { color: colors.textSecondary }]}>
+              {t('accounts.openedOn', { day: formatDayMonth(detail.openedOn, language) })}
+            </Text>
+          )}
+        </View>
+
+        <View style={styles.actions}>
+          <Action
+            icon="arrow-up-right"
+            label={t('quickAdd.expense')}
+            onPress={() => actions.quickAdd('expense')}
+            testID="account-expense"
+          />
+          <Action
+            icon="arrow-down-left"
+            label={t('quickAdd.income')}
+            onPress={() => actions.quickAdd('income')}
+            testID="account-income"
+          />
+          <Action
+            icon="arrow-left-right"
+            label={t('quickAdd.transfer')}
+            onPress={() => actions.quickAdd('transfer')}
+            testID="account-transfer"
+          />
+          <Action
+            icon="ellipsis"
+            label={t('accounts.more')}
+            onPress={showMenu}
+            testID="account-more"
+          />
+        </View>
+
+        {month && detail.hasEntries && (
+          <View style={styles.month}>
+            <MonthTile
+              icon="arrow-down-left"
+              color={colors.income}
+              label={t('accounts.inMonth', { month: formatMonth(today, language) })}
+              value={month.in}
+            />
+            <MonthTile
+              icon="arrow-up-right"
+              color={colors.expense}
+              label={t('accounts.outMonth', { month: formatMonth(today, language) })}
+              value={negate(month.out)}
+            />
+          </View>
+        )}
+
+        {activity}
+      </ScrollView>
+    </>
+  );
+}
+
+type ActionProps = { icon: IconName; label: string; onPress: () => void; testID: string };
+
+function Action({ icon, label, onPress, testID }: ActionProps) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      testID={testID}
+      style={({ pressed }) => [styles.action, pressed && styles.pressed]}
+    >
+      <View style={[styles.actionCircle, { backgroundColor: colors.accentSoft }]}>
+        <Icon name={icon} size={20} color={colors.accent} />
+      </View>
+      <Text style={[typography.subhead, styles.actionLabel, { color: colors.textPrimary }]}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+type MonthTileProps = {
+  icon: IconName;
+  color: string;
+  label: string;
+  value: Parameters<typeof AmountText>[0]['value'];
+};
+
+function MonthTile({ icon, color, label, value }: MonthTileProps) {
+  const { colors } = useTheme();
+  return (
+    <View style={[styles.tile, { backgroundColor: colors.surface }]}>
+      <View style={styles.tileHead}>
+        <Icon name={icon} size={14} color={color} />
+        <Text style={[typography.label, { color: colors.textSecondary }]}>{label}</Text>
+      </View>
+      <AmountText value={value} size="tile" sign="negativeOnly" />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: {
+    gap: spacing.xl + 4,
+    paddingHorizontal: spacing.gutter,
+    paddingTop: spacing.md,
+    paddingBottom: 96,
+  },
+  flex: {
+    flex: 1,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xl,
+  },
+  balance: {
+    gap: spacing.xs,
+  },
+  actions: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+  },
+  action: {
+    alignItems: 'center',
+    gap: spacing.sm,
+    minWidth: 72,
+  },
+  actionCircle: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  actionLabel: {
+    fontWeight: '600',
+  },
+  pressed: {
+    opacity: 0.6,
+  },
+  month: {
+    flexDirection: 'row',
+    gap: spacing.lg,
+  },
+  tile: {
+    flex: 1,
+    gap: spacing.xs,
+    paddingVertical: spacing.lg,
+    paddingHorizontal: spacing.xl,
+    borderRadius: radius.field,
+  },
+  tileHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+});

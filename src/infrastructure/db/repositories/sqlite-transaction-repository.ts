@@ -114,6 +114,35 @@ export class SqliteTransactionRepository implements TransactionReader, Transacti
     return used.size;
   }
 
+  async accountTransactions(accountId: string): Promise<Transaction[]> {
+    const rows = this.db
+      .selectDistinct({ transaction: transactions })
+      .from(transactions)
+      .innerJoin(postings, eq(postings.transactionId, transactions.id))
+      .where(and(eq(postings.accountId, accountId), isNull(transactions.deletedAt)))
+      .orderBy(asc(transactions.occurredAt), asc(transactions.seq))
+      .all()
+      .map((row) => row.transaction);
+    if (rows.length === 0) return [];
+    const legs = this.db
+      .select()
+      .from(postings)
+      .where(
+        inArray(
+          postings.transactionId,
+          rows.map((row) => row.id),
+        ),
+      )
+      .orderBy(asc(postings.line))
+      .all();
+    return rows.map((row) =>
+      toTransaction(
+        row,
+        legs.filter((leg) => leg.transactionId === row.id),
+      ),
+    );
+  }
+
   async reassignCategories(fromIds: readonly string[], toId: string): Promise<CategoryMoves> {
     if (fromIds.length === 0) return { postings: [], labels: [] };
     const ids = [...fromIds];

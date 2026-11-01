@@ -21,11 +21,21 @@ import {
   setCategoryHidden,
   updateCategory,
 } from '@/application/categories/manage-categories';
-import { createAccount } from '@/application/accounts';
+import {
+  type AccountEdit,
+  adjustBalance,
+  archiveAccount,
+  createAccount,
+  deleteAccount,
+  moveAccount,
+  unarchiveAccount,
+  updateAccount,
+} from '@/application/accounts';
 import { finishSetup, leaveSetup, saveSetupProgress } from '@/application/setup';
 import type { AccountDraft } from '@/domain/accounts';
 import type { Category, SeedLanguage } from '@/domain/categories';
 import type { Transaction } from '@/domain/ledger';
+import type { Money } from '@/domain/money';
 import type {
   AccountReader,
   AccountWriter,
@@ -51,6 +61,13 @@ export type Services = {
   /** A client-generated UUIDv7, for drafts that must keep their id until saved (setup accounts). */
   newId(): string;
   createAccount(draft: AccountDraft): Promise<void>;
+  updateAccount(id: string, edit: AccountEdit): Promise<void>;
+  /** The adjustment recorded, or null when nothing changed. Undo = deleteEntry. */
+  adjustBalance(id: string, realBalance: Money): Promise<Transaction | null>;
+  archiveAccount(id: string): Promise<void>;
+  unarchiveAccount(id: string): Promise<void>;
+  deleteAccount(id: string): Promise<void>;
+  moveAccount(id: string, toIndex: number): Promise<void>;
   saveSetupProgress(progress: SetupProgress): Promise<void>;
   finishSetup(progress: SetupProgress, language: SeedLanguage): Promise<void>;
   leaveSetup(): Promise<void>;
@@ -93,6 +110,12 @@ export function bindServices(
     calendar,
     newId: () => ids.next(),
     createAccount: (draft) => createAccount({ ...repos, calendar }, draft),
+    updateAccount: (id, edit) => updateAccount({ ...repos, ids, calendar }, id, edit),
+    adjustBalance: (id, real) => adjustBalance({ ...repos, ids, calendar }, id, real),
+    archiveAccount: (id) => archiveAccount({ ...repos, ids, calendar }, id),
+    unarchiveAccount: (id) => unarchiveAccount({ ...repos, ids, calendar }, id),
+    deleteAccount: (id) => deleteAccount({ ...repos, ids, calendar }, id),
+    moveAccount: (id, toIndex) => moveAccount(repos, id, toIndex),
     saveSetupProgress: (progress) => saveSetupProgress(repos, progress),
     finishSetup: (progress, language) =>
       finishSetup({ ...repos, ids, calendar }, progress, language),

@@ -19,6 +19,15 @@ describe('buildTransaction: golden scenarios', () => {
     });
   });
 
+  test('Balance adjustment +50: Account +50 · Balance Adjustment −50', () => {
+    expect(
+      buildTransaction('adjustment', { accountId: ACCOUNTS.bbva, difference: mxn(50) }).postings,
+    ).toEqual([
+      posting(accountRef(ACCOUNTS.bbva), mxn(50)),
+      posting(systemRef('balance_adjustment'), mxn(-50)),
+    ]);
+  });
+
   test('S1 card owed: Card −12,480 · Opening Balance +12,480; zero needs no transaction', () => {
     expect(
       buildTransaction('opening_balance', { accountId: 'acc-card', balance: mxn(-12480) }).postings,

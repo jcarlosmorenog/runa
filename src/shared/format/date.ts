@@ -40,3 +40,8 @@ export function formatShortDay(day: LocalDate, language: AppLanguage): string {
 export function formatDayRange(from: LocalDate, to: LocalDate, language: AppLanguage): string {
   return `${dateParts(from).day} – ${formatDayMonth(to, language)}`;
 }
+
+/** Oct / oct: the account's In · Oct strip (Flow 5 C). */
+export function formatMonth(day: LocalDate, language: AppLanguage): string {
+  return noDots(format(day, language, { month: 'short' }));
+}

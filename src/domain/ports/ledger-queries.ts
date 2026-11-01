@@ -26,6 +26,22 @@ export type MonthToDate = {
   readonly approximate: boolean;
 };
 
+/** An account's detail header (Flow 5 C). */
+export type AccountDetail = AccountBalance & {
+  /** The day of its opening balance, if it has one. */
+  readonly openedOn: LocalDate | null;
+  /** Any entry besides the opening balance: currency locks, and Archive replaces Delete. */
+  readonly hasEntries: boolean;
+};
+
+/** Money in and out of one account this month (Flow 5 C strip). */
+export type AccountMonth = {
+  readonly from: LocalDate;
+  readonly to: LocalDate;
+  readonly in: Money;
+  readonly out: Money;
+};
+
 export type AccountBalance = {
   readonly account: Account;
   /** Sum of cleared and pending postings; negative on a card means money owed. */
@@ -54,6 +70,14 @@ export interface LedgerQueries {
   accountBalances(): Query<AccountBalance[]>;
   /** Net worth in the base currency, by Accounts tab group (Flow 5 A), at the newest rates up to `day`. */
   netWorth(day: LocalDate): Query<NetWorth>;
+  /** Archived accounts with their (zero) balances, in list order. */
+  archivedAccounts(): Query<AccountBalance[]>;
+  /** One account, archived or not; null once deleted. */
+  account(id: string): Query<AccountDetail | null>;
+  /** The account's entries and adjustments, newest first; scheduled ones included. */
+  accountEntries(accountId: string): Query<DayEntry[]>;
+  /** In and out of the account from the 1st of `day`'s month to `day`. */
+  accountMonth(accountId: string, day: LocalDate): Query<AccountMonth>;
   /** Most recently used categories of a type, latest first (category picker "Recent"). */
   recentCategoryIds(type: 'expense' | 'income', limit: number): Query<string[]>;
   /** The account of the latest manual expense or income: quick add preselects it. */

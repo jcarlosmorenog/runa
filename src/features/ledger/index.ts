@@ -1,3 +1,4 @@
+export { AccountActivity } from './components/account-activity';
 export { AccountPickerSheet } from './screens/account-picker-sheet';
 export { CategoryPickerSheet } from './screens/category-picker-sheet';
 export { EditEntrySheet } from './screens/edit-entry-sheet';

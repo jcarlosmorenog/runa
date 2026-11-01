@@ -107,4 +107,19 @@ export class SqliteAccountRepository implements AccountReader, AccountWriter {
     });
     this.changes.notify();
   }
+
+  async deleteAccount(id: string): Promise<void> {
+    const now = this.clock.now();
+    const deleted = this.db.transaction((tx) => {
+      const result = tx
+        .update(accounts)
+        .set({ deletedAt: now, updatedAt: now })
+        .where(and(eq(accounts.id, id), isNull(accounts.deletedAt)))
+        .run();
+      if (result.changes === 0) return false;
+      recordChange(tx, 'account', id, 'delete', now);
+      return true;
+    });
+    if (deleted) this.changes.notify();
+  }
 }

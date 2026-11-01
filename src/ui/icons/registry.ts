@@ -1,5 +1,7 @@
 import type { LucideIcon } from 'lucide-react-native';
 import Apple from 'lucide-react-native/icons/apple';
+import Archive from 'lucide-react-native/icons/archive';
+import ArchiveRestore from 'lucide-react-native/icons/archive-restore';
 import ArrowDownLeft from 'lucide-react-native/icons/arrow-down-left';
 import ArrowLeftRight from 'lucide-react-native/icons/arrow-left-right';
 import ArrowRight from 'lucide-react-native/icons/arrow-right';
@@ -26,6 +28,7 @@ import Check from 'lucide-react-native/icons/check';
 import ChevronDown from 'lucide-react-native/icons/chevron-down';
 import ChevronLeft from 'lucide-react-native/icons/chevron-left';
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
+import ChevronUp from 'lucide-react-native/icons/chevron-up';
 import Circle from 'lucide-react-native/icons/circle';
 import CircleAlert from 'lucide-react-native/icons/circle-alert';
 import CircleCheck from 'lucide-react-native/icons/circle-check';
@@ -126,6 +129,8 @@ import Zap from 'lucide-react-native/icons/zap';
 // these files. Includes the Flow 7 picker's icons (picker-icons.ts).
 export const icons = {
   apple: Apple,
+  archive: Archive,
+  'archive-restore': ArchiveRestore,
   'arrow-down-left': ArrowDownLeft,
   'arrow-left-right': ArrowLeftRight,
   'arrow-right': ArrowRight,
@@ -152,6 +157,7 @@ export const icons = {
   'chevron-down': ChevronDown,
   'chevron-left': ChevronLeft,
   'chevron-right': ChevronRight,
+  'chevron-up': ChevronUp,
   circle: Circle,
   'circle-alert': CircleAlert,
   'circle-check': CircleCheck,

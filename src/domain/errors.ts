@@ -18,7 +18,10 @@ export type DomainErrorCode =
   | 'built_in_locked'
   | 'type_locked'
   | 'invalid_day'
-  | 'invalid_last4';
+  | 'invalid_last4'
+  | 'balance_not_zero'
+  | 'has_entries'
+  | 'currency_locked';
 
 export class DomainError extends Error {
   constructor(

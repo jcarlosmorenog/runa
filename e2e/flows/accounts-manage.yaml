@@ -1,0 +1,112 @@
+appId: com.cmoreno-9930.runa
+name: Flow 5 C-H - Account detail, adjust, edit, archive, delete
+---
+- runFlow: ../subflows/launch.yaml
+- extendedWaitUntil:
+    visible:
+      id: home-mark
+    timeout: 60000
+- tapOn:
+    id: tab-accounts
+- tapOn:
+    id: account-row-Efectivo
+- assertVisible:
+    id: account-detail
+- assertVisible:
+    id: account-empty
+- takeScreenshot: manage-1-detail-empty
+
+# Adjust balance: 0 → 500.
+- tapOn:
+    id: account-more
+- tapOn: Adjust balance
+- tapOn:
+    id: adjust-amount
+- inputText: '500'
+- assertVisible:
+    id: adjust-preview
+- takeScreenshot: manage-2-adjust
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- tapOn:
+    id: adjust-confirm
+    retryTapIfNoChange: true
+- assertVisible: Balance adjusted
+- assertVisible:
+    id: account-balance-value
+    text: '500.00 Mexican pesos'
+- assertVisible: '.*Balance Adjustment.*'
+- takeScreenshot: manage-3-adjusted
+
+# Archive is blocked at 500; adjust to 0 from the sheet, then archive.
+- tapOn:
+    id: account-more
+- tapOn: Archive
+- assertVisible:
+    id: archive-blocked
+- takeScreenshot: manage-4-archive-blocked
+- tapOn:
+    id: archive-adjust
+- tapOn:
+    id: adjust-amount
+- inputText: '0'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- tapOn:
+    id: adjust-confirm
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    notVisible: Balance adjusted
+    timeout: 8000
+- tapOn:
+    id: account-more
+- tapOn: Archive
+- tapOn: Archive
+- assertVisible: 'Efectivo archived'
+- tapOn:
+    id: archived-toggle
+- assertVisible:
+    id: unarchive-Efectivo
+- takeScreenshot: manage-5-archived
+- extendedWaitUntil:
+    notVisible: 'Efectivo archived'
+    timeout: 8000
+- tapOn:
+    id: unarchive-Efectivo
+- assertVisible:
+    id: account-row-Efectivo
+
+# Edit a never-used account, then delete it.
+- tapOn:
+    id: account-row-Wise
+- tapOn:
+    id: account-more
+- tapOn: Edit
+- tapOn:
+    id: account-name
+- eraseText: 10
+- inputText: Wise USD
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- tapOn:
+    id: account-add
+    retryTapIfNoChange: true
+- assertVisible: Account saved
+- assertVisible: Wise USD
+- tapOn:
+    id: account-more
+- tapOn: Delete
+- tapOn: Delete
+- assertVisible: 'Wise USD deleted'
+- assertNotVisible:
+    id: account-row-Wise USD
+- takeScreenshot: manage-6-deleted
+
+# Expense from the account: the Ledger's quick add opens with it preselected.
+- extendedWaitUntil:
+    notVisible: 'Wise USD deleted'
+    timeout: 8000
+- waitForAnimationToEnd
+- tapOn:
+    id: account-row-Efectivo
+- tapOn:
+    id: account-expense
+- assertVisible: 'Paid from, Efectivo'
+- takeScreenshot: manage-7-quick-add

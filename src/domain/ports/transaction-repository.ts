@@ -4,6 +4,8 @@ export interface TransactionReader {
   getTransaction(id: string): Promise<Transaction | null>;
   /** Entries using any of these categories: postings, or a transfer's movement label. */
   countCategoryUses(categoryIds: readonly string[]): Promise<number>;
+  /** Live transactions with a posting on this account, oldest first. */
+  accountTransactions(accountId: string): Promise<Transaction[]>;
 }
 
 /** What a category reassignment changed, so it can be undone. */

@@ -1,6 +1,7 @@
 import type { Account } from '../accounts/account';
 import type { Category } from '../categories/category';
 import type { FxRate, Money } from '../money';
+import type { LocalDate } from '../time/local-date';
 import type { Posting } from './posting';
 import type { Transaction, TransactionKind, TransactionStatus } from './transaction';
 
@@ -14,6 +15,8 @@ export type DayEntry = {
   readonly kind: TransactionKind;
   readonly status: TransactionStatus;
   readonly occurredAt: number;
+  /** The local day it belongs to (account activity groups by it). */
+  readonly occurredOn: LocalDate;
   readonly description: string;
   /**
    * Expense/income: the account's side, signed (money out is negative). Moves between accounts:
@@ -56,6 +59,7 @@ export function toDayEntry(transaction: Transaction, lookup: EntryLookup): DayEn
     kind: transaction.kind,
     status: transaction.status,
     occurredAt: transaction.occurredAt,
+    occurredOn: transaction.occurredOn,
     description: transaction.description,
     fee,
     fxRate: transaction.fxRate,
@@ -87,7 +91,10 @@ export function toDayEntry(transaction: Transaction, lookup: EntryLookup): DayEn
     amount: accountLeg?.amount ?? postings[0]!.amount,
     account: lookup.account(refId(accountLeg)) ?? UNKNOWN,
     toAccount: null,
-    category: lookup.category(refId(categoryLeg)) ?? null,
+    // A balance adjustment has no category leg; it carries the Balance Adjustment label.
+    category:
+      lookup.category(refId(categoryLeg)) ??
+      (transaction.labelCategoryId ? (lookup.category(transaction.labelCategoryId) ?? null) : null),
     sent: null,
   };
 }

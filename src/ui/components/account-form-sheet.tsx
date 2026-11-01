@@ -5,7 +5,7 @@ import type { AccountDraftKind } from '@/domain/accounts';
 import { ACCOUNT_FORM_CURRENCIES, type AccountFields, useAccountForm } from '@/shared/account-form';
 import { useT } from '@/shared/i18n';
 
-import { spacing, typography, useTheme } from '../tokens';
+import { radius, spacing, typography, useTheme } from '../tokens';
 import { AmountInput } from './amount-input';
 import { Button } from './button';
 import { CategoryIcon } from './category-icon';
@@ -13,6 +13,7 @@ import { ColorSwatches } from './color-swatches';
 import { DayPickerField } from './day-picker-field';
 import { FieldError } from './detail-row';
 import { HeaderButton } from './header-button';
+import { Icon } from '../primitives/icon';
 import { KeyboardDoneBar } from './keyboard-done-bar';
 import { Notice } from './notice';
 import { SegmentedControl } from './segmented-control';
@@ -22,6 +23,8 @@ type AccountFormSheetProps = {
   kind: AccountDraftKind;
   /** Editing an account added in setup (before Finish); new otherwise. */
   initial?: AccountFields;
+  /** Editing a saved account (Flow 5 H): no balance fields; the currency locks once it's used. */
+  saved?: { currencyLocked: boolean };
   /** e.g. a duplicate name found on save. */
   nameError?: string | null;
   onCancel: () => void;
@@ -33,6 +36,7 @@ type AccountFormSheetProps = {
 export function AccountFormSheet({
   kind,
   initial,
+  saved,
   nameError,
   onCancel,
   onSubmit,
@@ -56,8 +60,14 @@ export function AccountFormSheet({
     <>
       <View style={[styles.header, { backgroundColor: colors.surface }]}>
         <HeaderButton label={t('edit.cancel')} onPress={onCancel} testID="account-cancel" />
-        <Text accessibilityRole="header" style={[styles.title, { color: colors.textPrimary }]}>
-          {t(isCard ? 'accountForm.card' : 'accountForm.cashBank')}
+        <Text
+          accessibilityRole="header"
+          numberOfLines={1}
+          style={[styles.title, { color: colors.textPrimary }]}
+        >
+          {saved && initial
+            ? t('accounts.editTitle', { name: initial.name })
+            : t(isCard ? 'accountForm.card' : 'accountForm.cashBank')}
         </Text>
         <HeaderButton
           label={t(editing ? 'accountForm.save' : 'accountForm.add')}
@@ -113,12 +123,25 @@ export function AccountFormSheet({
 
         <View style={styles.pair}>
           <Field label={t('accountForm.currency')}>
-            <SegmentedControl
-              options={currencies}
-              value={v.currency}
-              onChange={set.currency}
-              testID="account-currency"
-            />
+            {saved?.currencyLocked ? (
+              <View
+                accessible
+                accessibilityLabel={`${v.currency}. ${t('accounts.currencyLocked')}`}
+                style={[styles.locked, { backgroundColor: colors.fieldBg }]}
+              >
+                <Text style={[typography.field, styles.flex, { color: colors.textSecondary }]}>
+                  {v.currency}
+                </Text>
+                <Icon name="lock" size={14} color={colors.textTertiary} />
+              </View>
+            ) : (
+              <SegmentedControl
+                options={currencies}
+                value={v.currency}
+                onChange={set.currency}
+                testID="account-currency"
+              />
+            )}
           </Field>
           {isCard && (
             <Field label={t('accountForm.limit')}>
@@ -158,28 +181,38 @@ export function AccountFormSheet({
           </>
         )}
 
-        <Field label={t(isCard ? 'accountForm.owed' : 'accountForm.balance')}>
-          <AmountInput
-            value={v.balanceText}
-            onChangeText={set.balanceText}
-            currency={v.currency}
-            accessibilityLabel={t(isCard ? 'accountForm.owed' : 'accountForm.balance')}
-            testID="account-balance"
-          />
-          <Notice text={t('accountForm.notIncome')} />
-        </Field>
+        {saved?.currencyLocked && (
+          <Text style={[typography.subhead, { color: colors.textTertiary }]}>
+            {t('accounts.currencyLocked')}
+          </Text>
+        )}
+
+        {!saved && (
+          <Field label={t(isCard ? 'accountForm.owed' : 'accountForm.balance')}>
+            <AmountInput
+              value={v.balanceText}
+              onChangeText={set.balanceText}
+              currency={v.currency}
+              accessibilityLabel={t(isCard ? 'accountForm.owed' : 'accountForm.balance')}
+              testID="account-balance"
+            />
+            <Notice text={t('accountForm.notIncome')} />
+          </Field>
+        )}
 
         {isCard ? (
-          <Field label={t('accountForm.statement')} hint={t('accountForm.optional')}>
-            <AmountInput
-              value={v.statementText}
-              onChangeText={set.statementText}
-              currency={v.currency}
-              accessibilityLabel={t('accountForm.statement')}
-              compact
-              testID="account-statement"
-            />
-          </Field>
+          !saved && (
+            <Field label={t('accountForm.statement')} hint={t('accountForm.optional')}>
+              <AmountInput
+                value={v.statementText}
+                onChangeText={set.statementText}
+                currency={v.currency}
+                accessibilityLabel={t('accountForm.statement')}
+                compact
+                testID="account-statement"
+              />
+            </Field>
+          )
         ) : (
           <Field label={t('accountForm.iconColor')}>
             <View style={styles.look}>
@@ -239,6 +272,9 @@ const styles = StyleSheet.create({
   },
   title: {
     ...typography.headline,
+    flexShrink: 1,
+    textAlign: 'center',
+    marginHorizontal: spacing.md,
   },
   content: {
     gap: spacing.xl + 4,
@@ -258,6 +294,13 @@ const styles = StyleSheet.create({
   fieldLabel: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+  },
+  locked: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 42,
+    paddingHorizontal: spacing.xl,
+    borderRadius: radius.field,
   },
   look: {
     flexDirection: 'row',

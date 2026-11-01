@@ -26,7 +26,7 @@ const pickFrom = () => router.push({ pathname: '/pick-account', params: { side: 
 const pickTo = () => router.push({ pathname: '/pick-account', params: { side: 'to' } });
 
 /** Transfer and card payment (Flow 3 A, B): amount, From ⇄ To, fee, label. */
-export function TransferFields({ form }: { form: Form }) {
+export function TransferFields({ form, focusKey = 0 }: { form: Form; focusKey?: number }) {
   const { t } = useT();
   const { draft, from, to } = form;
   if (!from) return null;
@@ -40,6 +40,8 @@ export function TransferFields({ form }: { form: Form }) {
         onChangeText={draft.setAmountText}
         currency={from.currency}
         accessibilityLabel={t('quickAdd.amount')}
+        key={focusKey}
+        autoFocus={focusKey > 0}
         testID="amount"
       />
       <View style={styles.fromTo}>

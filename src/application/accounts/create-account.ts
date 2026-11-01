@@ -46,13 +46,23 @@ export async function saveAccountDraft(
   });
 }
 
+/** Account names are unique among open accounts, ignoring case and surrounding spaces (Flow 5 B). */
+export async function assertNameFree(
+  accounts: AccountReader,
+  name: string,
+  exceptId?: string,
+): Promise<void> {
+  const key = nameKey(name);
+  const open = await accounts.listAccounts();
+  if (open.some((a) => a.id !== exceptId && nameKey(a.name) === key)) {
+    throw new DomainError('duplicate_name', `An open account is already called "${name.trim()}"`);
+  }
+}
+
 /** Flow 5 B: a new Cash & Bank or Credit card account, last in its list. Names are unique among open accounts. */
 export async function createAccount(deps: CreateAccountDeps, draft: AccountDraft): Promise<void> {
+  await assertNameFree(deps.accounts, draft.name);
   const all = await deps.accounts.listAccounts({ includeArchived: true });
-  const key = nameKey(draft.name);
-  if (all.some((a) => !a.archived && nameKey(a.name) === key)) {
-    throw new DomainError('duplicate_name', `An open account is already called "${draft.name}"`);
-  }
   const sortOrder = all.reduce((max, a) => Math.max(max, a.sortOrder + 1), 0);
   await saveAccountDraft(deps, draft, sortOrder);
 }

@@ -1,4 +1,4 @@
-import { render, screen, userEvent, within } from '@testing-library/react-native';
+import { fireEvent, render, screen, userEvent, within } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -88,4 +88,16 @@ test('Flow 5 B: New account → Cash & Bank → added; a taken name is refused',
     (b) => b.account.name === 'Banorte',
   );
   expect(banorte?.balance).toEqual(mxn(8500));
+});
+
+test('Flow 5 A: VoiceOver Move up reorders within the group (drag is the same use case)', async () => {
+  const services = await createTestServices();
+  await show(services, <AccountsScreen />);
+  await fireEvent(await screen.findByTestId('account-row-Wise'), 'accessibilityAction', {
+    nativeEvent: { actionName: 'moveUp' },
+  });
+  const names = (await services.accounts.listAccounts())
+    .filter((a) => a.type !== 'credit_card')
+    .map((a) => a.name);
+  expect(names).toEqual(['BBVA Débito', 'Wise', 'Efectivo']);
 });

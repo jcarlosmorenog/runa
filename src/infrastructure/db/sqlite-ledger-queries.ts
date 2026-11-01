@@ -25,6 +25,8 @@ import { type CurrencyCode, type FxRate, currency, money } from '@/domain/money'
 import { type DayEntry, toDayEntry } from '@/domain/ledger';
 import type {
   AccountBalance,
+  AccountDetail,
+  AccountMonth,
   CategoryUsage,
   LedgerQueries,
   MonthToDate,
@@ -45,6 +47,11 @@ import { accounts, categories, fxRates, postings, transactions } from './schema'
 const COUNTED = ['cleared', 'pending'] as const;
 /** Kinds the day list shows (Flow 2 C, Flow 3 D). Loans, assets and others join with M2. */
 const DAY_LIST_KINDS = ['expense', 'income', 'transfer', 'card_payment', 'exchange'] as const;
+/** An account's activity (Flow 5 C): the day-list kinds plus balance adjustments. */
+const ACCOUNT_LIST_KINDS = [...DAY_LIST_KINDS, 'adjustment'] as const;
+/** Real money in and out of an account; opening balances and adjustments aren't flows. */
+const ACCOUNT_FLOW_KINDS = DAY_LIST_KINDS;
+const localDateOrNull = (day: string | undefined) => (day ? localDate(day) : null);
 /** Kinds quick add records: the last used account comes from these. */
 const QUICK_ADD_KINDS = ['expense', 'income'] as const;
 
@@ -277,8 +284,23 @@ export class SqliteLedgerQueries implements LedgerQueries {
   }
 
   /** Open accounts in list order with their cleared + pending balances. */
-  private balances(): AccountBalance[] {
-    const balances = new Map(
+  private balances(archived = false): AccountBalance[] {
+    const totals = this.accountTotals();
+    const rows = this.db
+      .select()
+      .from(accounts)
+      .where(and(isNull(accounts.deletedAt), eq(accounts.archived, archived)))
+      .orderBy(asc(accounts.sortOrder), asc(accounts.name))
+      .all();
+    return withCardTerms(this.db, rows).map((account) => ({
+      account,
+      balance: money(totals.get(account.id) ?? 0, account.currency),
+    }));
+  }
+
+  /** Per account id: the sum of its cleared and pending postings. */
+  private accountTotals(accountId?: string): Map<string | null, number> {
+    return new Map(
       this.db
         .select({
           accountId: postings.accountId,
@@ -288,7 +310,7 @@ export class SqliteLedgerQueries implements LedgerQueries {
         .innerJoin(transactions, eq(transactions.id, postings.transactionId))
         .where(
           and(
-            isNotNull(postings.accountId),
+            accountId ? eq(postings.accountId, accountId) : isNotNull(postings.accountId),
             isNull(transactions.deletedAt),
             inArray(transactions.status, COUNTED),
           ),
@@ -297,16 +319,97 @@ export class SqliteLedgerQueries implements LedgerQueries {
         .all()
         .map((row) => [row.accountId, row.total]),
     );
-    const rows = this.db
-      .select()
-      .from(accounts)
-      .where(and(isNull(accounts.deletedAt), eq(accounts.archived, false)))
-      .orderBy(asc(accounts.sortOrder), asc(accounts.name))
-      .all();
-    return withCardTerms(this.db, rows).map((account) => ({
-      account,
-      balance: money(balances.get(account.id) ?? 0, account.currency),
-    }));
+  }
+
+  archivedAccounts(): Query<AccountBalance[]> {
+    return this.live('archived', () => this.balances(true));
+  }
+
+  account(id: string): Query<AccountDetail | null> {
+    return this.live(`account:${id}`, () => {
+      const row = this.db
+        .select()
+        .from(accounts)
+        .where(and(eq(accounts.id, id), isNull(accounts.deletedAt)))
+        .get();
+      if (!row) return null;
+      const [account] = withCardTerms(this.db, [row]);
+      const kinds = this.db
+        .select({ kind: transactions.kind, occurredOn: transactions.occurredOn })
+        .from(transactions)
+        .innerJoin(postings, eq(postings.transactionId, transactions.id))
+        .where(and(eq(postings.accountId, id), isNull(transactions.deletedAt)))
+        .orderBy(asc(transactions.occurredOn))
+        .all();
+      return {
+        account: account!,
+        balance: money(this.accountTotals(id).get(id) ?? 0, account!.currency),
+        openedOn: localDateOrNull(kinds.find((k) => k.kind === 'opening_balance')?.occurredOn),
+        hasEntries: kinds.some((k) => k.kind !== 'opening_balance'),
+      };
+    });
+  }
+
+  accountEntries(accountId: string): Query<DayEntry[]> {
+    return this.live(`account-entries:${accountId}`, () => {
+      const ids = this.db
+        .selectDistinct({ id: postings.transactionId })
+        .from(postings)
+        .where(eq(postings.accountId, accountId))
+        .all()
+        .map((row) => row.id);
+      if (ids.length === 0) return [];
+      const rows = this.db
+        .select()
+        .from(transactions)
+        .where(
+          and(
+            inArray(transactions.id, ids),
+            isNull(transactions.deletedAt),
+            inArray(transactions.kind, ACCOUNT_LIST_KINDS),
+            sql`${transactions.status} <> 'void'`,
+          ),
+        )
+        .orderBy(desc(transactions.occurredAt), desc(transactions.seq))
+        .all();
+      return this.toEntries(rows);
+    });
+  }
+
+  accountMonth(accountId: string, day: LocalDate): Query<AccountMonth> {
+    const from = firstOfMonth(day);
+    return this.live(`account-month:${accountId}:${day}`, () => {
+      const account = this.db
+        .select({ currency: accounts.currency })
+        .from(accounts)
+        .where(eq(accounts.id, accountId))
+        .get();
+      const code = currency(account?.currency ?? BASE_CURRENCY);
+      const row = this.db
+        .select({
+          inMinor: sql<number>`coalesce(sum(case when ${postings.amountMinor} > 0 then ${postings.amountMinor} end), 0)`,
+          outMinor: sql<number>`coalesce(sum(case when ${postings.amountMinor} < 0 then -${postings.amountMinor} end), 0)`,
+        })
+        .from(postings)
+        .innerJoin(transactions, eq(transactions.id, postings.transactionId))
+        .where(
+          and(
+            eq(postings.accountId, accountId),
+            gte(transactions.occurredOn, from),
+            lte(transactions.occurredOn, day),
+            isNull(transactions.deletedAt),
+            inArray(transactions.status, COUNTED),
+            inArray(transactions.kind, ACCOUNT_FLOW_KINDS),
+          ),
+        )
+        .get();
+      return {
+        from,
+        to: day,
+        in: money(row?.inMinor ?? 0, code),
+        out: money(row?.outMinor ?? 0, code),
+      };
+    });
   }
 
   recentCategoryIds(type: 'expense' | 'income', limit: number): Query<string[]> {

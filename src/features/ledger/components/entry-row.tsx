@@ -43,7 +43,11 @@ export function EntryRow({
   const { colors } = useTheme();
   const { t, language } = useT();
   const hidden = useHideAmounts((s) => s.hidden);
-  const row = entry.toAccount ? moveRow(entry, t) : entryRow(entry, t);
+  const row = entry.toAccount
+    ? moveRow(entry, t)
+    : entry.kind === 'adjustment'
+      ? adjustmentRow(entry, t)
+      : entryRow(entry, t);
   const scheduled = entry.status === 'scheduled';
   const spoken = (money: DayEntry['amount']) =>
     hidden ? t('amount.hidden') : spokenAmount(money, language);
@@ -166,6 +170,23 @@ function entryRow(entry: DayEntry, t: Translate) {
 }
 
 /** Transfer, card payment, exchange: label icon, From → To (+ sent @ rate on an exchange). */
+/** A balance adjustment (Flow 5 H): its label, and a reminder that it isn't in Net balance. */
+function adjustmentRow(entry: DayEntry, t: Translate) {
+  const label = entry.category?.name ?? t('ledger.adjustment');
+  return {
+    title: entry.description || label,
+    route: t('ledger.notInNetBalance'),
+    leading: (
+      <CategoryIcon
+        icon={entry.category?.icon ?? 'sliders-horizontal'}
+        color={entry.category?.color ?? 'slate'}
+      />
+    ),
+    a11y: (amount: string) =>
+      t('ledger.rowA11y', { type: label, details: t('ledger.notInNetBalance'), amount }),
+  };
+}
+
 function moveRow(entry: DayEntry, t: Translate) {
   const labelName = entry.category?.name ?? t('ledger.transfer');
   const to = entry.toAccount?.name ?? '';

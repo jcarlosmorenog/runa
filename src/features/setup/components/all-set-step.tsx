@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useServices } from '@/di';
 import { SEED_CATEGORIES } from '@/domain/categories';
 import { formatAmount } from '@/shared/format';
-import { useFirstExpense } from '@/shared/first-expense';
+import { useQuickAddRequest } from '@/shared/quick-add-request';
 import { useT } from '@/shared/i18n';
 import {
   AmountText,
@@ -51,7 +51,7 @@ export function AllSetStep() {
   ];
 
   async function leave(firstExpense: boolean) {
-    if (firstExpense) useFirstExpense.getState().request();
+    if (firstExpense) useQuickAddRequest.getState().ask({ kind: 'expense' });
     await services.leaveSetup();
     useSetupStore.setState({ progress: null });
   }

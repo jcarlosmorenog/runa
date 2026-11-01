@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { useFirstExpense } from '@/shared/first-expense';
+import { useQuickAddRequest } from '@/shared/quick-add-request';
 import { useT } from '@/shared/i18n';
 import {
   AmountInput,
@@ -33,6 +33,16 @@ export function QuickAddCard() {
   const { draft } = entry;
   const isTransfer = draft.kind === 'transfer';
   const form = isTransfer ? transfer : entry;
+  // Another screen asked for quick add (Flow 1 All set, Flow 5 C): apply it, then focus the
+  // amount by remounting it with autoFocus (the Ledger tab may already be mounted).
+  const request = useQuickAddRequest((s) => s.request);
+  const focusKey = useQuickAddRequest((s) => s.seq);
+  useEffect(() => {
+    if (!request) return;
+    draft.setKind(request.kind);
+    if (request.accountId) draft.setAccountId(request.accountId);
+    useQuickAddRequest.getState().consume();
+  }, [request, draft]);
   const kinds: { value: EntryKind; label: string }[] = [
     { value: 'expense', label: t('quickAdd.expense') },
     { value: 'income', label: t('quickAdd.income') },
@@ -42,7 +52,11 @@ export function QuickAddCard() {
   return (
     <Surface testID="quick-add">
       <SegmentedControl options={kinds} value={draft.kind} onChange={draft.setKind} testID="kind" />
-      {isTransfer ? <TransferFields form={transfer} /> : <EntryFields />}
+      {isTransfer ? (
+        <TransferFields form={transfer} focusKey={focusKey} />
+      ) : (
+        <EntryFields focusKey={focusKey} />
+      )}
       <TextField
         value={draft.description}
         onChangeText={draft.setDescription}
@@ -68,15 +82,9 @@ export function QuickAddCard() {
 }
 
 /** Expense / Income (Flow 2 B): amount, account, category. */
-function EntryFields() {
+function EntryFields({ focusKey }: { focusKey: number }) {
   const { t } = useT();
   const { draft, account } = useQuickAdd();
-  // Setup's "Add your first expense" (Flow 1 All set): focus the amount once it shows.
-  const firstExpense = useFirstExpense((s) => s.pending);
-  const amountShown = !!account;
-  useEffect(() => {
-    if (firstExpense && amountShown) useFirstExpense.getState().consume();
-  }, [firstExpense, amountShown]);
   return (
     <>
       {account && (
@@ -85,7 +93,8 @@ function EntryFields() {
           onChangeText={draft.setAmountText}
           currency={account.currency}
           accessibilityLabel={t('quickAdd.amount')}
-          autoFocus={firstExpense}
+          key={focusKey}
+          autoFocus={focusKey > 0}
           testID="amount"
         />
       )}

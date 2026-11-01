@@ -10,6 +10,7 @@ import {
   AmountText,
   AppHeader,
   ListDivider,
+  ReorderableList,
   RoundIconButton,
   SummaryCard,
   Surface,
@@ -19,6 +20,7 @@ import {
 } from '@/ui';
 
 import { AccountRow } from '../components/account-row';
+import { ArchivedAccounts } from '../components/archived-accounts';
 
 /** Flow 5 A: net worth, then the groups in their fixed order with MXN subtotals. */
 export function AccountsScreen() {
@@ -82,17 +84,36 @@ export function AccountsScreen() {
                   />
                 </View>
                 <Surface padded={false}>
-                  {group.rows.map((row, index) => (
-                    <View key={row.account.id}>
-                      {index > 0 && <ListDivider />}
-                      <AccountRow row={row} />
-                    </View>
-                  ))}
+                  {/* Hold and drag to reorder within the group (as Categories, Flow 7). */}
+                  <ReorderableList
+                    items={group.rows.map((row) => ({ key: row.account.id, row }))}
+                    onReorder={(id, to) => void services.moveAccount(id, to)}
+                    renderItem={({ row }, handle, index) => (
+                      <View>
+                        {index > 0 && <ListDivider />}
+                        {handle(
+                          <AccountRow
+                            row={row}
+                            onPress={() =>
+                              router.push({
+                                pathname: '/accounts/[id]',
+                                params: { id: row.account.id },
+                              })
+                            }
+                            onMove={(step) =>
+                              void services.moveAccount(row.account.id, index + step)
+                            }
+                          />,
+                        )}
+                      </View>
+                    )}
+                  />
                 </Surface>
               </View>
             ))}
           </>
         )}
+        <ArchivedAccounts />
       </ScrollView>
     </View>
   );

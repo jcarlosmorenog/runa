@@ -6,7 +6,14 @@ import { useT } from '@/shared/i18n';
 import { AmountText, CategoryIcon, ListRow, typography, useTheme } from '@/ui';
 
 /** One account on the Accounts tab (Flow 5 A): icon, name, type · currency, balance. */
-export function AccountRow({ row }: { row: NetWorthRow }) {
+type AccountRowProps = {
+  row: NetWorthRow;
+  onPress?: () => void;
+  /** VoiceOver Move up / Move down (drag does the same). */
+  onMove?: (step: -1 | 1) => void;
+};
+
+export function AccountRow({ row, onPress, onMove }: AccountRowProps) {
   const { colors } = useTheme();
   const { t } = useT();
   const { account, balance, inBase } = row;
@@ -45,6 +52,16 @@ export function AccountRow({ row }: { row: NetWorthRow }) {
           )}
         </View>
       }
+      onPress={onPress}
+      accessibilityActions={
+        onMove
+          ? [
+              { name: 'moveUp', label: t('categories.moveUp') },
+              { name: 'moveDown', label: t('categories.moveDown') },
+            ]
+          : undefined
+      }
+      onAccessibilityAction={(e) => onMove?.(e.nativeEvent.actionName === 'moveUp' ? -1 : 1)}
       testID={`account-row-${account.name}`}
     />
   );

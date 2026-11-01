@@ -43,6 +43,10 @@ export class InMemoryAccountRepository implements AccountReader, AccountWriter {
   async saveAccount(account: Account) {
     this.rows.set(account.id, account);
   }
+
+  async deleteAccount(id: string) {
+    this.rows.delete(id);
+  }
 }
 
 export class InMemoryCategoryRepository implements CategoryReader, CategoryWriter {
@@ -113,6 +117,16 @@ export class InMemoryTransactionRepository implements TransactionReader, Transac
         ((t.labelCategoryId !== null && ids.has(t.labelCategoryId)) ||
           t.postings.some((p) => p.ref.type === 'category' && ids.has(p.ref.id))),
     ).length;
+  }
+
+  async accountTransactions(accountId: string) {
+    return [...this.rows.values()]
+      .filter(
+        (t) =>
+          !this.deleted.has(t.id) &&
+          t.postings.some((p) => p.ref.type === 'account' && p.ref.id === accountId),
+      )
+      .sort((a, b) => a.occurredAt - b.occurredAt || (a.seq ?? 0) - (b.seq ?? 0));
   }
 
   async reassignCategories(fromIds: readonly string[], toId: string): Promise<CategoryMoves> {

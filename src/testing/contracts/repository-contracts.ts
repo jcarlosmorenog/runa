@@ -72,6 +72,14 @@ export function describeRepositoryContracts(name: string, create: () => Reposito
       expect(await repos.accounts.getAccount('nope')).toBeNull();
     });
 
+    test('deletes an account', async () => {
+      await repos.accounts.saveAccount(anAccount());
+      await repos.accounts.deleteAccount(ACCOUNTS.bbva);
+      await repos.accounts.deleteAccount('nope');
+      expect(await repos.accounts.getAccount(ACCOUNTS.bbva)).toBeNull();
+      expect(await repos.accounts.listAccounts({ includeArchived: true })).toEqual([]);
+    });
+
     test('keeps a card’s terms with the account, and drops them when cleared', async () => {
       const card = anAccount({
         id: 'acc-card',
@@ -211,6 +219,19 @@ export function describeRepositoryContracts(name: string, create: () => Reposito
         amount: mxn(2000),
         fee: { amount: mxn(30), categoryId: CATEGORIES.fees },
       });
+
+    test('lists an account’s live transactions, oldest first', async () => {
+      const first = await repos.transactions.saveTransaction(aTransaction(s6(), { id: 't-1' }));
+      await repos.transactions.saveTransaction(
+        aTransaction(s6(), { id: 't-2', occurredAt: first.occurredAt + 1000 }),
+      );
+      await repos.transactions.saveTransaction(aTransaction(s6(), { id: 't-3' }));
+      await repos.transactions.deleteTransaction('t-3');
+      expect(
+        (await repos.transactions.accountTransactions(ACCOUNTS.cash)).map((t) => t.id),
+      ).toEqual(['t-1', 't-2']);
+      expect(await repos.transactions.accountTransactions(ACCOUNTS.wiseUsd)).toEqual([]);
+    });
 
     test('saves and reads back S6 with postings in order', async () => {
       const saved = await repos.transactions.saveTransaction(
