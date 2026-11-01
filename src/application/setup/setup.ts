@@ -1,6 +1,5 @@
 import { assertCardTerms } from '@/domain/accounts';
 import type { SeedLanguage } from '@/domain/categories';
-import { buildTransaction } from '@/domain/ledger';
 import type {
   AccountReader,
   AccountWriter,
@@ -12,8 +11,9 @@ import type {
   SettingsWriter,
   TransactionWriter,
 } from '@/domain/ports';
-import { type SetupProgress, openingBalanceOf, toAccount } from '@/domain/setup';
+import type { SetupProgress } from '@/domain/setup';
 
+import { saveAccountDraft } from '../accounts/create-account';
 import { seedDefaultCategories } from '../categories/seed-default-categories';
 
 export type SetupDeps = {
@@ -49,24 +49,8 @@ export async function finishSetup(
   await seedDefaultCategories(deps, { language, skip: progress.skip });
   await deps.settings.saveSetting('baseCurrency', progress.baseCurrency);
 
-  const today = deps.calendar.today();
   for (const [sortOrder, account] of progress.accounts.entries()) {
-    await deps.accounts.saveAccount(toAccount(account, sortOrder));
-    const balance = openingBalanceOf(account);
-    if (balance.amountMinor === 0) continue;
-    await deps.transactions.saveTransaction({
-      ...buildTransaction('opening_balance', { accountId: account.id, balance }),
-      id: account.openingId,
-      seq: null,
-      occurredOn: today,
-      occurredAt: deps.calendar.atCurrentTime(today),
-      timeZone: deps.calendar.timeZone(),
-      status: 'cleared',
-      description: '',
-      labelCategoryId: null,
-      source: 'manual',
-      scheduleId: null,
-    });
+    await saveAccountDraft(deps, account, sortOrder);
   }
   await saveSetupProgress(deps, { ...progress, step: 'done' });
 }

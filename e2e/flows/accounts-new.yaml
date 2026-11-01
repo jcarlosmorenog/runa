@@ -1,0 +1,42 @@
+appId: com.cmoreno-9930.runa
+name: Flow 5 A-B - Accounts tab and a new account
+---
+- runFlow: ../subflows/launch.yaml
+- extendedWaitUntil:
+    visible:
+      id: home-mark
+    timeout: 60000
+- tapOn:
+    id: tab-accounts
+- assertVisible:
+    id: net-worth
+- assertVisible:
+    id: account-row-BBVA Débito
+- takeScreenshot: accounts-1-tab
+- tapOn:
+    id: account-new
+- assertVisible: 'What kind of account?'
+- takeScreenshot: accounts-2-type-picker
+- tapOn:
+    id: new-cash_bank
+- tapOn:
+    id: account-name
+- inputText: Banorte
+- tapOn:
+    id: account-bank
+- inputText: Banorte
+- tapOn:
+    id: account-balance
+- inputText: '8500'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- waitForAnimationToEnd
+- tapOn:
+    id: account-add
+    retryTapIfNoChange: true
+- assertVisible: Account added
+- assertVisible:
+    id: account-row-Banorte
+- assertVisible:
+    id: net-worth
+    text: 'Net worth: 8,500.00 Mexican pesos'
+- takeScreenshot: accounts-3-added

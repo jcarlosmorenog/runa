@@ -21,7 +21,9 @@ import {
   setCategoryHidden,
   updateCategory,
 } from '@/application/categories/manage-categories';
+import { createAccount } from '@/application/accounts';
 import { finishSetup, leaveSetup, saveSetupProgress } from '@/application/setup';
+import type { AccountDraft } from '@/domain/accounts';
 import type { Category, SeedLanguage } from '@/domain/categories';
 import type { Transaction } from '@/domain/ledger';
 import type {
@@ -48,6 +50,7 @@ export type Services = {
   readonly calendar: LocalCalendar;
   /** A client-generated UUIDv7, for drafts that must keep their id until saved (setup accounts). */
   newId(): string;
+  createAccount(draft: AccountDraft): Promise<void>;
   saveSetupProgress(progress: SetupProgress): Promise<void>;
   finishSetup(progress: SetupProgress, language: SeedLanguage): Promise<void>;
   leaveSetup(): Promise<void>;
@@ -89,6 +92,7 @@ export function bindServices(
     settings: repos.settings,
     calendar,
     newId: () => ids.next(),
+    createAccount: (draft) => createAccount({ ...repos, calendar }, draft),
     saveSetupProgress: (progress) => saveSetupProgress(repos, progress),
     finishSetup: (progress, language) =>
       finishSetup({ ...repos, ids, calendar }, progress, language),

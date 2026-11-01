@@ -1,6 +1,7 @@
 import { SEED_CATEGORIES } from '@/domain/categories';
 import { accountRef, posting, systemRef } from '@/domain/ledger';
-import type { SetupAccount, SetupProgress } from '@/domain/setup';
+import type { AccountDraft } from '@/domain/accounts';
+import type { SetupProgress } from '@/domain/setup';
 import { FakeCalendar } from '@/testing/fakes/fake-calendar';
 import { SequentialIds } from '@/testing/fakes/sequential-ids';
 import { MXN, USD, mxn, usd } from '@/testing/fixtures';
@@ -8,7 +9,7 @@ import { createSqliteTestRepositories } from '@/testing/sqlite-test-database';
 
 import { adoptExistingData, finishSetup, leaveSetup } from './setup';
 
-const bbva: SetupAccount = {
+const bbva: AccountDraft = {
   id: 'acc-bbva',
   openingId: 'txn-open-bbva',
   kind: 'cash_bank',
@@ -19,7 +20,7 @@ const bbva: SetupAccount = {
   color: 'blue',
   cardTerms: null,
 };
-const wise: SetupAccount = {
+const wise: AccountDraft = {
   ...bbva,
   id: 'acc-wise',
   openingId: 'txn-open-wise',
@@ -28,7 +29,7 @@ const wise: SetupAccount = {
   currency: USD,
   balance: usd(2000),
 };
-const oro: SetupAccount = {
+const oro: AccountDraft = {
   ...bbva,
   id: 'acc-oro',
   openingId: 'txn-open-oro',

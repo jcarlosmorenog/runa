@@ -1,10 +1,9 @@
 import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { spacing, useTheme } from '@/ui';
+import { AppHeader, spacing, useTheme } from '@/ui';
 
 import { DateNavigator } from '../components/date-navigator';
 import { DayList } from '../components/day-list';
-import { LedgerHeader } from '../components/ledger-header';
 import { NetBalanceCard } from '../components/net-balance-card';
 import { QuickAddCard } from '../components/quick-add-card';
 
@@ -13,7 +12,7 @@ export function LedgerScreen() {
   const { colors } = useTheme();
   return (
     <View style={[styles.screen, { backgroundColor: colors.screenBg }]}>
-      <LedgerHeader />
+      <AppHeader />
       <ScrollView
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"

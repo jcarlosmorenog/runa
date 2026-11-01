@@ -1,5 +1,6 @@
 import type { Account } from '../accounts/account';
 import type { Category, CategoryType } from '../categories/category';
+import type { NetWorth } from '../finance/net-worth';
 import type { DayEntry } from '../ledger/day-entry';
 import type { Transaction } from '../ledger/transaction';
 import type { CurrencyCode, FxRate, Money } from '../money';
@@ -51,6 +52,8 @@ export interface LedgerQueries {
   uncategorized(type: 'expense' | 'income'): Query<DayEntry[]>;
   /** Open accounts in list order, with their balances. */
   accountBalances(): Query<AccountBalance[]>;
+  /** Net worth in the base currency, by Accounts tab group (Flow 5 A), at the newest rates up to `day`. */
+  netWorth(day: LocalDate): Query<NetWorth>;
   /** Most recently used categories of a type, latest first (category picker "Recent"). */
   recentCategoryIds(type: 'expense' | 'income', limit: number): Query<string[]>;
   /** The account of the latest manual expense or income: quick add preselects it. */

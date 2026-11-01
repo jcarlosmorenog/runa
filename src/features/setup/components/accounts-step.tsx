@@ -4,11 +4,11 @@ import { ActionSheetIOS, Pressable, StyleSheet, Text, View } from 'react-native'
 
 import { useServices } from '@/di';
 import {
-  type SetupAccount,
-  type SetupAccountKind,
+  type AccountDraft,
+  type AccountDraftKind,
   openingBalanceOf,
-  setupAccountIcon,
-} from '@/domain/setup';
+  accountDraftIcon,
+} from '@/domain/accounts';
 import { formatAmount } from '@/shared/format';
 import { type AppLanguage, useT } from '@/shared/i18n';
 import {
@@ -32,7 +32,7 @@ import { useNetWorth } from '../hooks/use-net-worth';
 import { useSetup } from '../hooks/use-setup';
 import { StepLayout } from './step-layout';
 
-const openSheet = (params: { kind: SetupAccountKind } | { id: string }) =>
+const openSheet = (params: { kind: AccountDraftKind } | { id: string }) =>
   router.push({ pathname: '/setup/account', params });
 
 /** Flow 1 step "Accounts": today's balances, the starting point (never income). */
@@ -47,7 +47,7 @@ export function AccountsStep() {
   const { accounts } = progress;
 
   function addAnother() {
-    const options = [t('setup.account.cashBank'), t('setup.account.card'), t('edit.cancel')];
+    const options = [t('accountForm.cashBank'), t('accountForm.card'), t('edit.cancel')];
     ActionSheetIOS.showActionSheetWithOptions({ options, cancelButtonIndex: 2 }, (index) => {
       if (index === 0) openSheet({ kind: 'cash_bank' });
       if (index === 1) openSheet({ kind: 'credit_card' });
@@ -89,13 +89,13 @@ export function AccountsStep() {
         <>
           <KindTile
             kind="cash_bank"
-            title={t('setup.account.cashBank')}
-            hint={t('setup.accounts.cashBankHint')}
+            title={t('accountForm.cashBank')}
+            hint={t('accountForm.cashBankHint')}
           />
           <KindTile
             kind="credit_card"
-            title={t('setup.account.card')}
-            hint={t('setup.accounts.cardHint')}
+            title={t('accountForm.card')}
+            hint={t('accountForm.cardHint')}
           />
           <View style={styles.note}>
             <Icon name="info" size={14} color={colors.textTertiary} />
@@ -164,7 +164,7 @@ export function AccountsStep() {
   );
 }
 
-function KindTile({ kind, title, hint }: { kind: SetupAccountKind; title: string; hint: string }) {
+function KindTile({ kind, title, hint }: { kind: AccountDraftKind; title: string; hint: string }) {
   const { colors } = useTheme();
   return (
     <Pressable
@@ -180,7 +180,7 @@ function KindTile({ kind, title, hint }: { kind: SetupAccountKind; title: string
     >
       <View style={styles.tileTop}>
         <CategoryIcon
-          icon={setupAccountIcon({ kind, institution: 'x' })}
+          icon={accountDraftIcon({ kind, institution: 'x' })}
           color={kind === 'credit_card' ? 'purple' : 'blue'}
           subtle
         />
@@ -198,19 +198,19 @@ function KindTile({ kind, title, hint }: { kind: SetupAccountKind; title: string
   );
 }
 
-type AccountRowProps = { account: SetupAccount; onPress: () => void; onDelete: () => void };
+type AccountRowProps = { account: AccountDraft; onPress: () => void; onDelete: () => void };
 
 function AccountRow({ account, onPress, onDelete }: AccountRowProps) {
   const { t } = useT();
   const isCard = account.kind === 'credit_card';
-  const kind = t(isCard ? 'setup.account.card' : 'setup.account.cashBank');
+  const kind = t(isCard ? 'accountForm.card' : 'accountForm.cashBank');
   const last4 = account.cardTerms?.last4;
   return (
     <ListRow
       title={account.name}
       subtitle={`${last4 ? `••• ${last4} · ` : ''}${kind} · ${account.currency}`}
       leading={
-        <CategoryIcon icon={setupAccountIcon(account)} color={account.color} size="medium" subtle />
+        <CategoryIcon icon={accountDraftIcon(account)} color={account.color} size="medium" subtle />
       }
       trailing={
         <AmountText

@@ -1,10 +1,11 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { BrandMark, spacing, typography, useTheme } from '@/ui';
+import { spacing, typography, useTheme } from '../tokens';
+import { BrandMark } from './brand-mark';
 
-/** ᚠ mark + Runa wordmark. The sync chip joins with sync (M3). */
-export function LedgerHeader() {
+/** ᚠ mark + Runa wordmark on the tab screens (Ledger, Accounts). The sync chip joins with sync (M3). */
+export function AppHeader() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   return (

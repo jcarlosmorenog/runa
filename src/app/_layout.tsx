@@ -52,6 +52,13 @@ export default function RootLayout() {
                   }}
                 />
                 <Stack.Screen
+                  name="account/new"
+                  options={{
+                    presentation: 'modal',
+                    contentStyle: { backgroundColor: colors.surface },
+                  }}
+                />
+                <Stack.Screen
                   name="category/new"
                   options={{
                     presentation: 'modal',

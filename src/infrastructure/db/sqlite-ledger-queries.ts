@@ -14,7 +14,13 @@ import {
 } from 'drizzle-orm';
 
 import type { Category, CategoryType } from '@/domain/categories';
-import { BASE_CURRENCY, type CategoryLeg, monthTotals } from '@/domain/finance';
+import {
+  BASE_CURRENCY,
+  type CategoryLeg,
+  type NetWorth,
+  monthTotals,
+  netWorth,
+} from '@/domain/finance';
 import { type CurrencyCode, type FxRate, currency, money } from '@/domain/money';
 import { type DayEntry, toDayEntry } from '@/domain/ledger';
 import type {
@@ -263,37 +269,44 @@ export class SqliteLedgerQueries implements LedgerQueries {
   }
 
   accountBalances(): Query<AccountBalance[]> {
-    return this.live('balances', () => {
-      const balances = new Map(
-        this.db
-          .select({
-            accountId: postings.accountId,
-            total: sql<number>`sum(${postings.amountMinor})`,
-          })
-          .from(postings)
-          .innerJoin(transactions, eq(transactions.id, postings.transactionId))
-          .where(
-            and(
-              isNotNull(postings.accountId),
-              isNull(transactions.deletedAt),
-              inArray(transactions.status, COUNTED),
-            ),
-          )
-          .groupBy(postings.accountId)
-          .all()
-          .map((row) => [row.accountId, row.total]),
-      );
-      const rows = this.db
-        .select()
-        .from(accounts)
-        .where(and(isNull(accounts.deletedAt), eq(accounts.archived, false)))
-        .orderBy(asc(accounts.sortOrder), asc(accounts.name))
-        .all();
-      return withCardTerms(this.db, rows).map((account) => ({
-        account,
-        balance: money(balances.get(account.id) ?? 0, account.currency),
-      }));
-    });
+    return this.live('balances', () => this.balances());
+  }
+
+  netWorth(day: LocalDate): Query<NetWorth> {
+    return this.live(`networth:${day}`, () => netWorth(this.balances(), this.latestRates(day)));
+  }
+
+  /** Open accounts in list order with their cleared + pending balances. */
+  private balances(): AccountBalance[] {
+    const balances = new Map(
+      this.db
+        .select({
+          accountId: postings.accountId,
+          total: sql<number>`sum(${postings.amountMinor})`,
+        })
+        .from(postings)
+        .innerJoin(transactions, eq(transactions.id, postings.transactionId))
+        .where(
+          and(
+            isNotNull(postings.accountId),
+            isNull(transactions.deletedAt),
+            inArray(transactions.status, COUNTED),
+          ),
+        )
+        .groupBy(postings.accountId)
+        .all()
+        .map((row) => [row.accountId, row.total]),
+    );
+    const rows = this.db
+      .select()
+      .from(accounts)
+      .where(and(isNull(accounts.deletedAt), eq(accounts.archived, false)))
+      .orderBy(asc(accounts.sortOrder), asc(accounts.name))
+      .all();
+    return withCardTerms(this.db, rows).map((account) => ({
+      account,
+      balance: money(balances.get(account.id) ?? 0, account.currency),
+    }));
   }
 
   recentCategoryIds(type: 'expense' | 'income', limit: number): Query<string[]> {
