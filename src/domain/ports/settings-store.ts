@@ -1,0 +1,24 @@
+import type { CurrencyCode } from '../money';
+import type { SetupProgress } from '../setup';
+import type { Query } from './ledger-queries';
+
+/** Settings kept on this device (synced with Flow 9). */
+export type Settings = {
+  baseCurrency: CurrencyCode;
+  /** Flow 1 setup in progress, so it reopens at the same step. */
+  setupProgress: SetupProgress;
+  /** When setup ended (epoch ms); from then on the app opens on the Ledger. */
+  setupCompletedAt: number;
+};
+export type SettingKey = keyof Settings;
+
+export interface SettingsReader {
+  getSetting<K extends SettingKey>(key: K): Promise<Settings[K] | null>;
+  /** The same value, live (the root layout's setup guard). Same Query for the same key. */
+  setting<K extends SettingKey>(key: K): Query<Settings[K] | null>;
+}
+
+export interface SettingsWriter {
+  /** null removes the setting. */
+  saveSetting<K extends SettingKey>(key: K, value: Settings[K] | null): Promise<void>;
+}

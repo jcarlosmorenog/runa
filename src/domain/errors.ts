@@ -16,7 +16,9 @@ export type DomainErrorCode =
   | 'unknown_category'
   | 'invalid_parent'
   | 'built_in_locked'
-  | 'type_locked';
+  | 'type_locked'
+  | 'invalid_day'
+  | 'invalid_last4';
 
 export class DomainError extends Error {
   constructor(

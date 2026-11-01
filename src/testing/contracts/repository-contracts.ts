@@ -3,6 +3,8 @@ import type {
   AccountWriter,
   CategoryReader,
   CategoryWriter,
+  SettingsReader,
+  SettingsWriter,
   TransactionReader,
   TransactionWriter,
 } from '@/domain/ports';
@@ -11,6 +13,8 @@ import { buildTransaction } from '@/domain/ledger';
 import {
   ACCOUNTS,
   CATEGORIES,
+  MXN,
+  USD,
   SCENARIO_ACCOUNTS,
   SCENARIO_CATEGORIES,
   aCategory,
@@ -21,6 +25,7 @@ import {
 } from '../fixtures';
 
 export type Repositories = {
+  settings: SettingsReader & SettingsWriter;
   accounts: AccountReader & AccountWriter;
   categories: CategoryReader & CategoryWriter;
   transactions: TransactionReader & TransactionWriter;
@@ -65,6 +70,55 @@ export function describeRepositoryContracts(name: string, create: () => Reposito
 
     test('returns null for an unknown id', async () => {
       expect(await repos.accounts.getAccount('nope')).toBeNull();
+    });
+
+    test('keeps a card’s terms with the account, and drops them when cleared', async () => {
+      const card = anAccount({
+        id: 'acc-card',
+        type: 'credit_card',
+        institution: 'BBVA',
+        cardTerms: {
+          creditLimit: mxn(80000),
+          statementDay: 30,
+          dueDay: 17,
+          last4: '4471',
+          statementOverride: mxn(9320),
+        },
+      });
+      await repos.accounts.saveAccount(card);
+      expect(await repos.accounts.getAccount('acc-card')).toEqual(card);
+      expect(await repos.accounts.listAccounts()).toEqual([card]);
+
+      await repos.accounts.saveAccount({ ...card, cardTerms: null });
+      expect((await repos.accounts.getAccount('acc-card'))?.cardTerms).toBeNull();
+    });
+  });
+
+  describe(`${name} · SettingsReader/SettingsWriter`, () => {
+    test('saves, replaces and removes a setting', async () => {
+      expect(await repos.settings.getSetting('baseCurrency')).toBeNull();
+      await repos.settings.saveSetting('baseCurrency', MXN);
+      await repos.settings.saveSetting('baseCurrency', USD);
+      expect(await repos.settings.getSetting('baseCurrency')).toBe(USD);
+      await repos.settings.saveSetting('baseCurrency', null);
+      expect(await repos.settings.getSetting('baseCurrency')).toBeNull();
+    });
+
+    test('stores structured values and tells watchers about changes', async () => {
+      const seen: unknown[] = [];
+      const stop = repos.settings.setting('setupCompletedAt').observe((v) => seen.push(v));
+      await repos.settings.saveSetting('setupCompletedAt', 1_700_000_000_000);
+      const progress = {
+        step: 'categories' as const,
+        baseCurrency: MXN,
+        skip: ['clothes'],
+        accounts: [],
+      };
+      await repos.settings.saveSetting('setupProgress', progress);
+      await new Promise((resolve) => setImmediate(resolve));
+      stop();
+      expect(seen).toContain(1_700_000_000_000);
+      expect(await repos.settings.getSetting('setupProgress')).toEqual(progress);
     });
   });
 

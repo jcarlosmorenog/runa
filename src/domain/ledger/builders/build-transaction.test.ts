@@ -6,6 +6,31 @@ import { buildTransaction } from '.';
 
 // Golden postings from Notion "6 · V1 Scenarios" (summary table).
 describe('buildTransaction: golden scenarios', () => {
+  test('S1 opening balance: BBVA +50,000 · Opening Balance −50,000', () => {
+    expect(
+      buildTransaction('opening_balance', { accountId: ACCOUNTS.bbva, balance: mxn(50000) }),
+    ).toEqual({
+      kind: 'opening_balance',
+      postings: [
+        posting(accountRef(ACCOUNTS.bbva), mxn(50000)),
+        posting(systemRef('opening_balance'), mxn(-50000)),
+      ],
+      fxRate: null,
+    });
+  });
+
+  test('S1 card owed: Card −12,480 · Opening Balance +12,480; zero needs no transaction', () => {
+    expect(
+      buildTransaction('opening_balance', { accountId: 'acc-card', balance: mxn(-12480) }).postings,
+    ).toEqual([
+      posting(accountRef('acc-card'), mxn(-12480)),
+      posting(systemRef('opening_balance'), mxn(12480)),
+    ]);
+    expect(() =>
+      buildTransaction('opening_balance', { accountId: ACCOUNTS.bbva, balance: mxn(0) }),
+    ).toThrow(DomainError);
+  });
+
   test('S2 food spending: BBVA −250 · Food +250', () => {
     const draft = buildTransaction('expense', {
       accountId: ACCOUNTS.bbva,

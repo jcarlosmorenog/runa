@@ -14,4 +14,5 @@ export type {
   Unsubscribe,
 } from './ledger-queries';
 export type { LocalCalendar, TimeOfDay } from './local-calendar';
+export type { SettingKey, Settings, SettingsReader, SettingsWriter } from './settings-store';
 export type { CategoryMoves, TransactionReader, TransactionWriter } from './transaction-repository';

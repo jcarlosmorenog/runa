@@ -13,6 +13,11 @@ import type {
   AccountWriter,
   CategoryReader,
   CategoryWriter,
+  Query,
+  SettingKey,
+  Settings,
+  SettingsReader,
+  SettingsWriter,
   TransactionReader,
   TransactionWriter,
 } from '@/domain/ports';
@@ -169,8 +174,36 @@ export class InMemoryTransactionRepository implements TransactionReader, Transac
   }
 }
 
+export class InMemorySettingsRepository implements SettingsReader, SettingsWriter {
+  private readonly values = new Map<SettingKey, unknown>();
+  private readonly listeners = new Set<() => void>();
+
+  async getSetting<K extends SettingKey>(key: K) {
+    return (this.values.get(key) as Settings[K] | undefined) ?? null;
+  }
+
+  setting<K extends SettingKey>(key: K): Query<Settings[K] | null> {
+    return {
+      get: () => this.getSetting(key),
+      observe: (listener) => {
+        const notify = () => void this.getSetting(key).then(listener);
+        this.listeners.add(notify);
+        return () => this.listeners.delete(notify);
+      },
+    };
+  }
+
+  async saveSetting<K extends SettingKey>(key: K, value: Settings[K] | null) {
+    // A JSON round trip, like the SQLite row.
+    if (value === null) this.values.delete(key);
+    else this.values.set(key, JSON.parse(JSON.stringify(value)));
+    for (const listener of [...this.listeners]) listener();
+  }
+}
+
 export function createInMemoryRepositories() {
   return {
+    settings: new InMemorySettingsRepository(),
     accounts: new InMemoryAccountRepository(),
     categories: new InMemoryCategoryRepository(),
     transactions: new InMemoryTransactionRepository(),

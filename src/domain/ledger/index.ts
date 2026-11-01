@@ -3,6 +3,7 @@ export type { ExchangeInput } from './builders/exchange';
 export type { ExpenseInput } from './builders/expense';
 export type { Fee } from './builders/fee';
 export type { IncomeInput } from './builders/income';
+export type { OpeningBalanceInput } from './builders/opening-balance';
 export type { TransferInput } from './builders/transfer';
 export {
   type CategoryLook,

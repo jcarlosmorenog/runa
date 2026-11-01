@@ -1,4 +1,5 @@
 import type { CurrencyCode } from '../money';
+import type { CreditCardTerms } from './credit-card-terms';
 
 export const ACCOUNT_TYPES = [
   'cash',
@@ -26,6 +27,10 @@ export type Account = {
   readonly name: string;
   readonly type: AccountType;
   readonly currency: CurrencyCode;
+  /** Bank or issuer, optional (Flow 1 · Cash & Bank). */
+  readonly institution: string | null;
+  /** Credit cards only; null for every other type. */
+  readonly cardTerms: CreditCardTerms | null;
   /** Lucide icon name (ADR-0002). */
   readonly icon: string;
   /** Color token key from ui/tokens, never a literal color. */

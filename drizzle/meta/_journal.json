@@ -15,6 +15,13 @@
       "when": 1793306312619,
       "tag": "0001_category_seed_key",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1793463355994,
+      "tag": "0002_card_terms_and_settings",
+      "breakpoints": true
     }
   ]
 }

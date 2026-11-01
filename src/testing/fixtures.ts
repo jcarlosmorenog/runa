@@ -30,6 +30,8 @@ export function anAccount(overrides: Partial<Account> = {}): Account {
     name: 'BBVA Débito',
     type: 'bank',
     currency: MXN,
+    institution: null,
+    cardTerms: null,
     icon: 'landmark',
     color: 'blue',
     archived: false,

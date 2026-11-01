@@ -13,7 +13,6 @@ import {
   sql,
 } from 'drizzle-orm';
 
-import type { Account } from '@/domain/accounts';
 import type { Category, CategoryType } from '@/domain/categories';
 import { BASE_CURRENCY, type CategoryLeg, monthTotals } from '@/domain/finance';
 import { type CurrencyCode, type FxRate, currency, money } from '@/domain/money';
@@ -31,6 +30,7 @@ import { type LocalDate, firstOfMonth, localDate } from '@/domain/time';
 
 import type { ChangeFeed } from './change-feed';
 import type { RunaDatabase } from './database';
+import { withCardTerms } from './repositories/sqlite-account-repository';
 import { toCategory } from './repositories/sqlite-category-repository';
 import { toTransaction } from './repositories/sqlite-transaction-repository';
 import { accounts, categories, fxRates, postings, transactions } from './schema';
@@ -283,25 +283,16 @@ export class SqliteLedgerQueries implements LedgerQueries {
           .all()
           .map((row) => [row.accountId, row.total]),
       );
-      return this.db
+      const rows = this.db
         .select()
         .from(accounts)
         .where(and(isNull(accounts.deletedAt), eq(accounts.archived, false)))
         .orderBy(asc(accounts.sortOrder), asc(accounts.name))
-        .all()
-        .map((row) => {
-          const account: Account = {
-            id: row.id,
-            name: row.name,
-            type: row.type,
-            currency: currency(row.currency),
-            icon: row.icon,
-            color: row.color,
-            archived: row.archived,
-            sortOrder: row.sortOrder,
-          };
-          return { account, balance: money(balances.get(row.id) ?? 0, account.currency) };
-        });
+        .all();
+      return withCardTerms(this.db, rows).map((account) => ({
+        account,
+        balance: money(balances.get(account.id) ?? 0, account.currency),
+      }));
     });
   }
 

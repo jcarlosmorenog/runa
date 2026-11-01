@@ -1,27 +1,58 @@
-import { and, asc, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 
-import type { Account } from '@/domain/accounts';
-import { currency } from '@/domain/money';
+import type { Account, CreditCardTerms } from '@/domain/accounts';
+import { type CurrencyCode, currency, money } from '@/domain/money';
 import type { AccountReader, AccountWriter, Clock } from '@/domain/ports';
 
 import type { ChangeFeed } from '../change-feed';
 import { recordChange } from '../change-log';
 import type { RunaDatabase } from '../database';
-import { accounts } from '../schema';
+import { accounts, creditCardTerms } from '../schema';
 
 type AccountRow = typeof accounts.$inferSelect;
+type TermsRow = typeof creditCardTerms.$inferSelect;
 
-function toAccount(row: AccountRow): Account {
+function toTerms(row: TermsRow, code: CurrencyCode): CreditCardTerms {
+  const amount = (minor: number | null) => (minor === null ? null : money(minor, code));
+  return {
+    creditLimit: amount(row.creditLimitMinor),
+    statementDay: row.statementDay,
+    dueDay: row.dueDay,
+    last4: row.last4,
+    statementOverride: amount(row.statementOverrideMinor),
+  };
+}
+
+function toAccount(row: AccountRow, terms: TermsRow | undefined): Account {
+  const code = currency(row.currency);
   return {
     id: row.id,
     name: row.name,
     type: row.type,
-    currency: currency(row.currency),
+    currency: code,
+    institution: row.institution,
+    cardTerms: terms ? toTerms(terms, code) : null,
     icon: row.icon,
     color: row.color,
     archived: row.archived,
     sortOrder: row.sortOrder,
   };
+}
+
+/** Account rows → accounts with their card terms (one extra query for all of them). */
+export function withCardTerms(db: RunaDatabase, rows: readonly AccountRow[]): Account[] {
+  const cards = rows.filter((row) => row.type === 'credit_card').map((row) => row.id);
+  const terms = new Map(
+    cards.length === 0
+      ? []
+      : db
+          .select()
+          .from(creditCardTerms)
+          .where(inArray(creditCardTerms.accountId, cards))
+          .all()
+          .map((row) => [row.accountId, row]),
+  );
+  return rows.map((row) => toAccount(row, terms.get(row.id)));
 }
 
 export class SqliteAccountRepository implements AccountReader, AccountWriter {
@@ -37,28 +68,41 @@ export class SqliteAccountRepository implements AccountReader, AccountWriter {
       .from(accounts)
       .where(and(eq(accounts.id, id), isNull(accounts.deletedAt)))
       .get();
-    return row ? toAccount(row) : null;
+    return row ? withCardTerms(this.db, [row])[0]! : null;
   }
 
   async listAccounts({ includeArchived = false } = {}): Promise<Account[]> {
-    return this.db
+    const rows = this.db
       .select()
       .from(accounts)
       .where(
         and(isNull(accounts.deletedAt), includeArchived ? undefined : eq(accounts.archived, false)),
       )
       .orderBy(asc(accounts.sortOrder), asc(accounts.name))
-      .all()
-      .map(toAccount);
+      .all();
+    return withCardTerms(this.db, rows);
   }
 
-  async saveAccount({ id, ...fields }: Account): Promise<void> {
+  async saveAccount({ id, cardTerms, ...fields }: Account): Promise<void> {
     const now = this.clock.now();
     this.db.transaction((tx) => {
       tx.insert(accounts)
         .values({ id, ...fields, createdAt: now, updatedAt: now })
         .onConflictDoUpdate({ target: accounts.id, set: { ...fields, updatedAt: now } })
         .run();
+      tx.delete(creditCardTerms).where(eq(creditCardTerms.accountId, id)).run();
+      if (cardTerms) {
+        tx.insert(creditCardTerms)
+          .values({
+            accountId: id,
+            creditLimitMinor: cardTerms.creditLimit?.amountMinor ?? null,
+            statementDay: cardTerms.statementDay,
+            dueDay: cardTerms.dueDay,
+            last4: cardTerms.last4,
+            statementOverrideMinor: cardTerms.statementOverride?.amountMinor ?? null,
+          })
+          .run();
+      }
       recordChange(tx, 'account', id, 'upsert', now);
     });
     this.changes.notify();

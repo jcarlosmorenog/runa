@@ -4,6 +4,7 @@ import { buildCardPayment } from './card-payment';
 import { buildExchange } from './exchange';
 import { buildExpense } from './expense';
 import { buildIncome } from './income';
+import { buildOpeningBalance } from './opening-balance';
 import { buildTransfer } from './transfer';
 
 // One posting builder per kind. A new kind = a new builder registered here (no switch on kinds).
@@ -13,6 +14,7 @@ const BUILDERS = {
   transfer: buildTransfer,
   card_payment: buildCardPayment,
   exchange: buildExchange,
+  opening_balance: buildOpeningBalance,
 } satisfies Partial<Record<TransactionKind, (input: never) => TransactionDraft>>;
 
 export type BuildableKind = keyof typeof BUILDERS;

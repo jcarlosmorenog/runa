@@ -18,7 +18,7 @@ type Deps = {
 
 const MXN = currency('MXN');
 
-// The mocks' accounts, so the Ledger works before Flow 1 setup exists. Development builds only.
+// The mocks' accounts, for the setup screen's "Use sample data" link. Development builds only.
 const DEV_ACCOUNTS: readonly Omit<Account, 'id'>[] = [
   {
     name: 'BBVA Débito',
@@ -26,6 +26,8 @@ const DEV_ACCOUNTS: readonly Omit<Account, 'id'>[] = [
     currency: MXN,
     icon: 'landmark',
     color: 'blue',
+    institution: null,
+    cardTerms: null,
     archived: false,
     sortOrder: 0,
   },
@@ -35,6 +37,8 @@ const DEV_ACCOUNTS: readonly Omit<Account, 'id'>[] = [
     currency: MXN,
     icon: 'banknote',
     color: 'green',
+    institution: null,
+    cardTerms: null,
     archived: false,
     sortOrder: 1,
   },
@@ -44,6 +48,8 @@ const DEV_ACCOUNTS: readonly Omit<Account, 'id'>[] = [
     currency: MXN,
     icon: 'credit-card',
     color: 'yellow',
+    institution: null,
+    cardTerms: null,
     archived: false,
     sortOrder: 2,
   },
@@ -53,12 +59,14 @@ const DEV_ACCOUNTS: readonly Omit<Account, 'id'>[] = [
     currency: currency('USD'),
     icon: 'globe',
     color: 'teal',
+    institution: null,
+    cardTerms: null,
     archived: false,
     sortOrder: 3,
   },
 ];
 
-/** Until Flow 1 setup lands: on an empty database, seed the R11 categories and sample accounts. */
+/** Skipping setup in development (and in Maestro flows): the R11 categories and sample accounts. */
 export async function seedDevelopmentData(deps: Deps, language: AppLanguage): Promise<void> {
   if ((await deps.accounts.listAccounts({ includeArchived: true })).length > 0) return;
   await seedDefaultCategories(deps, { language });

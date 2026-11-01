@@ -32,12 +32,33 @@ export const accounts = sqliteTable('accounts', {
   name: text('name').notNull(),
   type: text('type', { enum: ACCOUNT_TYPES }).notNull(),
   currency: text('currency').notNull(),
+  institution: text('institution'),
   icon: text('icon').notNull(),
   color: text('color').notNull(),
   archived: integer('archived', { mode: 'boolean' }).notNull().default(false),
   sortOrder: integer('sort_order').notNull().default(0),
   ...synced,
 });
+
+/** Part of the account aggregate: written with its credit-card account (schema v3). */
+export const creditCardTerms = sqliteTable(
+  'credit_card_terms',
+  {
+    accountId: text('account_id')
+      .primaryKey()
+      .references(() => accounts.id, { onDelete: 'cascade' }),
+    /** In the card's currency, minor units. */
+    creditLimitMinor: integer('credit_limit_minor'),
+    statementDay: integer('statement_day').notNull(),
+    dueDay: integer('due_day').notNull(),
+    last4: text('last4'),
+    statementOverrideMinor: integer('statement_override_minor'),
+  },
+  (t) => [
+    check('credit_card_terms_statement_day', sql`${t.statementDay} BETWEEN 1 AND 31`),
+    check('credit_card_terms_due_day', sql`${t.dueDay} BETWEEN 1 AND 31`),
+  ],
+);
 
 export const categories = sqliteTable(
   'categories',
@@ -170,3 +191,10 @@ export const changeLog = sqliteTable(
   },
   (t) => [index('change_log_unsynced_idx').on(t.syncedAt)],
 );
+
+/** Device settings as JSON values (base currency, setup progress). Not in the change log. */
+export const appSettings = sqliteTable('app_settings', {
+  key: text('key').primaryKey(),
+  value: text('value').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+});
