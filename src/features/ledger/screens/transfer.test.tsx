@@ -3,7 +3,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { type Services, ServicesProvider } from '@/di';
-import { ACCOUNTS } from '@/testing/fixtures';
+import { ACCOUNTS, MXN, mxn } from '@/testing/fixtures';
 import { TEST_CARD, createTestServices } from '@/testing/test-services';
 import { ToastProvider } from '@/ui';
 
@@ -124,4 +124,31 @@ describe('Ledger · Transfer tab (Flow 3)', () => {
     await user.type(screen.getByLabelText('You send'), '1000');
     expect(screen.getByRole('button', { name: 'Record exchange' })).toBeDisabled();
   });
+});
+
+test('Flow 3 B inline: To a card shows the amount chips; Total balance fills the amount', async () => {
+  const services = await createTestServices();
+  await services.createAccount({
+    id: 'acc-oro',
+    openingId: 'open-oro',
+    kind: 'credit_card',
+    name: 'Oro',
+    institution: null,
+    currency: MXN,
+    balance: mxn(1500),
+    color: 'purple',
+    cardTerms: {
+      creditLimit: mxn(80000),
+      statementDay: 28,
+      dueDay: 19,
+      last4: null,
+      statementOverride: null,
+      statementOverrideFor: null,
+    },
+  });
+  const user = await openTransferTab(services);
+  await pick('to', 'acc-oro');
+  expect(await screen.findByTestId('card-payment-chips')).toBeOnTheScreen();
+  await user.press(screen.getByTestId('pay-chip-total'));
+  expect(screen.getByLabelText('Amount')).toHaveDisplayValue('1500.00');
 });

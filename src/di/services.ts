@@ -28,6 +28,7 @@ import {
   createAccount,
   deleteAccount,
   moveAccount,
+  setStatementAmount,
   unarchiveAccount,
   updateAccount,
 } from '@/application/accounts';
@@ -50,6 +51,7 @@ import type {
   TransactionWriter,
 } from '@/domain/ports';
 import type { SetupProgress } from '@/domain/setup';
+import type { LocalDate } from '@/domain/time';
 
 /** What features may use: ports and bound use cases, never adapters (Build plan §3, D). */
 export type Services = {
@@ -68,6 +70,8 @@ export type Services = {
   unarchiveAccount(id: string): Promise<void>;
   deleteAccount(id: string): Promise<void>;
   moveAccount(id: string, toIndex: number): Promise<void>;
+  /** null goes back to the calculated To pay. */
+  setStatementAmount(id: string, closedOn: LocalDate, amount: Money | null): Promise<void>;
   saveSetupProgress(progress: SetupProgress): Promise<void>;
   finishSetup(progress: SetupProgress, language: SeedLanguage): Promise<void>;
   leaveSetup(): Promise<void>;
@@ -116,6 +120,7 @@ export function bindServices(
     unarchiveAccount: (id) => unarchiveAccount({ ...repos, ids, calendar }, id),
     deleteAccount: (id) => deleteAccount({ ...repos, ids, calendar }, id),
     moveAccount: (id, toIndex) => moveAccount(repos, id, toIndex),
+    setStatementAmount: (id, closedOn, amount) => setStatementAmount(repos, id, closedOn, amount),
     saveSetupProgress: (progress) => saveSetupProgress(repos, progress),
     finishSetup: (progress, language) =>
       finishSetup({ ...repos, ids, calendar }, progress, language),

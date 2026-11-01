@@ -1,0 +1,72 @@
+appId: com.cmoreno-9930.runa
+name: Flow 5 D - Card statement amount, pay to avoid interest, statement detail
+---
+- runFlow: ../subflows/launch.yaml
+- extendedWaitUntil:
+    visible:
+      id: home-mark
+    timeout: 60000
+
+# Inline quick add: To a card shows the card-payment chips (Flow 3 B).
+- tapOn:
+    id: kind-transfer
+- tapOn:
+    id: pick-to
+- tapOn:
+    id: account-BBVA Oro
+- assertVisible:
+    id: pay-chip-custom
+- takeScreenshot: statement-1-inline-chips
+
+- tapOn:
+    id: tab-accounts
+- tapOn:
+    id: account-row-BBVA Oro
+    retryTapIfNoChange: true
+- assertVisible:
+    id: card-visual
+
+# The bank says 9,320.00 for the statement that closed last.
+- scrollUntilVisible:
+    element:
+      id: card-edit-amount
+- tapOn:
+    id: card-edit-amount
+- tapOn:
+    id: statement-amount
+- eraseText: 12
+- inputText: '9320'
+- takeScreenshot: statement-2-edit-amount
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- waitForAnimationToEnd
+- tapOn:
+    id: statement-save
+    retryTapIfNoChange: true
+- assertVisible: Statement amount saved
+- assertVisible:
+    id: card-to-pay-value
+    text: '9,320.00 Mexican pesos'
+- takeScreenshot: statement-3-to-pay
+
+- tapOn:
+    id: card-pay
+- tapOn:
+    id: pay-chip-avoid
+- takeScreenshot: statement-4-pay-sheet
+- tapOn:
+    id: pay-confirm
+    retryTapIfNoChange: true
+- assertVisible: Statement paid
+- extendedWaitUntil:
+    notVisible: Statement paid
+    timeout: 8000
+- scrollUntilVisible:
+    element:
+      id: card-statements
+- tapOn:
+    text: '.*Oct 2026.*'
+    retryTapIfNoChange: true
+- assertVisible:
+    id: statement-detail
+- assertVisible: 'Paid'
+- takeScreenshot: statement-5-detail

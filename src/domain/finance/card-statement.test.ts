@@ -82,6 +82,7 @@ describe('cardStatus (R13, Flow 5 D)', () => {
     });
     expect(s2.toPay).toEqual(mxn(0));
     expect(s2.badge).toBe('paid');
+    expect(s2.statement.lastPaymentOn).toBe('2026-10-10');
     expect(s2.cycle.spend).toEqual(mxn(6120.5)); // payments aren't spend
   });
 

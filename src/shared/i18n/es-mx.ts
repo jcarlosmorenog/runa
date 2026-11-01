@@ -325,6 +325,23 @@ export const esMX: Translations = {
     later: 'Préstamos, inversiones y bienes llegan en una versión posterior.',
   },
   cards: {
+    edit: 'Editar',
+    thisStatement: 'Este estado de cuenta',
+    toPayThisStatement: 'Pago de este estado de cuenta',
+    calculated: 'Calculado: {{amount}}. Tu monto lo reemplaza solo en este estado de cuenta.',
+    calculatedMsi:
+      'Calculado: {{amount}} ({{charges}} de cargos + {{msi}} de MSI). Tu monto lo reemplaza solo en este estado de cuenta.',
+    nextBack: 'El siguiente estado de cuenta vuelve al cálculo.',
+    useCalculated: 'Usar el monto calculado',
+    amountSaved: 'Monto del estado de cuenta guardado',
+    statementTitle: 'Estado de cuenta de {{month}}',
+    statementLine: 'Corte {{closed}} · pago {{due}}',
+    statementPaidOn: 'Corte {{closed}} · pago {{due}} · pagado {{paid}}',
+    msiInstallments: 'Mensualidades MSI',
+    payments: 'Pagos',
+    charges: 'Cargos',
+    noPayments: 'Sin pagos todavía.',
+    noCharges: 'Sin cargos.',
     badge: {
       due_one: 'Vence en {{count}} d',
       due_other: 'Vence en {{count}} d',

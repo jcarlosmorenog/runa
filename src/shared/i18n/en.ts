@@ -323,6 +323,23 @@ export const en = {
     later: 'Loans, investments and assets come in a later version.',
   },
   cards: {
+    edit: 'Edit',
+    thisStatement: 'This statement',
+    toPayThisStatement: 'To pay this statement',
+    calculated: 'Calculated: {{amount}}. Your value replaces it for this statement only.',
+    calculatedMsi:
+      'Calculated: {{amount}} ({{charges}} charges + {{msi}} MSI). Your value replaces it for this statement only.',
+    nextBack: 'The next statement goes back to the calculation.',
+    useCalculated: 'Use the calculated amount',
+    amountSaved: 'Statement amount saved',
+    statementTitle: '{{month}} statement',
+    statementLine: 'Closed {{closed}} · due {{due}}',
+    statementPaidOn: 'Closed {{closed}} · due {{due}} · paid {{paid}}',
+    msiInstallments: 'MSI installments',
+    payments: 'Payments',
+    charges: 'Charges',
+    noPayments: 'No payments yet.',
+    noCharges: 'No charges.',
     badge: {
       due_one: 'Due in {{count}}d',
       due_other: 'Due in {{count}}d',

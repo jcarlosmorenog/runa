@@ -14,6 +14,8 @@ import { ToastProvider } from '@/ui';
 import { AccountDetailScreen } from './account-detail-screen';
 import { AdjustBalanceSheet } from './adjust-balance-sheet';
 import { EditAccountSheet } from './edit-account-sheet';
+import { StatementAmountSheet } from './statement-amount-sheet';
+import { StatementScreen } from './statement-screen';
 
 const mockRouter = { back: jest.fn(), push: jest.fn(), navigate: jest.fn(), replace: jest.fn() };
 let mockParams: Record<string, string> = {};
@@ -24,6 +26,7 @@ jest.mock('expo-router', () => ({
   },
   useLocalSearchParams: () => mockParams,
   Stack: {
+    Screen: () => null,
     Toolbar: Object.assign(({ children }: { children: ReactNode }) => <>{children}</>, {
       Menu: ({ children }: { children: ReactNode }) => <>{children}</>,
       MenuAction: () => null,
@@ -189,4 +192,64 @@ test('Flow 5 D: a card shows To pay with its due badge, breakdown and statements
     pathname: '/pay-card',
     params: { id: 'acc-card' },
   });
+});
+
+async function cardWithSepStatement() {
+  const services = await createTestServices();
+  await services.createAccount({
+    id: 'acc-card',
+    openingId: 'open-card',
+    kind: 'credit_card',
+    name: 'Oro',
+    institution: null,
+    currency: MXN,
+    balance: mxn(0),
+    color: 'purple',
+    cardTerms: {
+      creditLimit: mxn(80000),
+      statementDay: 28,
+      dueDay: 19,
+      last4: null,
+      statementOverride: null,
+      statementOverrideFor: null,
+    },
+  });
+  await services.recordEntry({
+    kind: 'expense',
+    accountId: 'acc-card',
+    categoryId: CATEGORIES.food,
+    amount: mxn(7320),
+    description: '',
+    day: localDate('2026-09-20'),
+  });
+  return services;
+}
+
+test('Flow 5 D · Edit statement amount: replaces To pay for this statement', async () => {
+  const services = await cardWithSepStatement();
+  const user = await show(services, <StatementAmountSheet />, { id: 'acc-card' });
+  expect(await screen.findByText(/Calculated: 7,320.00/)).toBeOnTheScreen();
+  await user.clear(screen.getByTestId('statement-amount'));
+  await user.type(screen.getByTestId('statement-amount'), '9320');
+  await user.press(screen.getByTestId('statement-save'));
+  const status = await services.ledger.cardStatus('acc-card', services.calendar.today()).get();
+  expect(status?.toPay).toEqual(mxn(9320));
+  expect(status?.statement.overridden).toBe(true);
+});
+
+test('Flow 5 D · Statement detail: total, status and summary', async () => {
+  const services = await cardWithSepStatement();
+  await show(
+    services,
+    <StatementScreen
+      accountId="acc-card"
+      closedOn="2026-09-28"
+      entries={() => <Text>entries</Text>}
+    />,
+  );
+  expect(await screen.findByTestId('statement-total')).toHaveTextContent('7,320.00');
+  expect(screen.getByText('Sep 2026 statement')).toBeOnTheScreen();
+  expect(screen.getByText('Closed 28 Sep · due 19 Oct')).toBeOnTheScreen();
+  expect(screen.getByText('Not paid')).toBeOnTheScreen();
+  expect(screen.getByText('entries')).toBeOnTheScreen();
 });

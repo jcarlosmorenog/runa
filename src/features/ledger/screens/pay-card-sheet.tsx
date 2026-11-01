@@ -4,17 +4,15 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useServices } from '@/di';
 import { type Money, subtract } from '@/domain/money';
-import { amountInputText, formatAmount, formatDayMonth, parseAmountInput } from '@/shared/format';
+import { amountInputText, formatAmount, parseAmountInput } from '@/shared/format';
 import { useT } from '@/shared/i18n';
 import { useObservable } from '@/shared/use-observable';
 import {
   AmountInput,
   Button,
   CategoryIcon,
-  Chip,
   HeaderButton,
   KeyboardDoneBar,
-  Notice,
   PickerField,
   spacing,
   typography,
@@ -22,6 +20,7 @@ import {
   useToast,
 } from '@/ui';
 
+import { CardPaymentChips } from '../components/card-payment-chips';
 import { usePayDraft } from '../state/pay-store';
 
 /**
@@ -30,7 +29,7 @@ import { usePayDraft } from '../state/pay-store';
  */
 export function PayCardSheet() {
   const { colors } = useTheme();
-  const { t, language } = useT();
+  const { t } = useT();
   const toast = useToast();
   const services = useServices();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -63,16 +62,7 @@ export function PayCardSheet() {
 
   if (!card || !status) return null;
   const amount = parseAmountInput(draft.amountText, card.account.currency);
-  const set = (value: Money) => draft.setAmountText(amountInputText(value));
-  const due = formatDayMonth(status.statement.dueOn, language);
   const name = card.account.name;
-  const dueLine =
-    status.badge === 'overdue'
-      ? t('cards.dueLineOverdue', { name, day: due })
-      : status.daysLeft === 0
-        ? t('cards.dueLineToday', { name })
-        : t('cards.dueLine', { name, count: status.daysLeft, day: due });
-  const over = amount ? subtract(amount, status.owed) : null;
   const money = (value: Money) => `${value.currency} ${formatAmount(value, 'negativeOnly')}`;
 
   async function pay() {
@@ -117,34 +107,12 @@ export function PayCardSheet() {
           accessibilityLabel={t('quickAdd.amount')}
           testID="pay-amount"
         />
-        <View style={styles.chips}>
-          {status.toPay.amountMinor > 0 && (
-            <Chip
-              label={t('cards.chipAvoid')}
-              tag={money(status.toPay)}
-              opensChoice={false}
-              onPress={() => set(status.toPay)}
-              testID="pay-chip-avoid"
-            />
-          )}
-          {status.owed.amountMinor > 0 && (
-            <Chip
-              label={t('cards.chipTotal')}
-              tag={money(status.owed)}
-              opensChoice={false}
-              onPress={() => set(status.owed)}
-              testID="pay-chip-total"
-            />
-          )}
-          <Chip
-            label={t('cards.chipCustom')}
-            onPress={() => draft.setAmountText('')}
-            testID="pay-chip-custom"
-          />
-        </View>
-        {status.badge !== null && status.badge !== 'paid' && (
-          <Text style={[typography.subhead, { color: colors.textSecondary }]}>{dueLine}</Text>
-        )}
+        <CardPaymentChips
+          cardId={id}
+          cardName={name}
+          amountText={draft.amountText}
+          setAmountText={draft.setAmountText}
+        />
         <PickerField
           label={t('cards.from')}
           value={from?.name}
@@ -158,15 +126,6 @@ export function PayCardSheet() {
           }
           testID="pay-from"
         />
-        {over && over.amountMinor > 0 ? (
-          <Notice
-            tone="warning"
-            text={t('cards.overpay', { amount: money(over) })}
-            testID="pay-overpay"
-          />
-        ) : (
-          status.toPay.amountMinor > 0 && <Notice text={t('cards.helper')} />
-        )}
         <Button
           label={t('cards.payCard')}
           icon="arrow-left-right"
@@ -200,10 +159,5 @@ const styles = StyleSheet.create({
   content: {
     gap: spacing.xl,
     padding: spacing.gutter + 4,
-  },
-  chips: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.md,
   },
 });

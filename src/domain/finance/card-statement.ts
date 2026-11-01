@@ -18,6 +18,8 @@ export type Statement = {
   readonly opensOn: LocalDate;
   readonly closedOn: LocalDate;
   readonly dueOn: LocalDate;
+  /** Payments count toward it until this day (the next cut). */
+  readonly paymentsThrough: LocalDate;
   /** Purchases minus refunds in the period. */
   readonly charges: Money;
   /** Interest-free installments billed on it (joins with MSI). */
@@ -28,6 +30,8 @@ export type Statement = {
   readonly overridden: boolean;
   /** Payments after its cut, until the next cut. */
   readonly paid: Money;
+  /** The day of the last of those payments. */
+  readonly lastPaymentOn: LocalDate | null;
   readonly status: StatementStatus;
 };
 
@@ -141,10 +145,11 @@ export function cardStatus({
     const calculated = max0(charges);
     const overridden = terms.statementOverride !== null && terms.statementOverrideFor === cut;
     const toPay = overridden ? terms.statementOverride! : calculated;
-    const paid = sum(
-      movements.filter((m) => isPayment(m) && within(m, cut, following)),
-      code,
-      1,
+    const payments = movements.filter((m) => isPayment(m) && within(m, cut, following));
+    const paid = sum(payments, code, 1);
+    const lastPaymentOn = payments.reduce<LocalDate | null>(
+      (last, m) => (last === null || m.occurredOn > last ? m.occurredOn : last),
+      null,
     );
     const status: StatementStatus =
       toPay.amountMinor === 0
@@ -158,12 +163,14 @@ export function cardStatus({
       opensOn: addDays(opensAfter, 1),
       closedOn: cut,
       dueOn: dueAfter(cut, terms.dueDay),
+      paymentsThrough: following,
       charges,
       msiDue: zero,
       calculated,
       toPay,
       overridden,
       paid,
+      lastPaymentOn,
       status,
     };
   };

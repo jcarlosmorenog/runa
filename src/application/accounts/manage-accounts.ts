@@ -13,6 +13,7 @@ import type {
   TransactionReader,
   TransactionWriter,
 } from '@/domain/ports';
+import type { LocalDate } from '@/domain/time';
 
 import { assertNameFree } from './create-account';
 
@@ -155,4 +156,26 @@ export async function moveAccount(
       await deps.accounts.saveAccount({ ...account, sortOrder: slots[index]! });
     }
   }
+}
+
+/**
+ * Edit statement amount (Flow 5 D): the card's To pay for the statement that closed on `closedOn`,
+ * replacing the calculation for that statement only. null goes back to the calculation.
+ */
+export async function setStatementAmount(
+  deps: Pick<ManageAccountsDeps, 'accounts'>,
+  id: string,
+  closedOn: LocalDate,
+  amount: Money | null,
+): Promise<void> {
+  const account = await load(deps, id);
+  if (!account.cardTerms) throw new DomainError('unknown_account', `${id} is not a credit card`);
+  await deps.accounts.saveAccount({
+    ...account,
+    cardTerms: {
+      ...account.cardTerms,
+      statementOverride: amount,
+      statementOverrideFor: amount ? closedOn : null,
+    },
+  });
 }

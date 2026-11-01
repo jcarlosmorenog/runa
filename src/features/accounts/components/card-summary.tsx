@@ -31,7 +31,7 @@ export function CardSummary({ account, status }: { account: Account; status: Car
       <CardVisual account={account} />
       {status.available && status.limit && <AvailableBar account={account} status={status} />}
       <ToPayCard account={account} status={status} />
-      <Statements status={status} />
+      <Statements accountId={account.id} status={status} />
     </View>
   );
 }
@@ -207,6 +207,23 @@ function ToPayCard({ account, status }: { account: Account; status: CardStatus }
         onPress={() => router.push({ pathname: '/pay-card', params: { id: account.id } })}
         testID="card-pay"
       />
+      <View style={styles.mismatch}>
+        <Text style={[typography.subhead, { color: colors.textSecondary }]}>
+          {t('cards.mismatch')}
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          hitSlop={8}
+          onPress={() =>
+            router.push({ pathname: '/account/statement-amount', params: { id: account.id } })
+          }
+          testID="card-edit-amount"
+        >
+          <Text style={[typography.subhead, styles.link, { color: colors.accent }]}>
+            {t('cards.edit')}
+          </Text>
+        </Pressable>
+      </View>
     </Surface>
   );
 }
@@ -238,7 +255,7 @@ function Line({
   );
 }
 
-function Statements({ status }: { status: CardStatus }) {
+function Statements({ accountId, status }: { accountId: string; status: CardStatus }) {
   const { colors } = useTheme();
   const { t, language } = useT();
   const shown = status.history.filter((s) => s.toPay.amountMinor > 0);
@@ -257,7 +274,17 @@ function Statements({ status }: { status: CardStatus }) {
       {shown.map((statement, index) => (
         <View key={statement.closedOn}>
           {index > 0 && <ListDivider inset={spacing.gutter} />}
-          <View style={styles.statement}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() =>
+              router.push({
+                pathname: '/accounts/statement',
+                params: { id: accountId, closed: statement.closedOn },
+              })
+            }
+            testID={`statement-${statement.closedOn}`}
+            style={({ pressed }) => [styles.statement, pressed && styles.pressed]}
+          >
             <View style={styles.flex}>
               <Text style={[typography.body, { color: colors.textPrimary }]}>
                 {formatMonthYear(statement.closedOn, language)}
@@ -273,7 +300,8 @@ function Statements({ status }: { status: CardStatus }) {
               <AmountText value={statement.toPay} sign="negativeOnly" colored={false} />
               <Badge tone={tone[statement.status]} label={t(`cards.status.${statement.status}`)} />
             </View>
-          </View>
+            <Icon name="chevron-right" size={16} color={colors.textTertiary} />
+          </Pressable>
         </View>
       ))}
     </Surface>
@@ -350,6 +378,17 @@ const styles = StyleSheet.create({
   },
   regular: {
     fontWeight: '400',
+  },
+  pressed: {
+    opacity: 0.6,
+  },
+  mismatch: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: spacing.sm,
+  },
+  link: {
+    fontWeight: '600',
   },
   sectionTitle: {
     paddingHorizontal: spacing.gutter,

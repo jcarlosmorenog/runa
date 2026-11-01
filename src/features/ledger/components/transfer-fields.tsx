@@ -19,6 +19,7 @@ import {
 } from '@/ui';
 
 import type { useTransferForm } from '../hooks/use-transfer-form';
+import { CardPaymentChips } from './card-payment-chips';
 
 type Form = ReturnType<typeof useTransferForm>;
 
@@ -73,6 +74,14 @@ export function TransferFields({ form, focusKey = 0 }: { form: Form; focusKey?: 
           testID="pick-to"
         />
       </View>
+      {to?.type === 'credit_card' && (
+        <CardPaymentChips
+          cardId={to.id}
+          cardName={to.name}
+          amountText={draft.amountText}
+          setAmountText={draft.setAmountText}
+        />
+      )}
       <FeeAndLabel form={form} />
     </>
   );

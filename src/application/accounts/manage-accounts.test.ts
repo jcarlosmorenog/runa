@@ -12,6 +12,7 @@ import {
   archiveAccount,
   deleteAccount,
   moveAccount,
+  setStatementAmount,
   unarchiveAccount,
   updateAccount,
 } from './manage-accounts';
@@ -171,5 +172,33 @@ describe('Reorder (Flow 5 A)', () => {
     const names = (await repos.accounts.listAccounts()).map((a) => a.name);
     expect(names.filter((n) => n !== 'Oro')).toEqual(['Wise', 'Banorte', 'Cash']);
     expect((await repos.accounts.getAccount('acc-card'))?.sortOrder).toBe(2);
+  });
+});
+
+describe('Edit statement amount (Flow 5 D)', () => {
+  test('replaces To pay for that statement; null goes back to the calculation', async () => {
+    const { repos, deps } = await setup();
+    await createAccount(deps, {
+      ...banorte,
+      id: 'acc-card',
+      openingId: 'o-k',
+      name: 'Oro',
+      kind: 'credit_card',
+      balance: mxn(0),
+      cardTerms: {
+        creditLimit: null,
+        statementDay: 28,
+        dueDay: 19,
+        last4: null,
+        statementOverride: null,
+        statementOverrideFor: null,
+      },
+    });
+    const cut = '2026-09-28' as never;
+    await setStatementAmount(deps, 'acc-card', cut, mxn(9320));
+    const today = deps.calendar.today();
+    expect((await repos.ledger.cardStatus('acc-card', today).get())?.toPay).toEqual(mxn(9320));
+    await setStatementAmount(deps, 'acc-card', cut, null);
+    expect((await repos.ledger.cardStatus('acc-card', today).get())?.toPay).toEqual(mxn(0));
   });
 });
