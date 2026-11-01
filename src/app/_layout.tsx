@@ -5,12 +5,16 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { createAppServices } from '@/di/app-services';
 import { ServicesProvider } from '@/di';
 import { useT } from '@/shared/i18n';
+import { useObservable } from '@/shared/use-observable';
 import { KeyboardDoneBar, ToastProvider, useTheme } from '@/ui';
 
 export default function RootLayout() {
   const [services] = useState(createAppServices);
   const { colors } = useTheme();
   const { t } = useT();
+  // undefined while loading; null until Flow 1 setup ends on this device.
+  const setupCompletedAt = useObservable(services.settings.setting('setupCompletedAt'));
+  const ready = setupCompletedAt != null;
   const sheet = {
     presentation: 'formSheet',
     sheetAllowedDetents: [0.6, 1] as number[],
@@ -26,51 +30,68 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ServicesProvider services={services}>
         <ToastProvider>
-          <Stack screenOptions={{ headerShown: false }}>
-            <Stack.Screen name="(tabs)" />
-            <Stack.Screen
-              name="entry/[id]"
-              options={{
-                presentation: 'modal',
-                contentStyle: { backgroundColor: colors.screenBg },
-              }}
-            />
-            <Stack.Screen
-              name="category/new"
-              options={{
-                presentation: 'modal',
-                contentStyle: { backgroundColor: colors.screenBg },
-              }}
-            />
-            <Stack.Screen
-              name="category/[id]"
-              options={{
-                presentation: 'modal',
-                contentStyle: { backgroundColor: colors.screenBg },
-              }}
-            />
-            <Stack.Screen
-              name="category/icons"
-              options={{
-                ...sheet,
-                sheetAllowedDetents: [0.7, 1],
-                title: t('categories.moreIcons'),
-              }}
-            />
-            <Stack.Screen
-              name="category/move"
-              options={{ ...sheet, title: t('categories.moveTitle') }}
-            />
-            <Stack.Screen name="pick-account" options={{ ...sheet, title: t('pickers.account') }} />
-            <Stack.Screen
-              name="pick-label"
-              options={{ ...sheet, sheetAllowedDetents: [0.45, 1], title: t('pickers.label') }}
-            />
-            <Stack.Screen
-              name="pick-category"
-              options={{ ...sheet, title: t('pickers.category') }}
-            />
-          </Stack>
+          {setupCompletedAt !== undefined && (
+            <Stack screenOptions={{ headerShown: false }}>
+              <Stack.Protected guard={!ready}>
+                <Stack.Screen name="setup/index" />
+                <Stack.Screen
+                  name="setup/account"
+                  options={{
+                    presentation: 'modal',
+                    contentStyle: { backgroundColor: colors.surface },
+                  }}
+                />
+              </Stack.Protected>
+              <Stack.Protected guard={ready}>
+                <Stack.Screen name="(tabs)" />
+                <Stack.Screen
+                  name="entry/[id]"
+                  options={{
+                    presentation: 'modal',
+                    contentStyle: { backgroundColor: colors.screenBg },
+                  }}
+                />
+                <Stack.Screen
+                  name="category/new"
+                  options={{
+                    presentation: 'modal',
+                    contentStyle: { backgroundColor: colors.screenBg },
+                  }}
+                />
+                <Stack.Screen
+                  name="category/[id]"
+                  options={{
+                    presentation: 'modal',
+                    contentStyle: { backgroundColor: colors.screenBg },
+                  }}
+                />
+                <Stack.Screen
+                  name="category/icons"
+                  options={{
+                    ...sheet,
+                    sheetAllowedDetents: [0.7, 1],
+                    title: t('categories.moreIcons'),
+                  }}
+                />
+                <Stack.Screen
+                  name="category/move"
+                  options={{ ...sheet, title: t('categories.moveTitle') }}
+                />
+                <Stack.Screen
+                  name="pick-account"
+                  options={{ ...sheet, title: t('pickers.account') }}
+                />
+                <Stack.Screen
+                  name="pick-label"
+                  options={{ ...sheet, sheetAllowedDetents: [0.45, 1], title: t('pickers.label') }}
+                />
+                <Stack.Screen
+                  name="pick-category"
+                  options={{ ...sheet, title: t('pickers.category') }}
+                />
+              </Stack.Protected>
+            </Stack>
+          )}
           <KeyboardDoneBar label={t('pickers.done')} />
         </ToastProvider>
       </ServicesProvider>

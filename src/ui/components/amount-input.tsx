@@ -12,6 +12,8 @@ type AmountInputProps = {
   currency: CurrencyCode;
   accessibilityLabel: string;
   autoFocus?: boolean;
+  /** Smaller figures for secondary amounts (a card's limit). */
+  compact?: boolean;
   testID?: string;
 };
 
@@ -25,11 +27,12 @@ export function AmountInput({
   currency,
   accessibilityLabel,
   autoFocus,
+  compact = false,
   testID,
 }: AmountInputProps) {
   const { colors } = useTheme();
   return (
-    <View style={[styles.field, { backgroundColor: colors.fieldBg }]}>
+    <View style={[styles.field, compact && styles.compact, { backgroundColor: colors.fieldBg }]}>
       <View style={[styles.currency, { backgroundColor: colors.surface }]}>
         <Text style={[styles.code, { color: colors.textSecondary }]}>{currency}</Text>
       </View>
@@ -42,7 +45,11 @@ export function AmountInput({
         accessibilityLabel={accessibilityLabel}
         autoFocus={autoFocus}
         testID={testID}
-        style={[typography.amountHero, styles.input, { color: colors.textPrimary }]}
+        style={[
+          compact ? typography.amountTile : typography.amountHero,
+          styles.input,
+          { color: colors.textPrimary },
+        ]}
       />
     </View>
   );
@@ -56,6 +63,10 @@ const styles = StyleSheet.create({
     minHeight: 58,
     paddingHorizontal: spacing.xxl,
     borderRadius: radius.field + 2,
+  },
+  compact: {
+    minHeight: 46,
+    paddingHorizontal: spacing.xl,
   },
   currency: {
     justifyContent: 'center',

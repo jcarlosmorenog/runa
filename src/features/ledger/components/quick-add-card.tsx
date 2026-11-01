@@ -1,6 +1,8 @@
 import { router } from 'expo-router';
+import { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { useFirstExpense } from '@/shared/first-expense';
 import { useT } from '@/shared/i18n';
 import {
   AmountInput,
@@ -69,6 +71,12 @@ export function QuickAddCard() {
 function EntryFields() {
   const { t } = useT();
   const { draft, account } = useQuickAdd();
+  // Setup's "Add your first expense" (Flow 1 All set): focus the amount once it shows.
+  const firstExpense = useFirstExpense((s) => s.pending);
+  const amountShown = !!account;
+  useEffect(() => {
+    if (firstExpense && amountShown) useFirstExpense.getState().consume();
+  }, [firstExpense, amountShown]);
   return (
     <>
       {account && (
@@ -77,6 +85,7 @@ function EntryFields() {
           onChangeText={draft.setAmountText}
           currency={account.currency}
           accessibilityLabel={t('quickAdd.amount')}
+          autoFocus={firstExpense}
           testID="amount"
         />
       )}

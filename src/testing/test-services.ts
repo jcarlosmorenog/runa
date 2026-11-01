@@ -45,16 +45,20 @@ type Options = {
   calendar?: FakeCalendar;
   /** Cached Banxico rates, e.g. `{ date: '2026-10-14', base: 'USD', quote: 'MXN', rate: '18.55' }`. */
   rates?: { date: string; base: string; quote: string; rate: string }[];
+  /** A fresh install: no accounts, categories or settings (Flow 1 setup). */
+  fresh?: boolean;
 };
 
 /** The app's services on a fresh SQLite test database: scenario accounts + a card, categories, labels. */
 export async function createTestServices({
   calendar = new FakeCalendar(),
   rates = [],
+  fresh = false,
 }: Options = {}): Promise<Services> {
   const ids = new SequentialIds('id');
   const db = createTestDatabase();
   const repos = createSqliteRepositories(db, { clock: new FakeClock(), ids });
+  if (fresh) return bindServices(repos, { ids, calendar });
   const card = anAccount({ id: TEST_CARD, name: 'BBVA Oro', type: 'credit_card', sortOrder: 3 });
   for (const account of [...SCENARIO_ACCOUNTS, card]) await repos.accounts.saveAccount(account);
   for (const category of [...SCENARIO_CATEGORIES, ...MOVEMENT_LABELS]) {

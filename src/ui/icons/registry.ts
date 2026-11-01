@@ -2,6 +2,7 @@ import type { LucideIcon } from 'lucide-react-native';
 import Apple from 'lucide-react-native/icons/apple';
 import ArrowDownLeft from 'lucide-react-native/icons/arrow-down-left';
 import ArrowLeftRight from 'lucide-react-native/icons/arrow-left-right';
+import ArrowRight from 'lucide-react-native/icons/arrow-right';
 import ArrowUpDown from 'lucide-react-native/icons/arrow-up-down';
 import ArrowUpRight from 'lucide-react-native/icons/arrow-up-right';
 import Baby from 'lucide-react-native/icons/baby';
@@ -47,6 +48,7 @@ import EyeOff from 'lucide-react-native/icons/eye-off';
 import FileText from 'lucide-react-native/icons/file-text';
 import Film from 'lucide-react-native/icons/film';
 import Flame from 'lucide-react-native/icons/flame';
+import FlaskConical from 'lucide-react-native/icons/flask-conical';
 import Fuel from 'lucide-react-native/icons/fuel';
 import Gamepad2 from 'lucide-react-native/icons/gamepad-2';
 import Gem from 'lucide-react-native/icons/gem';
@@ -89,6 +91,7 @@ import School from 'lucide-react-native/icons/school';
 import Scissors from 'lucide-react-native/icons/scissors';
 import Search from 'lucide-react-native/icons/search';
 import Settings from 'lucide-react-native/icons/settings';
+import Shapes from 'lucide-react-native/icons/shapes';
 import Shield from 'lucide-react-native/icons/shield';
 import Ship from 'lucide-react-native/icons/ship';
 import Shirt from 'lucide-react-native/icons/shirt';
@@ -125,6 +128,7 @@ export const icons = {
   apple: Apple,
   'arrow-down-left': ArrowDownLeft,
   'arrow-left-right': ArrowLeftRight,
+  'arrow-right': ArrowRight,
   'arrow-up-down': ArrowUpDown,
   'arrow-up-right': ArrowUpRight,
   baby: Baby,
@@ -170,6 +174,7 @@ export const icons = {
   'file-text': FileText,
   film: Film,
   flame: Flame,
+  'flask-conical': FlaskConical,
   fuel: Fuel,
   'gamepad-2': Gamepad2,
   gem: Gem,
@@ -212,6 +217,7 @@ export const icons = {
   scissors: Scissors,
   search: Search,
   settings: Settings,
+  shapes: Shapes,
   shield: Shield,
   ship: Ship,
   shirt: Shirt,

@@ -1,0 +1,97 @@
+appId: com.cmoreno-9930.runa
+name: S1 - First run setup with opening balances
+---
+# Notion page 6, S1 + Flow 1 steps: base currency → categories → accounts → All set → Ledger.
+- runFlow:
+    file: ../subflows/launch.yaml
+    env:
+      SETUP: manual
+- extendedWaitUntil:
+    visible: 'Step 1 of 3'
+    timeout: 60000
+- assertVisible:
+    id: currency-MXN
+- takeScreenshot: s1-1-currency
+- tapOn:
+    id: setup-continue
+
+- assertVisible: 'Step 2 of 3'
+- tapOn:
+    id: seed-clothes
+- assertVisible: '17 of 18 selected.*'
+- takeScreenshot: s1-2-categories
+- tapOn:
+    id: setup-use-categories
+
+- assertVisible: 'Add your accounts'
+- takeScreenshot: s1-3-accounts-empty
+- tapOn:
+    id: setup-add-cash_bank
+- tapOn:
+    id: account-name
+- inputText: BBVA Débito
+- tapOn:
+    id: account-bank
+- inputText: BBVA
+- tapOn:
+    id: account-balance
+- inputText: '61480'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- waitForAnimationToEnd
+- takeScreenshot: s1-4-cash-bank-sheet
+- tapOn:
+    id: account-add
+    retryTapIfNoChange: true
+
+- tapOn:
+    id: setup-add-another
+- tapOn: Credit card
+- tapOn:
+    id: account-name
+- inputText: BBVA Oro
+- tapOn:
+    id: account-last4
+- inputText: '4471'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- tapOn:
+    id: account-cut-day
+- tapOn: '10'
+- tapOn:
+    id: account-due-day
+- tapOn: '2'
+- tapOn:
+    id: account-balance
+- inputText: '12480'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- waitForAnimationToEnd
+- takeScreenshot: s1-5-card-sheet
+# Right after the keyboard closes, the simulator can drop the first tap.
+- tapOn:
+    id: account-add
+    retryTapIfNoChange: true
+
+# 61,480 in the bank − 12,480 owed on the card.
+- assertVisible:
+    id: starting-net-worth
+    text: '49,000.00 Mexican pesos'
+- takeScreenshot: s1-6-accounts-added
+- tapOn:
+    id: setup-finish
+
+- assertVisible: "You're all set"
+- assertVisible:
+    id: all-set-net-worth
+    text: '49,000.00 Mexican pesos'
+- takeScreenshot: s1-7-all-set
+- tapOn:
+    id: setup-go-to-ledger
+
+# Opening balances are not income: Net balance starts at 0.00.
+- extendedWaitUntil:
+    visible:
+      id: home-mark
+    timeout: 10000
+- assertVisible:
+    id: net-balance
+    text: 'Net balance from .*: 0.00 Mexican pesos'
+- takeScreenshot: s1-8-ledger

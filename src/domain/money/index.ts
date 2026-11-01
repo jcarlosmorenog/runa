@@ -1,4 +1,5 @@
 export { type CurrencyCode, currency, minorUnits } from './currency';
+export { type CatalogCurrency, CURRENCY_CATALOG } from './currency-catalog';
 export {
   type FxRate,
   convert,

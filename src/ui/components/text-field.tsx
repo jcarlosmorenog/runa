@@ -14,6 +14,8 @@ type TextFieldProps = {
   multiline?: boolean;
   /** `surface`: white box on the gray screen (Edit sheet); default sits on a card. */
   background?: 'field' | 'surface';
+  /** `number-pad` for digits only (a card's last 4). */
+  keyboardType?: 'default' | 'number-pad';
   testID?: string;
 };
 
@@ -26,6 +28,7 @@ export function TextField({
   maxLength,
   multiline = false,
   background = 'field',
+  keyboardType = 'default',
   testID,
 }: TextFieldProps) {
   const { colors } = useTheme();
@@ -45,6 +48,7 @@ export function TextField({
         accessibilityLabel={placeholder}
         maxLength={maxLength}
         multiline={multiline}
+        keyboardType={keyboardType}
         returnKeyType={multiline ? 'default' : 'done'}
         testID={testID}
         style={[typography.field, styles.input, { color: colors.textPrimary }]}

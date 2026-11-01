@@ -19,3 +19,15 @@ appId: com.cmoreno-9930.runa
       - tapOn:
           id: xmark
       - waitForAnimationToEnd
+# A fresh install opens on Flow 1 setup. Flows that start on the Ledger skip it with the dev
+# sample data; the S1 flow passes SETUP=manual and walks through it.
+- runFlow:
+    when:
+      true: ${SETUP != 'manual'}
+    commands:
+      - extendedWaitUntil:
+          visible:
+            id: setup-sample-data
+          timeout: 60000
+      - tapOn:
+          id: setup-sample-data

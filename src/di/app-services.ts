@@ -1,5 +1,6 @@
 import { getRandomBytes } from 'expo-crypto';
 
+import { adoptExistingData, leaveSetup } from '@/application/setup';
 import { createSqliteRepositories } from '@/infrastructure/db';
 import { openDatabase } from '@/infrastructure/db/open-database';
 import { DeviceCalendar, SystemClock } from '@/infrastructure/device/device-calendar';
@@ -15,8 +16,14 @@ export function createAppServices(): Services {
   const ids = new UuidV7Generator(clock, getRandomBytes);
   const calendar = new DeviceCalendar(clock);
   const repos = createSqliteRepositories(openDatabase(), { clock, ids });
-  if (__DEV__) {
-    void seedDevelopmentData({ ...repos, ids }, i18n.language as AppLanguage);
-  }
-  return bindServices(repos, { ids, calendar });
+  void adoptExistingData({ ...repos, calendar });
+  const services = bindServices(repos, { ids, calendar });
+  if (!__DEV__) return services;
+  return {
+    ...services,
+    loadSampleData: async () => {
+      await seedDevelopmentData({ ...repos, ids }, i18n.language as AppLanguage);
+      await leaveSetup({ ...repos, calendar });
+    },
+  };
 }

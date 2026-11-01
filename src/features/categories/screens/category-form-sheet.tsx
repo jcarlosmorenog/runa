@@ -151,17 +151,6 @@ export function CategoryFormSheet() {
     { value: 'income', label: t('categories.incomeType') },
     { value: 'movement', label: t('categories.movement') },
   ];
-  const colorLabels = {
-    orange: t('categories.color.orange'),
-    pink: t('categories.color.pink'),
-    purple: t('categories.color.purple'),
-    blue: t('categories.color.blue'),
-    teal: t('categories.color.teal'),
-    green: t('categories.color.green'),
-    yellow: t('categories.color.yellow'),
-    gray: t('categories.color.gray'),
-    slate: t('categories.color.slate'),
-  };
   const parent = parents.find((p) => p.id === form.parentId);
   const canHaveSubs =
     !isNew &&
@@ -261,11 +250,7 @@ export function CategoryFormSheet() {
             <Text style={[typography.label, { color: colors.textSecondary }]}>
               {t('categories.iconColor')}
             </Text>
-            <ColorSwatches
-              value={form.color}
-              onChange={(color) => form.set({ color })}
-              labels={colorLabels}
-            />
+            <ColorSwatches value={form.color} onChange={(color) => form.set({ color })} />
             <IconGrid
               icons={
                 CURATED_ICONS.includes(form.icon as never)

@@ -21,7 +21,8 @@ import {
   setCategoryHidden,
   updateCategory,
 } from '@/application/categories/manage-categories';
-import type { Category } from '@/domain/categories';
+import { finishSetup, leaveSetup, saveSetupProgress } from '@/application/setup';
+import type { Category, SeedLanguage } from '@/domain/categories';
 import type { Transaction } from '@/domain/ledger';
 import type {
   AccountReader,
@@ -31,16 +32,27 @@ import type {
   IdGenerator,
   LedgerQueries,
   LocalCalendar,
+  SettingsReader,
+  SettingsWriter,
   TransactionReader,
   TransactionWriter,
 } from '@/domain/ports';
+import type { SetupProgress } from '@/domain/setup';
 
 /** What features may use: ports and bound use cases, never adapters (Build plan §3, D). */
 export type Services = {
   readonly ledger: LedgerQueries;
   readonly accounts: AccountReader;
   readonly categories: CategoryReader;
+  readonly settings: SettingsReader;
   readonly calendar: LocalCalendar;
+  /** A client-generated UUIDv7, for drafts that must keep their id until saved (setup accounts). */
+  newId(): string;
+  saveSetupProgress(progress: SetupProgress): Promise<void>;
+  finishSetup(progress: SetupProgress, language: SeedLanguage): Promise<void>;
+  leaveSetup(): Promise<void>;
+  /** Development builds only: skips setup with the mocks' sample accounts. */
+  loadSampleData?: () => Promise<void>;
   recordEntry(input: RecordEntryInput): Promise<Transaction>;
   recordTransfer(input: RecordTransferInput): Promise<Transaction>;
   updateTransaction(input: UpdateTransactionInput): Promise<Transaction>;
@@ -58,6 +70,7 @@ export type Services = {
 };
 
 export type Repositories = {
+  settings: SettingsReader & SettingsWriter;
   accounts: AccountReader & AccountWriter;
   categories: CategoryReader & CategoryWriter;
   transactions: TransactionReader & TransactionWriter;
@@ -73,7 +86,13 @@ export function bindServices(
     ledger: repos.ledger,
     accounts: repos.accounts,
     categories: repos.categories,
+    settings: repos.settings,
     calendar,
+    newId: () => ids.next(),
+    saveSetupProgress: (progress) => saveSetupProgress(repos, progress),
+    finishSetup: (progress, language) =>
+      finishSetup({ ...repos, ids, calendar }, progress, language),
+    leaveSetup: () => leaveSetup({ ...repos, calendar }),
     recordEntry: (input) => recordEntry({ ...repos, ids, calendar }, input),
     recordTransfer: (input) => recordTransfer({ ...repos, ids, calendar }, input),
     updateTransaction: (input) => updateTransaction({ ...repos, calendar }, input),

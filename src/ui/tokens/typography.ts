@@ -6,6 +6,10 @@ import type { TextStyle } from 'react-native';
 const amount: TextStyle = { fontWeight: '700', fontVariant: ['tabular-nums'] };
 
 export const typography = {
+  /** Setup step titles (Flow 1). */
+  largeTitle: { fontSize: 28, fontWeight: '700', letterSpacing: -0.5 },
+  /** Setup step subtitles. */
+  lead: { fontSize: 16, fontWeight: '400' },
   /** Header wordmark. */
   title: { fontSize: 20, fontWeight: '700', letterSpacing: -0.3 },
   /** Date navigator, button labels. */
