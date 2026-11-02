@@ -4,6 +4,7 @@ export type { ExchangeInput } from './builders/exchange';
 export type { ExpenseInput } from './builders/expense';
 export type { Fee } from './builders/fee';
 export type { IncomeInput } from './builders/income';
+export type { LoanPaymentInput } from './builders/loan-payment';
 export type { OpeningBalanceInput } from './builders/opening-balance';
 export type { TransferInput } from './builders/transfer';
 export {
@@ -39,4 +40,10 @@ export {
   TRANSACTION_STATUSES,
 } from './transaction';
 export { DEFAULT_LABEL_SEED, type TransferShape, transferShape } from './transfer-shape';
-export { type EntryFields, type LedgerChange, type MoveFields, changeOf } from './ledger-change';
+export {
+  type EntryFields,
+  type LedgerChange,
+  type LoanPaymentFields,
+  type MoveFields,
+  changeOf,
+} from './ledger-change';

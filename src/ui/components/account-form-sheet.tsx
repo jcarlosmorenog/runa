@@ -249,7 +249,8 @@ export function AccountFormSheet({
 
 type FieldProps = { label: string; hint?: string; flex?: number; children: ReactNode };
 
-function Field({ label, hint, flex = 1, children }: FieldProps) {
+/** A labeled form field (label · optional hint, then the control). */
+export function Field({ label, hint, flex = 1, children }: FieldProps) {
   const { colors } = useTheme();
   return (
     <View style={[styles.field, { flex }]}>

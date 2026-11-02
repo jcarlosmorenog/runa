@@ -1,4 +1,4 @@
-export { AccountFormSheet } from './components/account-form-sheet';
+export { AccountFormSheet, Field as FormField } from './components/account-form-sheet';
 export { AccountPicker } from './components/account-picker';
 export { AmountInput } from './components/amount-input';
 export { AmountText } from './components/amount-text';

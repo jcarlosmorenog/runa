@@ -39,7 +39,7 @@ async function setup(today = localDate('2026-10-15')) {
     { change: rent, description: 'Rent', day: START, repeat: monthly12 },
   );
   calendar.setToday(today);
-  const deps = { ...repos, calendar };
+  const deps = { ...repos, ids, calendar };
   const series = async () => (await repos.transactions.seriesTransactions(schedule.id)).slice(1);
   return { repos, deps, schedule, series };
 }

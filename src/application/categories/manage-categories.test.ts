@@ -50,7 +50,7 @@ describe('createCategory (Flow 7 B)', () => {
     const created = await create({ name: '  Groceries ' });
     expect(created).toMatchObject({
       name: 'Groceries',
-      sortOrder: 10,
+      sortOrder: 11,
       builtIn: null,
       seedKey: null,
     });

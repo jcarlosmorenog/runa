@@ -47,7 +47,17 @@ export function useEntryActions() {
       },
     );
 
+  /** A scheduled loan payment: the loan owns its plan, so only this one can be skipped. */
+  const removeLoanPayment = (entry: DayEntry) =>
+    ActionSheetIOS.showActionSheetWithOptions(
+      { options: [t('loans.skipLoan'), t('edit.cancel')], cancelButtonIndex: 1 },
+      (index) => index === 0 && void occurrences.skip(entry),
+    );
+
   const remove = async (entry: DayEntry) => {
+    if (entry.status === 'scheduled' && entry.kind === 'loan_payment') {
+      return removeLoanPayment(entry);
+    }
     if (entry.status === 'scheduled' && entry.scheduleId) return removeOccurrence(entry);
     await services.deleteEntry(entry.id);
     toast.show({
@@ -66,6 +76,18 @@ export function useEntryActions() {
     router.push({ pathname: '/entry/[id]', params: { id: entry.id } });
   const openConfirm = (entry: DayEntry) =>
     router.push({ pathname: '/confirm', params: { id: entry.id } });
+
+  const loanMenu = (entry: DayEntry) =>
+    ActionSheetIOS.showActionSheetWithOptions(
+      {
+        options: [t('confirm.title'), t('confirm.skipOnce'), t('edit.cancel')],
+        cancelButtonIndex: 2,
+      },
+      (index) => {
+        if (index === 0) void occurrences.confirm(entry);
+        if (index === 1) void occurrences.skip(entry);
+      },
+    );
 
   const scheduledMenu = (entry: DayEntry) =>
     ActionSheetIOS.showActionSheetWithOptions(
@@ -97,8 +119,11 @@ export function useEntryActions() {
     );
 
   const menu = (entry: DayEntry) => {
-    if (entry.status === 'scheduled') return scheduledMenu(entry);
-    if (entry.kind === 'adjustment') {
+    if (entry.status === 'scheduled') {
+      return entry.kind === 'loan_payment' ? loanMenu(entry) : scheduledMenu(entry);
+    }
+    // Adjustments and posted loan payments have no form: they can only be deleted.
+    if (entry.kind === 'adjustment' || entry.kind === 'loan_payment') {
       ActionSheetIOS.showActionSheetWithOptions(
         {
           options: [t('ledger.delete'), t('edit.cancel')],
@@ -129,8 +154,8 @@ export function useEntryActions() {
   };
 
   const open = (entry: DayEntry) => {
-    if (entry.kind === 'adjustment') return menu(entry);
     if (entry.status === 'scheduled') return openConfirm(entry);
+    if (entry.kind === 'adjustment' || entry.kind === 'loan_payment') return menu(entry);
     edit(entry);
   };
 

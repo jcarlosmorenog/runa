@@ -37,6 +37,12 @@ export type DayEntry = {
   readonly fxRate: FxRate | null;
   /** MSI card purchases (S3). */
   readonly installments: Installments | null;
+  /** Loan payments (S10): principal · interest · VAT; the amount is the total paid. */
+  readonly split: {
+    readonly principal: Money;
+    readonly interest: Money;
+    readonly vat: Money;
+  } | null;
   /** Occurrences of a series: its cadence, for the ↻ badge (Flow 4 E). */
   readonly repeat: Recurrence | null;
   readonly scheduleId: string | null;
@@ -85,6 +91,21 @@ export function toDayEntry(transaction: Transaction, lookup: EntryLookup): DayEn
   if (accountLegs.length >= 2) {
     const from = accountLegs.find((p) => p.amount.amountMinor < 0);
     const to = accountLegs.find((p) => p.amount.amountMinor > 0);
+    if (transaction.kind === 'loan_payment' && from) {
+      const zero = { ...from.amount, amountMinor: 0 };
+      const role = (r: Posting['role']) => postings.find((p) => p.role === r)?.amount ?? zero;
+      const loanLeg = postings.find((p) => p.role === 'principal');
+      return {
+        ...base,
+        amount: { ...from.amount, amountMinor: -from.amount.amountMinor },
+        account: lookup.account(refId(from)) ?? UNKNOWN,
+        toAccount: lookup.account(refId(loanLeg)) ?? UNKNOWN,
+        category: null,
+        fee: null,
+        sent: null,
+        split: { principal: role('principal'), interest: role('interest'), vat: role('tax') },
+      };
+    }
     const sent = postings.find(
       (p) =>
         p.ref.type === 'system' && p.ref.account === 'fx_conversion' && p.amount.amountMinor > 0,
@@ -98,6 +119,7 @@ export function toDayEntry(transaction: Transaction, lookup: EntryLookup): DayEn
         ? (lookup.category(transaction.labelCategoryId) ?? null)
         : null,
       sent: sent?.amount ?? null,
+      split: null,
     };
   }
 
@@ -113,5 +135,6 @@ export function toDayEntry(transaction: Transaction, lookup: EntryLookup): DayEn
       lookup.category(refId(categoryLeg)) ??
       (transaction.labelCategoryId ? (lookup.category(transaction.labelCategoryId) ?? null) : null),
     sent: null,
+    split: null,
   };
 }

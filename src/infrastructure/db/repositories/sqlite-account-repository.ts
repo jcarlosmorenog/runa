@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 
-import type { Account, CreditCardTerms } from '@/domain/accounts';
+import type { Account, CreditCardTerms, LoanTerms } from '@/domain/accounts';
 import { type CurrencyCode, currency, money } from '@/domain/money';
 import type { AccountReader, AccountWriter, Clock } from '@/domain/ports';
 import { localDate } from '@/domain/time';
@@ -8,10 +8,11 @@ import { localDate } from '@/domain/time';
 import type { ChangeFeed } from '../change-feed';
 import { recordChange } from '../change-log';
 import type { RunaDatabase } from '../database';
-import { accounts, creditCardTerms } from '../schema';
+import { accounts, creditCardTerms, loanTerms } from '../schema';
 
 type AccountRow = typeof accounts.$inferSelect;
 type TermsRow = typeof creditCardTerms.$inferSelect;
+type LoanRow = typeof loanTerms.$inferSelect;
 
 function toTerms(row: TermsRow, code: CurrencyCode): CreditCardTerms {
   const amount = (minor: number | null) => (minor === null ? null : money(minor, code));
@@ -25,7 +26,22 @@ function toTerms(row: TermsRow, code: CurrencyCode): CreditCardTerms {
   };
 }
 
-function toAccount(row: AccountRow, terms: TermsRow | undefined): Account {
+function toLoanTerms(row: LoanRow, code: CurrencyCode): LoanTerms {
+  return {
+    annualRate: row.annualRate,
+    vatRate: row.interestVatRate,
+    totalPayments: row.termMonths,
+    paymentsBefore: row.paymentsBefore,
+    payment: money(row.paymentMinor, code),
+    payFromAccountId: row.payFromAccountId,
+  };
+}
+
+function toAccount(
+  row: AccountRow,
+  terms: TermsRow | undefined,
+  loan: LoanRow | undefined,
+): Account {
   const code = currency(row.currency);
   return {
     id: row.id,
@@ -34,6 +50,7 @@ function toAccount(row: AccountRow, terms: TermsRow | undefined): Account {
     currency: code,
     institution: row.institution,
     cardTerms: terms ? toTerms(terms, code) : null,
+    loanTerms: loan ? toLoanTerms(loan, code) : null,
     icon: row.icon,
     color: row.color,
     archived: row.archived,
@@ -41,7 +58,7 @@ function toAccount(row: AccountRow, terms: TermsRow | undefined): Account {
   };
 }
 
-/** Account rows → accounts with their card terms (one extra query for all of them). */
+/** Account rows → accounts with their card and loan terms (one extra query per kind). */
 export function withCardTerms(db: RunaDatabase, rows: readonly AccountRow[]): Account[] {
   const cards = rows.filter((row) => row.type === 'credit_card').map((row) => row.id);
   const terms = new Map(
@@ -54,7 +71,18 @@ export function withCardTerms(db: RunaDatabase, rows: readonly AccountRow[]): Ac
           .all()
           .map((row) => [row.accountId, row]),
   );
-  return rows.map((row) => toAccount(row, terms.get(row.id)));
+  const loanIds = rows.filter((row) => row.type === 'loan').map((row) => row.id);
+  const loans = new Map(
+    loanIds.length === 0
+      ? []
+      : db
+          .select()
+          .from(loanTerms)
+          .where(inArray(loanTerms.accountId, loanIds))
+          .all()
+          .map((row) => [row.accountId, row]),
+  );
+  return rows.map((row) => toAccount(row, terms.get(row.id), loans.get(row.id)));
 }
 
 export class SqliteAccountRepository implements AccountReader, AccountWriter {
@@ -85,7 +113,7 @@ export class SqliteAccountRepository implements AccountReader, AccountWriter {
     return withCardTerms(this.db, rows);
   }
 
-  async saveAccount({ id, cardTerms, ...fields }: Account): Promise<void> {
+  async saveAccount({ id, cardTerms, loanTerms: loan, ...fields }: Account): Promise<void> {
     const now = this.clock.now();
     this.db.transaction((tx) => {
       tx.insert(accounts)
@@ -103,6 +131,20 @@ export class SqliteAccountRepository implements AccountReader, AccountWriter {
             last4: cardTerms.last4,
             statementOverrideMinor: cardTerms.statementOverride?.amountMinor ?? null,
             statementOverrideFor: cardTerms.statementOverrideFor,
+          })
+          .run();
+      }
+      tx.delete(loanTerms).where(eq(loanTerms.accountId, id)).run();
+      if (loan) {
+        tx.insert(loanTerms)
+          .values({
+            accountId: id,
+            annualRate: loan.annualRate,
+            interestVatRate: loan.vatRate,
+            paymentMinor: loan.payment.amountMinor,
+            termMonths: loan.totalPayments,
+            paymentsBefore: loan.paymentsBefore,
+            payFromAccountId: loan.payFromAccountId,
           })
           .run();
       }

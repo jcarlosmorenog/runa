@@ -217,7 +217,8 @@ function adjustmentRow(entry: DayEntry, t: Translate) {
 }
 
 function moveRow(entry: DayEntry, t: Translate) {
-  const labelName = entry.category?.name ?? t('ledger.transfer');
+  const loan = entry.kind === 'loan_payment';
+  const labelName = entry.category?.name ?? t(loan ? 'loans.payment' : 'ledger.transfer');
   const to = entry.toAccount?.name ?? '';
   const exchange =
     entry.sent && entry.fxRate
@@ -228,8 +229,8 @@ function moveRow(entry: DayEntry, t: Translate) {
     route: `${entry.account.name} → ${to}${exchange}`,
     leading: (
       <CategoryIcon
-        icon={entry.category?.icon ?? 'arrow-left-right'}
-        color={entry.category?.color ?? 'gray'}
+        icon={entry.category?.icon ?? (loan ? 'hand-coins' : 'arrow-left-right')}
+        color={entry.category?.color ?? (loan ? 'pink' : 'gray')}
       />
     ),
     a11y: (amount: string) =>

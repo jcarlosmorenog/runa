@@ -11,11 +11,16 @@ import { useToast } from '@/ui';
 import { rowParts } from '../components/entry-row';
 
 /** The kinds a scheduled row can be; the Confirm button and toast follow them (Flow 4 B). */
-export type ConfirmKind = 'expense' | 'income' | 'transfer' | 'card_payment' | 'exchange';
+export type ConfirmKind =
+  'expense' | 'income' | 'transfer' | 'card_payment' | 'exchange' | 'loan_payment';
 
 export function confirmKind(entry: DayEntry): ConfirmKind {
   const kind = entry.kind;
-  return kind === 'expense' || kind === 'income' || kind === 'card_payment' || kind === 'exchange'
+  return kind === 'expense' ||
+    kind === 'income' ||
+    kind === 'card_payment' ||
+    kind === 'exchange' ||
+    kind === 'loan_payment'
     ? kind
     : 'transfer';
 }

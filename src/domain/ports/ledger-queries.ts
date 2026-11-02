@@ -1,4 +1,5 @@
 import type { Account } from '../accounts/account';
+import type { LoanTerms } from '../accounts/loan-terms';
 import type { Category, CategoryType } from '../categories/category';
 import type { CardStatus } from '../finance/card-statement';
 import type { NetWorth } from '../finance/net-worth';
@@ -61,6 +62,8 @@ export interface LedgerQueries {
   dueEntries(today: LocalDate): Query<DayEntry[]>;
   /** A series with all its occurrences, skipped ones included, oldest first; null once deleted. */
   series(scheduleId: string): Query<SeriesView | null>;
+  /** A loan with what is owed and its payments (Flow 5 A row, E detail); null for other accounts. */
+  loan(accountId: string): Query<LoanView | null>;
   /** Every live series with its occurrences, oldest first (Settings → Recurring, Flow 4 F). */
   allSeries(): Query<SeriesView[]>;
   monthToDate(day: LocalDate): Query<MonthToDate>;
@@ -97,6 +100,21 @@ export interface LedgerQueries {
   /** Newest cached Banxico rate between two currencies, either direction; null offline-only. */
   referenceRate(base: CurrencyCode, quote: CurrencyCode): Query<ReferenceRate | null>;
 }
+
+/** A loan as the Accounts row and Loan detail show it (Flow 5 A, E). */
+export type LoanView = {
+  readonly account: Account;
+  readonly terms: LoanTerms;
+  /** Remaining principal, positive. */
+  readonly owed: Money;
+  /** Its payments in Runa (posted, skipped and scheduled), oldest first. */
+  readonly payments: DayEntry[];
+  /** Payments still scheduled. */
+  readonly left: number;
+  /** Payments made: before Runa plus posted in Runa. */
+  readonly paid: number;
+  readonly next: DayEntry | null;
+};
 
 export type SeriesView = { readonly schedule: Schedule; readonly entries: DayEntry[] };
 

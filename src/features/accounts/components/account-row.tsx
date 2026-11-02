@@ -1,7 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import type { NetWorthRow } from '@/domain/finance';
-import { formatAmount, formatWholeAmount } from '@/shared/format';
+import { formatAmount, formatDayMonth, formatWholeAmount } from '@/shared/format';
 import { useT } from '@/shared/i18n';
 import { useServices } from '@/di';
 import type { Money } from '@/domain/money';
@@ -28,7 +28,7 @@ type AccountRowProps = {
 
 export function AccountRow({ row, onPress, onMove }: AccountRowProps) {
   const { colors } = useTheme();
-  const { t } = useT();
+  const { t, language } = useT();
   const { account, balance, inBase } = row;
   const isCard = account.type === 'credit_card';
   const terms = account.cardTerms;
@@ -43,17 +43,35 @@ export function AccountRow({ row, onPress, onMove }: AccountRowProps) {
   const foreign = inBase && inBase.currency !== balance.currency && balance.amountMinor !== 0;
   const services = useServices();
   const card = useObservable(services.ledger.cardStatus(account.id, services.calendar.today()));
+  const loan = useObservable(services.ledger.loan(account.id));
+  // Loans (Flow 5 A): 36 of 60 left · next 15 Nov.
+  const loanLine = loan
+    ? loan.owed.amountMinor <= 0
+      ? t('loans.paidOff')
+      : loan.next
+        ? loan.terms.totalPayments
+          ? t('loans.row', {
+              left: loan.left,
+              total: loan.terms.totalPayments,
+              date: formatDayMonth(loan.next.occurredOn, language),
+            })
+          : t('loans.rowNoTotal', {
+              left: loan.left,
+              date: formatDayMonth(loan.next.occurredOn, language),
+            })
+        : t('loans.rowNoPlan', { currency: account.currency })
+    : null;
 
   const content = (
     <ListRow
       title={account.name}
-      subtitle={subtitle}
+      subtitle={loanLine ?? subtitle}
       leading={<CategoryIcon icon={account.icon} color={account.color} />}
       trailing={
         <View style={styles.amount}>
           <AmountText value={balance} sign="negativeOnly" colored={balance.amountMinor < 0} />
           <Text style={[typography.code, { color: colors.textTertiary }]}>
-            {isCard && balance.amountMinor < 0
+            {(isCard || loan) && balance.amountMinor < 0
               ? t('accounts.owed').toUpperCase()
               : account.currency}
           </Text>

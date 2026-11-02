@@ -75,6 +75,8 @@ function SeriesContent() {
   const row = rowParts(look, t);
   const history = entries.filter((e) => e.status !== 'scheduled').reverse();
   const cadence = repeatLabel(t, language, schedule.recurrence, schedule.startOn);
+  // A loan's payments are planned by the loan: read-only here (Flow 4 design decisions).
+  const loanName = schedule.loanAccountId ? (look.toAccount?.name ?? '') : null;
   const standing =
     progress.left === null || progress.total === null
       ? t('recurring.progressNoEnd', { cadence })
@@ -213,37 +215,56 @@ function SeriesContent() {
           </Surface>
         </View>
 
-        <View style={styles.actions}>
-          {next && (
-            <Button
-              label={t('recurring.editSeries')}
-              icon="pencil"
-              variant="secondary"
-              onPress={() =>
-                router.replace({
-                  pathname: '/entry/[id]',
-                  params: { id: next.id, mode: 'series' },
-                })
-              }
-              testID="series-edit"
+        {loanName !== null && schedule.loanAccountId && (
+          <Surface padded={false}>
+            <ListRow
+              title={t('loans.managedBy', { name: loanName })}
+              subtitle={t('loans.openLoan', { name: loanName })}
+              onPress={() => {
+                router.back();
+                router.push({
+                  pathname: '/accounts/[id]',
+                  params: { id: schedule.loanAccountId! },
+                });
+              }}
+              testID="series-loan"
             />
-          )}
-          {progress.left !== 0 && (
+          </Surface>
+        )}
+
+        {loanName === null && (
+          <View style={styles.actions}>
+            {next && (
+              <Button
+                label={t('recurring.editSeries')}
+                icon="pencil"
+                variant="secondary"
+                onPress={() =>
+                  router.replace({
+                    pathname: '/entry/[id]',
+                    params: { id: next.id, mode: 'series' },
+                  })
+                }
+                testID="series-edit"
+              />
+            )}
+            {progress.left !== 0 && (
+              <Button
+                label={t('recurring.endSeries')}
+                variant="secondary"
+                onPress={end}
+                testID="series-end"
+              />
+            )}
             <Button
-              label={t('recurring.endSeries')}
-              variant="secondary"
-              onPress={end}
-              testID="series-end"
+              label={t('recurring.deleteSeries')}
+              icon="trash"
+              variant="danger"
+              onPress={remove}
+              testID="series-delete"
             />
-          )}
-          <Button
-            label={t('recurring.deleteSeries')}
-            icon="trash"
-            variant="danger"
-            onPress={remove}
-            testID="series-delete"
-          />
-        </View>
+          </View>
+        )}
       </ScrollView>
     </>
   );

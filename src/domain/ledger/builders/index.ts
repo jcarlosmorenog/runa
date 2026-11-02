@@ -5,6 +5,7 @@ import { buildCardPayment } from './card-payment';
 import { buildExchange } from './exchange';
 import { buildExpense } from './expense';
 import { buildIncome } from './income';
+import { buildLoanPayment } from './loan-payment';
 import { buildOpeningBalance } from './opening-balance';
 import { buildTransfer } from './transfer';
 
@@ -17,6 +18,7 @@ const BUILDERS = {
   exchange: buildExchange,
   opening_balance: buildOpeningBalance,
   adjustment: buildAdjustment,
+  loan_payment: buildLoanPayment,
 } satisfies Partial<Record<TransactionKind, (input: never) => TransactionDraft>>;
 
 export type BuildableKind = keyof typeof BUILDERS;

@@ -52,6 +52,7 @@ import {
   undoOccurrence,
   updateSeries,
 } from '@/application/schedules';
+import { type LoanDraft, createLoan, replanAfter } from '@/application/loans';
 import { finishSetup, leaveSetup, saveSetupProgress } from '@/application/setup';
 import type { AccountDraft } from '@/domain/accounts';
 import type { Category, SeedLanguage } from '@/domain/categories';
@@ -85,6 +86,8 @@ export type Services = {
   /** A client-generated UUIDv7, for drafts that must keep their id until saved (setup accounts). */
   newId(): string;
   createAccount(draft: AccountDraft): Promise<void>;
+  /** Flow 5 B · Loan: the loan, its terms and its scheduled payments. */
+  createLoan(draft: LoanDraft): Promise<void>;
   updateAccount(id: string, edit: AccountEdit): Promise<void>;
   /** The adjustment recorded, or null when nothing changed. Undo = deleteEntry. */
   adjustBalance(id: string, realBalance: Money): Promise<Transaction | null>;
@@ -161,6 +164,7 @@ export function bindServices(
     calendar,
     newId: () => ids.next(),
     createAccount: (draft) => createAccount({ ...repos, calendar }, draft),
+    createLoan: (draft) => createLoan({ ...repos, ids, calendar }, draft),
     updateAccount: (id, edit) => updateAccount({ ...repos, ids, calendar }, id, edit),
     adjustBalance: (id, real) => adjustBalance({ ...repos, ids, calendar }, id, real),
     archiveAccount: (id) => archiveAccount({ ...repos, ids, calendar }, id),
@@ -177,9 +181,9 @@ export function bindServices(
     recordSeries: (input) => recordSeries({ ...repos, ids, calendar }, input),
     extendSeries: () => extendSeries({ ...repos, ids, calendar }),
     deleteSeries: (scheduleId) => deleteSeries(repos, scheduleId),
-    confirmOccurrence: (input) => confirmOccurrence({ ...repos, calendar }, input),
-    skipOccurrence: (id) => skipOccurrence({ ...repos, calendar }, id),
-    undoOccurrence: (receipt) => undoOccurrence({ ...repos, calendar }, receipt),
+    confirmOccurrence: (input) => confirmOccurrence({ ...repos, ids, calendar }, input),
+    skipOccurrence: (id) => skipOccurrence({ ...repos, ids, calendar }, id),
+    undoOccurrence: (receipt) => undoOccurrence({ ...repos, ids, calendar }, receipt),
     endSeries: (scheduleId) => endSeries({ ...repos, ids, calendar }, scheduleId),
     deleteThisAndFuture: (transactionId) =>
       deleteThisAndFuture({ ...repos, ids, calendar }, transactionId),
@@ -198,7 +202,14 @@ export function bindServices(
     moveCategory: (id, toIndex) => moveCategory({ ...repos, ids }, id, toIndex),
     setEntriesCategory: (entryIds, categoryId) => setEntriesCategory(repos, entryIds, categoryId),
     restoreEntries: (originals) => restoreEntries(repos, originals),
-    deleteEntry: (id) => deleteEntry(repos, id),
-    restoreEntry: (id) => restoreEntry(repos, id),
+    deleteEntry: async (id) => {
+      const before = await repos.transactions.getTransaction(id);
+      await deleteEntry(repos, id);
+      await replanAfter({ ...repos, ids, calendar }, before);
+    },
+    restoreEntry: async (id) => {
+      await restoreEntry(repos, id);
+      await replanAfter({ ...repos, ids, calendar }, await repos.transactions.getTransaction(id));
+    },
   };
 }

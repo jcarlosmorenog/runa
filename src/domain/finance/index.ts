@@ -30,3 +30,14 @@ export {
   ACCOUNT_GROUPS,
   netWorth,
 } from './net-worth';
+export {
+  type AmortizationRow,
+  type LoanSplit,
+  type LoanTerms,
+  INTEREST_VAT_RATE,
+  amortization,
+  assertLoanTerms,
+  fixedPayment,
+  paymentSplit,
+  paymentsNeeded,
+} from './loan';

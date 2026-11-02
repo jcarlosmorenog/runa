@@ -6,6 +6,7 @@ export {
   accountClass,
 } from './account';
 export { type CreditCardTerms, assertCardTerms } from './credit-card-terms';
+export type { LoanTerms } from './loan-terms';
 export {
   type AccountDraft,
   type AccountDraftKind,

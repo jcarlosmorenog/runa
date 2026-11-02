@@ -1,0 +1,105 @@
+appId: com.cmoreno-9930.runa
+name: S10 - Add an existing loan, confirm a payment with its split
+---
+# Notion page 6, S10 + Flow 5 B · Loan: Crédito Auto, 274,000 left, 12.5 % + VAT, 36 of 60 left.
+# Its payments are a loan-owned series; confirming one posts principal to the loan and interest +
+# VAT as expenses, and the rest recalculates.
+- runFlow: ../subflows/launch.yaml
+- extendedWaitUntil:
+    visible:
+      id: home-mark
+    timeout: 60000
+- tapOn:
+    id: tab-accounts
+- tapOn:
+    id: account-new
+- waitForAnimationToEnd
+- tapOn:
+    id: new-loan
+- tapOn:
+    id: loan-name
+- inputText: Crédito Auto
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- scrollUntilVisible:
+    element:
+      id: loan-owed
+    centerElement: true
+- tapOn:
+    id: loan-owed
+- inputText: '274000'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- scrollUntilVisible:
+    element:
+      id: loan-rate
+    centerElement: true
+- tapOn:
+    id: loan-rate
+- inputText: '12.5'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- scrollUntilVisible:
+    element:
+      id: loan-left
+    centerElement: true
+- tapOn:
+    id: loan-left
+- inputText: '36'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- scrollUntilVisible:
+    element:
+      id: loan-total
+    centerElement: true
+- tapOn:
+    id: loan-total
+- inputText: '60'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- scrollUntilVisible:
+    element:
+      id: loan-preview
+    centerElement: true
+- assertVisible: 'Monthly payment ≈ MXN 9,431.35 · last on .*'
+- takeScreenshot: loan-form
+- tapOn:
+    id: loan-add
+- assertVisible: Account added
+- assertVisible:
+    id: account-row-Crédito Auto
+    text: 'Crédito Auto, 36 of 60 left · next .*'
+- takeScreenshot: accounts-loan
+
+# The payments are a loan-owned series: read-only in Recurring.
+- tapOn:
+    id: tab-settings
+- tapOn:
+    id: settings-recurring
+- tapOn: 'Loan payment, Monthly · next .*'
+- waitForAnimationToEnd
+- assertVisible: 'Managed by Crédito Auto.*'
+- assertNotVisible:
+    id: series-edit
+- tapOn:
+    id: series-next
+- waitForAnimationToEnd
+
+# S10: confirm with the bank's split.
+- assertVisible:
+    id: confirm-loan-line
+    text: 'Payment 25 of 60 · 35 left after this'
+- tapOn:
+    id: confirm-principal
+- eraseText
+- inputText: '6500'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- takeScreenshot: confirm-loan
+- scrollUntilVisible:
+    element:
+      id: confirm-button
+    centerElement: true
+- tapOn:
+    id: confirm-button
+- assertVisible: Payment confirmed
+- tapOn:
+    id: tab-accounts
+- assertVisible:
+    id: account-row-Crédito Auto
+    text: 'Crédito Auto, 35 of 60 left · next .*'
+- takeScreenshot: accounts-after-payment

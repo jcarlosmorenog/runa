@@ -105,6 +105,25 @@ export function describeRepositoryContracts(name: string, create: () => Reposito
       await repos.accounts.saveAccount({ ...card, cardTerms: null });
       expect((await repos.accounts.getAccount('acc-card'))?.cardTerms).toBeNull();
     });
+
+    test('keeps a loan’s terms with the account', async () => {
+      await repos.accounts.saveAccount(anAccount());
+      const loan = anAccount({
+        id: 'acc-loan',
+        name: 'Crédito Auto',
+        type: 'loan',
+        loanTerms: {
+          annualRate: '0.125',
+          vatRate: '0.16',
+          totalPayments: 60,
+          paymentsBefore: 24,
+          payment: mxn('7058.48'),
+          payFromAccountId: ACCOUNTS.bbva,
+        },
+      });
+      await repos.accounts.saveAccount(loan);
+      expect(await repos.accounts.getAccount('acc-loan')).toEqual(loan);
+    });
   });
 
   describe(`${name} · ScheduleReader/ScheduleWriter`, () => {
@@ -225,7 +244,8 @@ export function describeRepositoryContracts(name: string, create: () => Reposito
     test('looks up built-in categories by key', async () => {
       for (const category of SCENARIO_CATEGORIES) await repos.categories.saveCategory(category);
       expect((await repos.categories.getBuiltInCategory('fees'))?.id).toBe(CATEGORIES.fees);
-      expect(await repos.categories.getBuiltInCategory('interest')).toBeNull();
+      expect((await repos.categories.getBuiltInCategory('interest'))?.id).toBe(CATEGORIES.interest);
+      expect(await repos.categories.getBuiltInCategory('balance_adjustment')).toBeNull();
     });
 
     test('supports one level of subcategories', async () => {

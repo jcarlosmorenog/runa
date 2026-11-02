@@ -126,3 +126,42 @@ test('amount changes each time: typed at confirm, last amount as the hint', asyn
 
   expect((await services.ledger.monthToDate(TODAY).get()).expenses).toEqual(mxn(950));
 });
+
+test('S10: a loan payment shows its number and an editable split; the total follows', async () => {
+  const services = await createTestServices({ calendar: new FakeCalendar(TODAY) });
+  await services.createLoan({
+    id: 'acc-loan',
+    openingId: 'open-loan',
+    scheduleId: 'sch-loan',
+    name: 'Crédito Auto',
+    institution: 'BBVA',
+    currency: mxn(0).currency,
+    owed: mxn(274000),
+    annualRate: '0.125',
+    vatOnInterest: true,
+    paymentsLeft: 36,
+    totalPayments: 60,
+    nextPaymentOn: TODAY,
+    payFromAccountId: ACCOUNTS.bbva,
+    color: 'pink',
+  });
+  const [due] = await services.ledger.dueEntries(TODAY).get();
+  mockParams.id = due!.id;
+  const user = await show(services);
+
+  expect(await screen.findByTestId('confirm-loan-line')).toHaveTextContent(
+    'Payment 25 of 60 · 35 left after this',
+  );
+  expect(screen.queryByTestId('confirm-keep-repeating')).toBeNull();
+  expect(screen.getByTestId('confirm-interest')).toHaveDisplayValue('2854.17');
+  await user.clear(screen.getByTestId('confirm-principal'));
+  await user.type(screen.getByTestId('confirm-principal'), '5000');
+  expect(screen.getByTestId('confirm-amount')).toHaveTextContent(/8,310.84/);
+
+  await user.press(screen.getByText('Confirm payment'));
+
+  expect(await screen.findByText('Payment confirmed')).toBeOnTheScreen();
+  expect((await services.ledger.loan('acc-loan').get())?.owed).toEqual(mxn(269000));
+  // Interest + VAT are expenses; the principal isn't.
+  expect((await services.ledger.monthToDate(TODAY).get()).expenses).toEqual(mxn('3310.84'));
+});

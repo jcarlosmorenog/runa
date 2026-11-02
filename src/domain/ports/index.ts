@@ -9,6 +9,7 @@ export type {
   CategoryUsage,
   DayEntry,
   LedgerQueries,
+  LoanView,
   MonthToDate,
   Query,
   ReferenceRate,

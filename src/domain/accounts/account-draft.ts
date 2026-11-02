@@ -49,6 +49,7 @@ export function toAccount(draft: AccountDraft, sortOrder: number): Account {
     currency: draft.currency,
     institution: draft.institution?.trim() || null,
     cardTerms: draft.kind === 'credit_card' ? draft.cardTerms : null,
+    loanTerms: null,
     icon: accountDraftIcon(draft),
     color: draft.color,
     archived: false,

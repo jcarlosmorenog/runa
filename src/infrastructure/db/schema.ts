@@ -62,6 +62,29 @@ export const creditCardTerms = sqliteTable(
   ],
 );
 
+/** Part of the account aggregate: written with its loan account (schema v7, Flow 5 B · Loan). */
+export const loanTerms = sqliteTable(
+  'loan_terms',
+  {
+    accountId: text('account_id')
+      .primaryKey()
+      .references(() => accounts.id, { onDelete: 'cascade' }),
+    /** Decimal strings: 12.5 % = "0.125"; VAT on interest "0.16" or "0". */
+    annualRate: text('annual_rate').notNull(),
+    interestVatRate: text('interest_vat_rate').notNull(),
+    method: text('method', { enum: ['fixed_payment'] })
+      .notNull()
+      .default('fixed_payment'),
+    /** In the loan's currency, minor units: principal + interest + VAT each month. */
+    paymentMinor: integer('payment_minor').notNull(),
+    /** All payments of the loan ("36 of 60"); null when unknown. */
+    termMonths: integer('term_months'),
+    paymentsBefore: integer('payments_before').notNull().default(0),
+    payFromAccountId: text('pay_from_account_id').references(() => accounts.id),
+  },
+  (t) => [check('loan_terms_payments_before', sql`${t.paymentsBefore} >= 0`)],
+);
+
 export const categories = sqliteTable(
   'categories',
   {

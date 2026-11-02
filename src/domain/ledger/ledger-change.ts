@@ -26,13 +26,23 @@ export type MoveFields = {
   labelCategoryId?: string | null;
 };
 
-export type LedgerChange = EntryFields | MoveFields;
+/** A loan payment (S10): from an account to the loan, split into principal, interest and VAT. */
+export type LoanPaymentFields = {
+  kind: 'loan_payment';
+  fromAccountId: string;
+  loanAccountId: string;
+  principal: Money;
+  interest: Money;
+  vat: Money;
+};
+
+export type LedgerChange = EntryFields | MoveFields | LoanPaymentFields;
 
 const abs = (value: Money): Money =>
   value.amountMinor < 0 ? { ...value, amountMinor: -value.amountMinor } : value;
 
 /**
- * Reads back what a saved expense, income or move was typed as, so it can be rebuilt with a new
+ * Reads back what a saved expense, income, move or loan payment was typed as, so it can be rebuilt with a new
  * amount (confirming a scheduled entry, Flow 4 B). Other kinds have no form: null.
  */
 export function changeOf(transaction: Transaction): LedgerChange | null {
@@ -48,6 +58,21 @@ export function changeOf(transaction: Transaction): LedgerChange | null {
     const categoryId = idOf(category);
     if (!account || !accountId || !categoryId) return null;
     return { kind: transaction.kind, accountId, categoryId, amount: abs(account.amount) };
+  }
+  if (transaction.kind === 'loan_payment') {
+    const from = idOf(accountLegs.find((p) => p.amount.amountMinor < 0));
+    const loanLeg = postings.find((p) => p.role === 'principal');
+    const loan = idOf(loanLeg);
+    if (!from || !loanLeg || !loan) return null;
+    const zero = { ...loanLeg.amount, amountMinor: 0 };
+    return {
+      kind: 'loan_payment',
+      fromAccountId: from,
+      loanAccountId: loan,
+      principal: loanLeg.amount,
+      interest: postings.find((p) => p.role === 'interest')?.amount ?? zero,
+      vat: postings.find((p) => p.role === 'tax')?.amount ?? zero,
+    };
   }
   if (
     transaction.kind !== 'transfer' &&

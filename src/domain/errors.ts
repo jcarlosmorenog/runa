@@ -25,7 +25,8 @@ export type DomainErrorCode =
   | 'invalid_installments'
   | 'installments_locked'
   | 'invalid_repeat'
-  | 'not_scheduled';
+  | 'not_scheduled'
+  | 'invalid_loan';
 
 export class DomainError extends Error {
   constructor(

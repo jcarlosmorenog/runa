@@ -33,6 +33,7 @@ import type {
   LedgerQueries,
   MonthToDate,
   Query,
+  LoanView,
   ReferenceRate,
   SeriesView,
   StoredTransaction,
@@ -49,8 +50,15 @@ import { accounts, categories, fxRates, postings, schedules, transactions } from
 
 /** Statuses that count toward balances (Data model · Invariants 5). */
 const COUNTED = ['cleared', 'pending'] as const;
-/** Kinds the day list shows (Flow 2 C, Flow 3 D). Loans, assets and others join with M2. */
-const DAY_LIST_KINDS = ['expense', 'income', 'transfer', 'card_payment', 'exchange'] as const;
+/** Kinds the day list shows (Flow 2 C, Flow 3 D, S10). Assets and others join with M2.3. */
+const DAY_LIST_KINDS = [
+  'expense',
+  'income',
+  'transfer',
+  'card_payment',
+  'exchange',
+  'loan_payment',
+] as const;
 /** An account's activity (Flow 5 C): the day-list kinds plus balance adjustments. */
 const ACCOUNT_LIST_KINDS = [...DAY_LIST_KINDS, 'adjustment'] as const;
 /** Real money in and out of an account; opening balances and adjustments aren't flows. */
@@ -120,6 +128,46 @@ export class SqliteLedgerQueries implements LedgerQueries {
         .orderBy(asc(transactions.occurredOn), asc(transactions.occurredAt), asc(transactions.seq))
         .all();
       return { schedule: toSchedule(row), entries: this.toEntries(rows) };
+    });
+  }
+
+  loan(accountId: string): Query<LoanView | null> {
+    return this.live(`loan:${accountId}`, () => {
+      const row = this.db
+        .select()
+        .from(accounts)
+        .where(and(eq(accounts.id, accountId), isNull(accounts.deletedAt)))
+        .get();
+      const account = row ? withCardTerms(this.db, [row])[0]! : null;
+      if (!account?.loanTerms) return null;
+      const owed = money(-(this.accountTotals(accountId).get(accountId) ?? 0), account.currency);
+      const schedule = this.db
+        .select({ id: schedules.id })
+        .from(schedules)
+        .where(and(eq(schedules.loanAccountId, accountId), isNull(schedules.deletedAt)))
+        .get();
+      const payments = schedule
+        ? this.toEntries(
+            this.db
+              .select()
+              .from(transactions)
+              .where(and(eq(transactions.scheduleId, schedule.id), isNull(transactions.deletedAt)))
+              .orderBy(asc(transactions.occurredOn), asc(transactions.seq))
+              .all(),
+          )
+        : [];
+      const scheduled = payments.filter((p) => p.status === 'scheduled');
+      return {
+        account,
+        terms: account.loanTerms,
+        owed,
+        payments,
+        left: scheduled.length,
+        paid:
+          account.loanTerms.paymentsBefore +
+          payments.filter((p) => p.status === 'cleared' || p.status === 'pending').length,
+        next: scheduled[0] ?? null,
+      };
     });
   }
 

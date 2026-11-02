@@ -8,6 +8,7 @@ import { useT } from '@/shared/i18n';
 import { repeatBadge } from '@/shared/repeat-copy';
 import { useObservable } from '@/shared/use-observable';
 import {
+  AmountInput,
   AmountText,
   Badge,
   Button,
@@ -64,7 +65,7 @@ export function ConfirmSheet() {
   const isMove = form.entry.toAccount !== null;
   const tone = isMove ? 'move' : form.entry.kind === 'income' ? 'income' : 'expense';
   const series = form.progress && form.entry.repeat ? form.entry.repeat : null;
-  const canEnd = !!series && form.progress?.left !== 0;
+  const canEnd = !!series && !form.isLoan && form.progress?.left !== 0;
   const fee = form.entry.fee;
 
   return (
@@ -123,7 +124,7 @@ export function ConfirmSheet() {
             />
           ) : (
             <AmountText
-              value={form.entry.amount}
+              value={form.splitTotal ?? form.entry.amount}
               size="hero"
               colored={!isMove}
               sign={isMove ? 'negativeOnly' : 'exceptZero'}
@@ -140,7 +141,41 @@ export function ConfirmSheet() {
               {form.lastTime}
             </Text>
           )}
+          {form.loanLine && (
+            <Text
+              style={[typography.subhead, { color: colors.textSecondary }]}
+              testID="confirm-loan-line"
+            >
+              {form.loanLine}
+            </Text>
+          )}
         </Surface>
+
+        {form.isLoan && (
+          // S10: editable to match the bank statement; the total follows.
+          <Surface padded={false}>
+            {(['principal', 'interest', 'vat'] as const).map((part, index) => (
+              <View key={part}>
+                {index > 0 && <ListDivider inset={spacing.gutter} />}
+                <View style={styles.splitRow}>
+                  <Text style={[typography.body, styles.flex, { color: colors.textSecondary }]}>
+                    {t(part === 'vat' ? 'loans.vatLine' : `loans.${part}`)}
+                  </Text>
+                  <View style={styles.splitInput}>
+                    <AmountInput
+                      value={form.splitText(part)}
+                      onChangeText={(text) => form.setSplitText(part, text)}
+                      currency={form.currency}
+                      accessibilityLabel={t(part === 'vat' ? 'loans.vatLine' : `loans.${part}`)}
+                      compact
+                      testID={`confirm-${part}`}
+                    />
+                  </View>
+                </View>
+              </View>
+            ))}
+          </Surface>
+        )}
 
         {form.kind === 'card_payment' && form.entry.toAccount && (
           <>
@@ -361,6 +396,16 @@ const styles = StyleSheet.create({
   },
   actions: {
     gap: spacing.md,
+  },
+  splitRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    minHeight: 56,
+    paddingHorizontal: spacing.gutter,
+  },
+  splitInput: {
+    width: 170,
   },
   secondary: {
     flexDirection: 'row',

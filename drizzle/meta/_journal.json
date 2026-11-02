@@ -43,6 +43,13 @@
       "when": 1793578307506,
       "tag": "0005_schedule_series",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1793596950327,
+      "tag": "0006_loan_terms",
+      "breakpoints": true
     }
   ]
 }

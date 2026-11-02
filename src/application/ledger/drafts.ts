@@ -3,6 +3,7 @@ import {
   DEFAULT_LABEL_SEED,
   type EntryFields,
   type LedgerChange,
+  type LoanPaymentFields,
   type MoveFields,
   type TransactionDraft,
   type TransferShape,
@@ -13,16 +14,46 @@ import type { AccountReader, CategoryReader } from '@/domain/ports';
 
 type Readers = { accounts: AccountReader; categories: CategoryReader };
 
-export type { EntryFields, LedgerChange, MoveFields } from '@/domain/ledger';
+export type { EntryFields, LedgerChange, LoanPaymentFields, MoveFields } from '@/domain/ledger';
 
 /** Postings + label for a change, after checking accounts, currencies and categories. */
 export async function draftFor(
   readers: Readers,
   change: LedgerChange,
 ): Promise<{ draft: TransactionDraft; labelCategoryId: string | null }> {
-  return change.kind === 'transfer'
-    ? moveDraft(readers, change)
-    : { draft: await entryDraft(readers, change), labelCategoryId: null };
+  if (change.kind === 'transfer') return moveDraft(readers, change);
+  if (change.kind === 'loan_payment') {
+    return { draft: await loanPaymentDraft(readers, change), labelCategoryId: null };
+  }
+  return { draft: await entryDraft(readers, change), labelCategoryId: null };
+}
+
+/** S10: both accounts open, the loan really a loan, all in its currency; interest in Interest. */
+async function loanPaymentDraft(
+  { accounts, categories }: Readers,
+  change: LoanPaymentFields,
+): Promise<TransactionDraft> {
+  const [from, loan] = await Promise.all([
+    accounts.getAccount(change.fromAccountId),
+    accounts.getAccount(change.loanAccountId),
+  ]);
+  if (!from || from.archived || !loan || loan.archived || loan.type !== 'loan') {
+    throw new DomainError('unknown_account', 'A loan payment needs an open account and loan');
+  }
+  if (from.currency !== loan.currency || change.principal.currency !== loan.currency) {
+    throw new DomainError('currency_mismatch', `${loan.name} is paid in ${loan.currency}`);
+  }
+  const interest = await categories.getBuiltInCategory('interest');
+  if (!interest)
+    throw new DomainError('invalid_category', 'The built-in Interest category is missing');
+  return buildTransaction('loan_payment', {
+    fromAccountId: from.id,
+    loanAccountId: loan.id,
+    interestCategoryId: interest.id,
+    principal: change.principal,
+    interest: change.interest,
+    vat: change.vat,
+  });
 }
 
 async function entryDraft(

@@ -14,8 +14,8 @@ type TextFieldProps = {
   multiline?: boolean;
   /** `surface`: white box on the gray screen (Edit sheet); default sits on a card. */
   background?: 'field' | 'surface';
-  /** `number-pad` for digits only (a card's last 4). */
-  keyboardType?: 'default' | 'number-pad';
+  /** `number-pad` for digits only (a card's last 4); `decimal-pad` for a rate. */
+  keyboardType?: 'default' | 'number-pad' | 'decimal-pad';
   testID?: string;
 };
 

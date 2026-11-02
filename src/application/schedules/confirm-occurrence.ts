@@ -1,9 +1,11 @@
 import { DomainError } from '@/domain/errors';
 import { type LedgerChange, type Transaction, changeOf } from '@/domain/ledger';
+import type { LoanSplit } from '@/domain/finance';
 import type { Money } from '@/domain/money';
 import type {
   AccountReader,
   CategoryReader,
+  IdGenerator,
   LocalCalendar,
   ScheduleReader,
   ScheduleWriter,
@@ -15,6 +17,7 @@ import { confirmDate, nextDateOf } from '@/domain/schedules';
 import type { LocalDate } from '@/domain/time';
 
 import { draftFor } from '../ledger/drafts';
+import { replanAfter } from '../loans/loan-payments';
 import {
   type SeriesUndo,
   endFrom,
@@ -28,6 +31,7 @@ export type OccurrenceDeps = {
   categories: CategoryReader;
   transactions: TransactionReader & TransactionWriter;
   schedules: ScheduleReader & ScheduleWriter;
+  ids: IdGenerator;
   calendar: LocalCalendar;
 };
 
@@ -37,6 +41,8 @@ export type ConfirmInput = {
   amount?: Money;
   /** Exchanges: You receive, only known now (Flow 4 B). */
   received?: Money;
+  /** Loan payments: the split as on the bank statement (S10). */
+  split?: LoanSplit;
   /** Edit & confirm (Flow 4 C): the whole entry as edited; replaces amount and received. */
   edited?: {
     change: LedgerChange;
@@ -66,10 +72,10 @@ export type OccurrenceReceipt = {
  */
 export async function confirmOccurrence(
   deps: OccurrenceDeps,
-  { id, amount, received, edited, endSeries = false }: ConfirmInput,
+  { id, amount, received, split, edited, endSeries = false }: ConfirmInput,
 ): Promise<OccurrenceReceipt> {
   const original = await scheduledTransaction(deps, id);
-  const change = edited?.change ?? withAmounts(original, amount, received);
+  const change = edited?.change ?? withAmounts(original, { amount, received, split });
   const { draft, labelCategoryId } = await draftFor(deps, change);
   const today = deps.calendar.today();
   // Never a future day: a real entry can't be in the future (R4).
@@ -95,6 +101,7 @@ export async function confirmOccurrence(
       : edited?.updateFuture
         ? await rewriteFrom(deps, scheduleId, original.occurredOn, edited, id)
         : null;
+  await replanLoan(deps, original);
   return {
     transaction,
     original,
@@ -103,10 +110,14 @@ export async function confirmOccurrence(
   };
 }
 
+/** A loan payment changes what is owed: the loan's later payments recalculate (Flow 5 rules). */
+const replanLoan = replanAfter;
+
 /** Skip once: this occurrence is never posted; a series carries on with the next one. */
 export async function skipOccurrence(deps: OccurrenceDeps, id: string): Promise<OccurrenceReceipt> {
   const original = await scheduledTransaction(deps, id);
   const transaction = await deps.transactions.saveTransaction({ ...original, status: 'void' });
+  await replanLoan(deps, original);
   return { transaction, original, series: null, next: await nextAfter(deps, original) };
 }
 
@@ -117,12 +128,17 @@ export async function undoOccurrence(
 ): Promise<void> {
   await deps.transactions.saveTransaction(receipt.original);
   if (receipt.series) await restoreSeries(deps, receipt.series);
+  await replanLoan(deps, receipt.original);
 }
 
 /** The scheduled entry as typed, with the amounts given at confirm. */
-function withAmounts(original: Transaction, amount?: Money, received?: Money): LedgerChange {
+function withAmounts(
+  original: Transaction,
+  { amount, received, split }: Pick<ConfirmInput, 'amount' | 'received' | 'split'>,
+): LedgerChange {
   const scheduled = changeOf(original);
   if (!scheduled) throw new DomainError('not_scheduled', `${original.kind} can't be confirmed`);
+  if (scheduled.kind === 'loan_payment') return { ...scheduled, ...split };
   const toReceive = scheduled.kind === 'transfer' ? (received ?? scheduled.received) : undefined;
   return {
     ...scheduled,

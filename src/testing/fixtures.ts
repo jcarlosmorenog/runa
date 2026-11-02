@@ -18,6 +18,7 @@ export const CATEGORIES = {
   food: 'cat-food',
   salary: 'cat-salary',
   fees: 'cat-fees',
+  interest: 'cat-interest',
 } as const;
 
 /** Money from major units written as in Notion, e.g. mxn(2030) = 2,030.00 MXN. */
@@ -32,6 +33,7 @@ export function anAccount(overrides: Partial<Account> = {}): Account {
     currency: MXN,
     institution: null,
     cardTerms: null,
+    loanTerms: null,
     icon: 'landmark',
     color: 'blue',
     archived: false,
@@ -67,6 +69,7 @@ export const SCENARIO_CATEGORIES: readonly Category[] = [
   aCategory(),
   aCategory({ id: CATEGORIES.salary, name: 'Salary', type: 'income' }),
   aCategory({ id: CATEGORIES.fees, name: 'Fees', builtIn: 'fees', sortOrder: 9 }),
+  aCategory({ id: CATEGORIES.interest, name: 'Interest', builtIn: 'interest', sortOrder: 10 }),
 ];
 
 export function aTransaction(

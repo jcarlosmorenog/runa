@@ -12,6 +12,8 @@ import { useObservable } from '@/shared/use-observable';
 import { confirmKind, useOccurrenceActions } from './use-occurrence-actions';
 import { useSeries } from './use-series';
 
+type SplitPart = 'principal' | 'interest' | 'vat';
+
 const positive = (value: Money) => (value.amountMinor < 0 ? negate(value) : value);
 const moneyText = (value: Money) => `${value.currency} ${formatAmount(value, 'negativeOnly')}`;
 
@@ -39,6 +41,11 @@ export function useConfirmForm(id: string) {
       : entry.sent.currency
     : BASE_CURRENCY;
   const reference = useObservable(services.ledger.referenceRate(foreign, BASE_CURRENCY));
+  // Loan payments (S10): the split as on the bank statement, and where the loan stands.
+  const loan = useObservable(
+    services.ledger.loan(entry?.kind === 'loan_payment' ? (entry.toAccount?.id ?? '') : ''),
+  );
+  const [splitTyped, setSplitTyped] = useState<Partial<Record<SplitPart, string>>>({});
 
   if (!entry || entry.status !== 'scheduled') return { entry: undefined } as const;
 
@@ -66,12 +73,39 @@ export function useConfirmForm(id: string) {
   const value = input ? parseAmountInput(text, currency) : null;
   const valid = !input || (!!value && value.amountMinor > 0);
 
+  const split = entry.split
+    ? (() => {
+        const part = (key: SplitPart) =>
+          parseAmountInput(splitTyped[key] ?? amountInputText(entry.split![key]), currency);
+        return { principal: part('principal'), interest: part('interest'), vat: part('vat') };
+      })()
+    : null;
+  const splitValid =
+    !split ||
+    (!!split.principal && split.principal.amountMinor > 0 && !!split.interest && !!split.vat);
+  const loanLine =
+    loan && entry.kind === 'loan_payment'
+      ? loan.terms.totalPayments
+        ? t('loans.paymentOf', {
+            number: loan.paid + 1,
+            total: loan.terms.totalPayments,
+            left: Math.max(0, loan.left - 1),
+          })
+        : t('loans.paymentNumber', { number: loan.paid + 1, left: Math.max(0, loan.left - 1) })
+      : null;
+
   async function confirm() {
-    if (!entry || !valid) return;
+    if (!entry || !valid || !splitValid) return;
     const done = await actions.confirm(entry, {
       ...(input === 'amount' && value && { amount: value }),
       ...(input === 'received' && value && { received: value }),
-      endSeries: progress?.left !== 0 && !keepRepeating,
+      ...(split?.principal &&
+        split.interest &&
+        split.vat && {
+          split: { principal: split.principal, interest: split.interest, vat: split.vat },
+        }),
+      // The loan owns its plan: no Keep repeating there.
+      endSeries: !loan && progress?.left !== 0 && !keepRepeating,
     });
     if (done) router.back();
   }
@@ -102,7 +136,21 @@ export function useConfirmForm(id: string) {
       ? t('confirm.lastTime', { amount: moneyText(positive(lastConfirmed ?? scheduledAmount)) })
       : null,
     scheduledAmount,
-    valid,
+    valid: valid && splitValid,
+    isLoan: entry.kind === 'loan_payment',
+    loanLine,
+    splitText: (key: SplitPart) =>
+      splitTyped[key] ?? (entry.split ? amountInputText(entry.split[key]) : ''),
+    setSplitText: (key: SplitPart, text: string) =>
+      setSplitTyped((typed) => ({ ...typed, [key]: text })),
+    splitTotal:
+      split?.principal && split.interest && split.vat
+        ? {
+            ...split.principal,
+            amountMinor:
+              split.principal.amountMinor + split.interest.amountMinor + split.vat.amountMinor,
+          }
+        : null,
     confirm,
     skip,
     // Replaces the sheet rather than stacking a second modal on it.

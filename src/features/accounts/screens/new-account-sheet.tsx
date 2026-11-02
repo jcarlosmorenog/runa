@@ -6,6 +6,7 @@ import { useServices } from '@/di';
 import { type AccountDraftKind, accountDraftIcon } from '@/domain/accounts';
 import { DomainError } from '@/domain/errors';
 import { useT } from '@/shared/i18n';
+import { LoanFormSheet } from './loan-form-sheet';
 import {
   AccountFormSheet,
   CategoryIcon,
@@ -23,14 +24,36 @@ const KINDS: readonly { kind: AccountDraftKind; color: string }[] = [
   { kind: 'credit_card', color: 'purple' },
 ];
 
-/** Flow 5 B: pick a type, fill one sheet. Loans, investments and assets join with their cards. */
+/** Flow 5 B: pick a type, fill one sheet. Investments and assets join with their cards. */
 export function NewAccountSheet() {
   const { colors } = useTheme();
   const { t } = useT();
   const toast = useToast();
   const services = useServices();
-  const [kind, setKind] = useState<AccountDraftKind | null>(null);
+  const [kind, setKind] = useState<AccountDraftKind | 'loan' | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
+
+  if (kind === 'loan') {
+    return (
+      <LoanFormSheet
+        nameError={nameError}
+        onCancel={() => router.back()}
+        onSubmit={async (draft) => {
+          try {
+            await services.createLoan(draft);
+            router.back();
+            toast.show({ message: t('accounts.added') });
+          } catch (error) {
+            if (error instanceof DomainError && error.code === 'duplicate_name') {
+              setNameError(t('accountForm.nameTaken', { name: draft.name }));
+              return;
+            }
+            toast.show({ message: t('quickAdd.saveFailed'), icon: 'circle-alert' });
+          }
+        }}
+      />
+    );
+  }
 
   if (kind) {
     return (
@@ -110,6 +133,26 @@ export function NewAccountSheet() {
             );
           })}
         </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${t('loans.title')}. ${t('loans.hint')}`}
+          onPress={() => setKind('loan')}
+          testID="new-loan"
+          style={({ pressed }) => [
+            styles.tile,
+            styles.wide,
+            { borderColor: colors.border },
+            pressed && styles.pressed,
+          ]}
+        >
+          <CategoryIcon icon="hand-coins" color="pink" />
+          <View style={styles.flex}>
+            <Text style={[typography.body, { color: colors.textPrimary }]}>{t('loans.title')}</Text>
+            <Text style={[typography.subhead, { color: colors.textSecondary }]}>
+              {t('loans.hint')}
+            </Text>
+          </View>
+        </Pressable>
         <View style={styles.note}>
           <Icon name="info" size={14} color={colors.textTertiary} />
           <Text style={[typography.subhead, styles.flex, { color: colors.textSecondary }]}>
@@ -152,6 +195,12 @@ const styles = StyleSheet.create({
     padding: spacing.gutter,
     borderRadius: radius.card,
     borderWidth: StyleSheet.hairlineWidth * 2,
+  },
+  wide: {
+    flex: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.lg,
   },
   pressed: {
     opacity: 0.7,
