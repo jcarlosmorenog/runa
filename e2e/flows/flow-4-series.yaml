@@ -1,0 +1,150 @@
+appId: com.cmoreno-9930.runa
+name: Flow 4 C, F - Edit & confirm, Recurring, series detail, edit, end, delete
+---
+# Notion page 7, Flow 4 C + F: a weekly entry started a week ago; today's is due. Edit & confirm
+# it with Also update future ones, then manage the series from Settings → Recurring.
+- runFlow: ../subflows/launch.yaml
+- extendedWaitUntil:
+    visible:
+      id: home-mark
+    timeout: 60000
+- repeat:
+    times: 7
+    commands:
+      - tapOn:
+          id: previous-day
+- tapOn:
+    id: amount
+- inputText: '500'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- tapOn:
+    id: pick-category
+- tapOn:
+    id: category-Food
+- tapOn:
+    id: description
+- inputText: Cleaning
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- scrollUntilVisible:
+    element:
+      id: repeat-chip
+    centerElement: true
+- tapOn:
+    id: repeat-chip
+- waitForAnimationToEnd
+- tapOn:
+    id: repeat-weekly
+    retryTapIfNoChange: true
+- tapOn:
+    id: ends-after
+# 12 by default; 4 times.
+- repeat:
+    times: 8
+    commands:
+      - tapOn:
+          id: ends-times-minus
+- tapOn:
+    id: repeat-done
+- scrollUntilVisible:
+    element:
+      id: add-entry
+    centerElement: true
+- tapOn:
+    id: add-entry
+- assertVisible: 'Cleaning added · 3 scheduled'
+- extendedWaitUntil:
+    notVisible: 'Cleaning added.*'
+    timeout: 8000
+- scrollUntilVisible:
+    element:
+      id: back-to-today
+    direction: UP
+- tapOn:
+    id: back-to-today
+
+# C: Edit & confirm today's, and update the future ones too.
+- tapOn:
+    id: to-confirm-banner
+- extendedWaitUntil:
+    visible:
+      id: review-sheet
+    timeout: 8000
+- waitForAnimationToEnd
+- tapOn: 'Expense, Cleaning, Food, BBVA Débito, -500.00 Mexican pesos, due today'
+- waitForAnimationToEnd
+- tapOn:
+    id: confirm-edit
+- waitForAnimationToEnd
+- assertVisible: 'Edit & confirm'
+- tapOn:
+    id: edit-amount
+- eraseText
+- inputText: '550'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- scrollUntilVisible:
+    element:
+      id: edit-also-future
+    centerElement: true
+- tapOn:
+    id: edit-also-future
+- takeScreenshot: edit-and-confirm
+- tapOn:
+    id: edit-confirm
+- assertVisible: 'Expense confirmed'
+
+# F: Settings → Recurring → the series.
+- tapOn:
+    id: tab-settings
+- tapOn:
+    id: settings-recurring
+- assertVisible: 'Cleaning, Weekly · next .*, 2 left'
+- takeScreenshot: recurring-list
+- tapOn: 'Cleaning, Weekly · next .*, 2 left'
+- waitForAnimationToEnd
+- assertVisible:
+    id: series-standing
+    text: 'Weekly on .* · 2 of 4 left'
+- assertVisible:
+    id: series-next
+    text: '.*550.*'
+- takeScreenshot: series-detail
+
+# Edit series: from the next one on.
+- tapOn:
+    id: series-edit
+- waitForAnimationToEnd
+- assertVisible: 'Edit series'
+- tapOn:
+    id: edit-amount
+- eraseText
+- inputText: '600'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- tapOn:
+    id: edit-save
+- assertVisible: 'Series updated'
+- waitForAnimationToEnd
+- tapOn: 'Cleaning, Weekly · next .*, 2 left'
+- waitForAnimationToEnd
+- assertVisible:
+    id: series-next
+    text: '.*600.*'
+
+# End series, then delete it.
+- waitForAnimationToEnd
+- tapOn:
+    id: series-end
+    retryTapIfNoChange: true
+- tapOn: End
+- assertVisible: 'Series ended'
+- assertVisible:
+    id: series-standing
+    text: 'Weekly on .* · ended'
+- takeScreenshot: series-ended
+- waitForAnimationToEnd
+- tapOn:
+    id: series-delete
+    retryTapIfNoChange: true
+- tapOn: Delete
+- assertVisible: 'Series deleted'
+- assertVisible: 'No repeating entries. Set Repeat when you add one.'
+- takeScreenshot: recurring-empty

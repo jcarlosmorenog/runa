@@ -23,7 +23,32 @@ export function useEntryActions() {
   const toast = useToast();
   const occurrences = useOccurrenceActions();
 
+  /** Swipe ← on a scheduled occurrence of a series: Skip this one · Delete this and future. */
+  const removeOccurrence = (entry: DayEntry) =>
+    ActionSheetIOS.showActionSheetWithOptions(
+      {
+        options: [t('ledger.skipThis'), t('ledger.deleteFuture'), t('edit.cancel')],
+        destructiveButtonIndex: 1,
+        cancelButtonIndex: 2,
+      },
+      (index) => {
+        if (index === 0) void occurrences.skip(entry);
+        if (index === 1) {
+          void services.deleteThisAndFuture(entry.id).then((undo) =>
+            toast.show({
+              message: t('ledger.deleted'),
+              icon: 'trash',
+              action: undo
+                ? { label: t('quickAdd.undo'), onPress: () => void services.restoreSeries(undo) }
+                : undefined,
+            }),
+          );
+        }
+      },
+    );
+
   const remove = async (entry: DayEntry) => {
+    if (entry.status === 'scheduled' && entry.scheduleId) return removeOccurrence(entry);
     await services.deleteEntry(entry.id);
     toast.show({
       message: t('ledger.deleted'),
@@ -49,11 +74,12 @@ export function useEntryActions() {
           t('confirm.title'),
           t('confirm.skipOnce'),
           t('edit.menuEdit'),
+          ...(entry.scheduleId ? [t('ledger.editSeries')] : []),
           t('ledger.delete'),
           t('edit.cancel'),
         ],
-        destructiveButtonIndex: 3,
-        cancelButtonIndex: 4,
+        destructiveButtonIndex: entry.scheduleId ? 4 : 3,
+        cancelButtonIndex: entry.scheduleId ? 5 : 4,
       },
       (index) => {
         if (index === 0) {
@@ -62,7 +88,11 @@ export function useEntryActions() {
         }
         if (index === 1) void occurrences.skip(entry);
         if (index === 2) edit(entry);
-        if (index === 3) void remove(entry);
+        const series = entry.scheduleId ? 1 : 0;
+        if (series && index === 3) {
+          router.push({ pathname: '/entry/[id]', params: { id: entry.id, mode: 'series' } });
+        }
+        if (index === 3 + series) void remove(entry);
       },
     );
 

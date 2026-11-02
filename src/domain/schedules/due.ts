@@ -37,13 +37,13 @@ export type SeriesProgress = {
 };
 
 /**
- * Counts what's still ahead of `currentId`: scheduled occurrences after it plus those not created
+ * Counts what's still ahead of `currentId` (null: of the whole series, for the Recurring list): scheduled occurrences after it plus those not created
  * yet. Confirmed and skipped ones are used up (Flow 4 rules: Skip consumes the occurrence).
  */
 export function seriesProgress(
   schedule: Schedule,
   occurrencesOfSeries: readonly Occurrence[],
-  currentId: string,
+  currentId: string | null,
 ): SeriesProgress {
   const current = occurrencesOfSeries.find((o) => o.id === currentId);
   const ahead = occurrencesOfSeries

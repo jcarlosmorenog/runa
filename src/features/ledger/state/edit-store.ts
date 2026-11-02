@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 
+import type { Repeat } from '@/application/schedules';
 import type { DayEntry } from '@/domain/ledger';
 import { negate } from '@/domain/money';
 import type { TimeOfDay } from '@/domain/ports';
@@ -17,17 +18,21 @@ type EditFields = DraftFields & {
   status: EditableStatus;
   /** Errors show only after a Save attempt (Flow 2 D validation). */
   triedSave: boolean;
+  /** Edit & confirm (Flow 4 C): Also update future ones. */
+  alsoFuture: boolean;
 };
 
 type EditState = Draft &
   EditFields & {
     /** What was loaded, to tell whether anything changed (Save turns on only then). */
     initial: string;
-    load(entry: DayEntry, day: LocalDate, time: TimeOfDay): void;
+    /** `repeat`: Edit series starts from the series' cadence (Flow 4 F). */
+    load(entry: DayEntry, day: LocalDate, time: TimeOfDay, repeat?: Repeat | null): void;
     setDay(day: LocalDate): void;
     setTime(time: TimeOfDay): void;
     setStatus(status: 'pending' | 'cleared'): void;
     trySave(): void;
+    setAlsoFuture(on: boolean): void;
   };
 
 const EDITED_FIELDS = [
@@ -42,6 +47,7 @@ const EDITED_FIELDS = [
   'receivedText',
   'label',
   'installments',
+  'repeat',
   'day',
   'time',
   'status',
@@ -81,15 +87,18 @@ export const useEditStore = create<EditState>()((set) => ({
   time: { hours: 0, minutes: 0 },
   status: 'cleared',
   triedSave: false,
+  alsoFuture: false,
   initial: '',
-  load: (entry, day, time) => {
+  load: (entry, day, time, repeat = null) => {
     const fields: EditFields = {
       ...draftFromEntry(entry),
       entryId: entry.id,
       day,
       time,
+      repeat,
       status: entry.status,
       triedSave: false,
+      alsoFuture: false,
     };
     set({ ...fields, initial: editSnapshot(fields) });
   },
@@ -97,4 +106,5 @@ export const useEditStore = create<EditState>()((set) => ({
   setTime: (time) => set({ time }),
   setStatus: (status) => set({ status }),
   trySave: () => set({ triedSave: true }),
+  setAlsoFuture: (alsoFuture) => set({ alsoFuture }),
 }));

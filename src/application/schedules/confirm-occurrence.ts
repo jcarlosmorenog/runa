@@ -7,13 +7,21 @@ import type {
   LocalCalendar,
   ScheduleReader,
   ScheduleWriter,
+  TimeOfDay,
   TransactionReader,
   TransactionWriter,
 } from '@/domain/ports';
-import { type Schedule, confirmDate, nextDateOf } from '@/domain/schedules';
+import { confirmDate, nextDateOf } from '@/domain/schedules';
 import type { LocalDate } from '@/domain/time';
 
 import { draftFor } from '../ledger/drafts';
+import {
+  type SeriesUndo,
+  endFrom,
+  restoreSeries,
+  rewriteFrom,
+  scheduledFrom,
+} from './series-changes';
 
 export type OccurrenceDeps = {
   accounts: AccountReader;
@@ -29,6 +37,15 @@ export type ConfirmInput = {
   amount?: Money;
   /** Exchanges: You receive, only known now (Flow 4 B). */
   received?: Money;
+  /** Edit & confirm (Flow 4 C): the whole entry as edited; replaces amount and received. */
+  edited?: {
+    change: LedgerChange;
+    description: string;
+    day: LocalDate;
+    time: TimeOfDay;
+    /** Also update future ones: the series records this from now on. */
+    updateFuture: boolean;
+  };
   /** Keep repeating off: the series ends after this one. */
   endSeries?: boolean;
 };
@@ -37,8 +54,8 @@ export type ConfirmInput = {
 export type OccurrenceReceipt = {
   readonly transaction: Transaction;
   readonly original: Transaction;
-  /** Set when Keep repeating was turned off: the series as it was and the occurrences removed. */
-  readonly ended: { readonly schedule: Schedule; readonly removedIds: readonly string[] } | null;
+  /** The series as it was, when Keep repeating was turned off or future ones were updated. */
+  readonly series: SeriesUndo | null;
   /** The series' next scheduled day (Skipped · next on 15 Nov). */
   readonly next: LocalDate | null;
 };
@@ -49,48 +66,69 @@ export type OccurrenceReceipt = {
  */
 export async function confirmOccurrence(
   deps: OccurrenceDeps,
-  { id, amount, received, endSeries = false }: ConfirmInput,
+  { id, amount, received, edited, endSeries = false }: ConfirmInput,
 ): Promise<OccurrenceReceipt> {
   const original = await scheduledTransaction(deps, id);
-  const scheduled = changeOf(original);
-  if (!scheduled) throw new DomainError('not_scheduled', `${original.kind} can't be confirmed`);
-  const toReceive = scheduled.kind === 'transfer' ? (received ?? scheduled.received) : undefined;
-  const change: LedgerChange = {
-    ...scheduled,
-    amount: amount ?? scheduled.amount,
-    ...(toReceive && { received: toReceive }),
-  };
+  const change = edited?.change ?? withAmounts(original, amount, received);
   const { draft, labelCategoryId } = await draftFor(deps, change);
-  const day = confirmDate(original.occurredOn, deps.calendar.today());
+  const today = deps.calendar.today();
+  // Never a future day: a real entry can't be in the future (R4).
+  const day = confirmDate(edited?.day ?? original.occurredOn, today);
   const transaction = await deps.transactions.saveTransaction({
     ...original,
     ...draft,
     labelCategoryId,
+    description: edited ? edited.description.trim() : original.description,
     occurredOn: day,
-    occurredAt:
-      day === original.occurredOn ? original.occurredAt : deps.calendar.atCurrentTime(day),
+    occurredAt: edited
+      ? deps.calendar.instantAt(day, edited.time)
+      : day === original.occurredOn
+        ? original.occurredAt
+        : deps.calendar.atCurrentTime(day),
     status: 'cleared',
   });
-  const ended = endSeries && original.scheduleId ? await endAfter(deps, original) : null;
-  return { transaction, original, ended, next: ended ? null : await nextAfter(deps, original) };
+  const scheduleId = original.scheduleId;
+  const series = !scheduleId
+    ? null
+    : endSeries
+      ? await endFrom(deps, scheduleId, original.occurredOn, id)
+      : edited?.updateFuture
+        ? await rewriteFrom(deps, scheduleId, original.occurredOn, edited, id)
+        : null;
+  return {
+    transaction,
+    original,
+    series,
+    next: endSeries ? null : await nextAfter(deps, original),
+  };
 }
 
 /** Skip once: this occurrence is never posted; a series carries on with the next one. */
 export async function skipOccurrence(deps: OccurrenceDeps, id: string): Promise<OccurrenceReceipt> {
   const original = await scheduledTransaction(deps, id);
   const transaction = await deps.transactions.saveTransaction({ ...original, status: 'void' });
-  return { transaction, original, ended: null, next: await nextAfter(deps, original) };
+  return { transaction, original, series: null, next: await nextAfter(deps, original) };
 }
 
-/** Undo of a confirm or skip: back to scheduled, and an ended series gets its occurrences back. */
+/** Undo of a confirm or skip: back to scheduled, and the series as it was. */
 export async function undoOccurrence(
   deps: OccurrenceDeps,
   receipt: OccurrenceReceipt,
 ): Promise<void> {
   await deps.transactions.saveTransaction(receipt.original);
-  if (!receipt.ended) return;
-  for (const id of receipt.ended.removedIds) await deps.transactions.restoreTransaction(id);
-  await deps.schedules.saveSchedule(receipt.ended.schedule);
+  if (receipt.series) await restoreSeries(deps, receipt.series);
+}
+
+/** The scheduled entry as typed, with the amounts given at confirm. */
+function withAmounts(original: Transaction, amount?: Money, received?: Money): LedgerChange {
+  const scheduled = changeOf(original);
+  if (!scheduled) throw new DomainError('not_scheduled', `${original.kind} can't be confirmed`);
+  const toReceive = scheduled.kind === 'transfer' ? (received ?? scheduled.received) : undefined;
+  return {
+    ...scheduled,
+    amount: amount ?? scheduled.amount,
+    ...(toReceive && { received: toReceive }),
+  };
 }
 
 async function scheduledTransaction(deps: OccurrenceDeps, id: string): Promise<Transaction> {
@@ -102,28 +140,10 @@ async function scheduledTransaction(deps: OccurrenceDeps, id: string): Promise<T
   return transaction;
 }
 
-/** Scheduled occurrences after `current`, oldest first. */
-async function laterOccurrences(deps: OccurrenceDeps, current: Transaction) {
-  if (!current.scheduleId) return [];
-  return (await deps.transactions.seriesTransactions(current.scheduleId)).filter(
-    (t) => t.id !== current.id && t.status === 'scheduled' && t.occurredOn >= current.occurredOn,
-  );
-}
-
 async function nextAfter(deps: OccurrenceDeps, current: Transaction): Promise<LocalDate | null> {
   if (!current.scheduleId) return null;
-  const later = await laterOccurrences(deps, current);
-  if (later[0]) return later[0].occurredOn;
+  const [later] = await scheduledFrom(deps, current.scheduleId, current.occurredOn, current.id);
+  if (later) return later.occurredOn;
   const schedule = await deps.schedules.getSchedule(current.scheduleId);
   return schedule ? nextDateOf(schedule) : null;
-}
-
-/** No more after `current`: later occurrences are removed and none are created. */
-async function endAfter(deps: OccurrenceDeps, current: Transaction) {
-  const schedule = await deps.schedules.getSchedule(current.scheduleId!);
-  if (!schedule) return null;
-  const later = await laterOccurrences(deps, current);
-  for (const t of later) await deps.transactions.deleteTransaction(t.id);
-  await deps.schedules.saveSchedule({ ...schedule, nextIndex: null });
-  return { schedule, removedIds: later.map((t) => t.id) };
 }

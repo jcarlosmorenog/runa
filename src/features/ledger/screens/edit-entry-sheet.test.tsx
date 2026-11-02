@@ -4,6 +4,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { type Services, ServicesProvider } from '@/di';
 import { localDate } from '@/domain/time';
+import { FakeCalendar } from '@/testing/fakes/fake-calendar';
 import { ACCOUNTS, CATEGORIES, MXN, mxn } from '@/testing/fixtures';
 import { createTestServices } from '@/testing/test-services';
 import { ToastProvider } from '@/ui';
@@ -11,7 +12,7 @@ import { ToastProvider } from '@/ui';
 import { useEditStore } from '../state/edit-store';
 import { EditEntrySheet } from './edit-entry-sheet';
 
-const mockRouter = { back: jest.fn(), push: jest.fn() };
+const mockRouter = { back: jest.fn(), push: jest.fn(), replace: jest.fn() };
 let mockParams: Record<string, string> = {};
 jest.mock('expo-router', () => ({
   get router() {
@@ -30,8 +31,8 @@ const METRICS = {
 };
 const TODAY = localDate('2026-10-14');
 
-async function openSheet(services: Services, id: string) {
-  mockParams = { id };
+async function openSheet(services: Services, id: string, mode?: string) {
+  mockParams = mode ? { id, mode } : { id };
   await render(
     <SafeAreaProvider initialMetrics={METRICS}>
       <ServicesProvider services={services}>
@@ -232,5 +233,95 @@ describe('Edit sheet · Installments (Flow 2 D, S3)', () => {
     expect(
       screen.getByText("Can't change after the first installment is billed."),
     ).toBeOnTheScreen();
+  });
+});
+
+/** Rent ×12 monthly from 14 Sep (made then); today is 14 Oct, so October's is due. */
+async function rentSeries() {
+  const calendar = new FakeCalendar(localDate('2026-09-14'));
+  const services = await createTestServices({ calendar });
+  const { schedule } = await services.recordSeries({
+    change: {
+      kind: 'expense',
+      accountId: ACCOUNTS.bbva,
+      categoryId: CATEGORIES.food,
+      amount: mxn(18000),
+    },
+    description: 'Rent',
+    day: localDate('2026-09-14'),
+    repeat: {
+      recurrence: { frequency: 'monthly' },
+      end: { kind: 'after', times: 12 },
+      amountVaries: false,
+    },
+  });
+  calendar.setToday(TODAY);
+  const series = async () => (await services.ledger.series(schedule.id).get())!.entries;
+  return { services, series };
+}
+
+const amountOf = (entry: { amount: { amountMinor: number } }) => entry.amount.amountMinor;
+
+describe('Series (Flow 4 C, F)', () => {
+  test('Edit & confirm: posts as edited; Also update future ones changes the next ones', async () => {
+    const { services, series } = await rentSeries();
+    const oct = (await series())[1]!;
+    const user = await openSheet(services, oct.id, 'confirm');
+    expect(screen.getByText('Edit & confirm')).toBeOnTheScreen();
+    expect(screen.queryByTestId('edit-status')).toBeNull();
+    await user.clear(screen.getByLabelText('Amount'));
+    await user.type(screen.getByLabelText('Amount'), '19000');
+    await act(() => useEditStore.getState().setAlsoFuture(true));
+
+    await user.press(screen.getByText('Confirm expense'));
+
+    expect(mockRouter.back).toHaveBeenCalled();
+    const after = await series();
+    expect(after[1]).toMatchObject({ status: 'cleared' });
+    expect(after.slice(1, 3).map(amountOf)).toEqual([-1900000, -1900000]);
+  });
+
+  test('editing one occurrence asks how far it goes: This and future', async () => {
+    const { services, series } = await rentSeries();
+    const oct = (await series())[1]!;
+    const user = await openSheet(services, oct.id);
+    expect(screen.getByTestId('edit-series')).toHaveTextContent(/Monthly · 11 left/);
+    await user.clear(screen.getByLabelText('Amount'));
+    await user.type(screen.getByLabelText('Amount'), '18500');
+    await user.press(screen.getByTestId('edit-save'));
+
+    const [options, choose] = (
+      ActionSheetIOS.showActionSheetWithOptions as jest.Mock
+    ).mock.calls.at(-1)!;
+    expect(options.options).toEqual(['This one only', 'This and future', 'Cancel']);
+    await act(() => choose(1));
+
+    const after = await series();
+    expect(after.map(amountOf).slice(0, 3)).toEqual([-1800000, -1850000, -1850000]);
+    expect(after[1]!.status).toBe('scheduled');
+  });
+
+  test('Edit series: the cadence is editable and applies from the next one on', async () => {
+    const { services, series } = await rentSeries();
+    const oct = (await series())[1]!;
+    const user = await openSheet(services, oct.id, 'series');
+    expect(screen.getByText('Edit series')).toBeOnTheScreen();
+    expect(screen.getByTestId('edit-repeat')).toHaveTextContent(/Monthly on the 14th · 11 times/);
+    expect(screen.queryByTestId('edit-date')).toBeNull();
+    await act(() =>
+      useEditStore.getState().setRepeat({
+        recurrence: { frequency: 'custom', every: 2, unit: 'months' },
+        end: { kind: 'after', times: 2 },
+        amountVaries: false,
+      }),
+    );
+    await user.press(screen.getByTestId('edit-save'));
+
+    expect(mockRouter.back).toHaveBeenCalled();
+    expect((await series()).map((e) => e.occurredOn)).toEqual([
+      '2026-09-14',
+      '2026-10-14',
+      '2026-12-14',
+    ]);
   });
 });

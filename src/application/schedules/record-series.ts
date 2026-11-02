@@ -89,8 +89,11 @@ export async function extendSeries(deps: SeriesDeps): Promise<number> {
   return created;
 }
 
-/** Creates the occurrences from `nextIndex` up to the horizon and saves where the series is up to. */
-async function materialize(deps: SeriesDeps, schedule: Schedule) {
+/**
+ * Creates the occurrences from `nextIndex` up to the horizon and saves where the series is up to.
+ * `postFirst`: a new series adds its first one now when it's due; a re-planned one doesn't.
+ */
+export async function materialize(deps: SeriesDeps, schedule: Schedule, { postFirst = true } = {}) {
   const today = deps.calendar.today();
   const through = addDays(today, HORIZON_DAYS);
   const due = occurrences(schedule.startOn, schedule.recurrence, schedule.end, {
@@ -111,10 +114,10 @@ async function materialize(deps: SeriesDeps, schedule: Schedule) {
         occurredAt: deps.calendar.atCurrentTime(date),
         timeZone: deps.calendar.timeZone(),
         // Only the first one, on its day or earlier, is real now; the rest wait for Confirm.
-        status: index === 0 && date <= today ? 'cleared' : 'scheduled',
+        status: postFirst && index === 0 && date <= today ? 'cleared' : 'scheduled',
         description: schedule.template.description,
         labelCategoryId,
-        source: index === 0 ? 'manual' : 'schedule',
+        source: postFirst && index === 0 ? 'manual' : 'schedule',
         scheduleId: schedule.id,
         installments: null,
       }),

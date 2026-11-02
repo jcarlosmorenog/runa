@@ -4,15 +4,14 @@ import { useState } from 'react';
 import { useServices } from '@/di';
 import { BASE_CURRENCY } from '@/domain/finance';
 import { type Money, convert, negate, orientRate } from '@/domain/money';
-import type { Query, SeriesView } from '@/domain/ports';
 import { confirmDate, seriesProgress } from '@/domain/schedules';
 import { amountInputText, formatAmount, parseAmountInput } from '@/shared/format';
 import { useT } from '@/shared/i18n';
 import { useObservable } from '@/shared/use-observable';
 
 import { confirmKind, useOccurrenceActions } from './use-occurrence-actions';
+import { useSeries } from './use-series';
 
-const NO_SERIES: Query<null> = { get: async () => null, observe: () => () => {} };
 const positive = (value: Money) => (value.amountMinor < 0 ? negate(value) : value);
 const moneyText = (value: Money) => `${value.currency} ${formatAmount(value, 'negativeOnly')}`;
 
@@ -30,9 +29,7 @@ export function useConfirmForm(id: string) {
   const stored = useObservable(services.ledger.transaction(id));
   const day = stored?.transaction.occurredOn ?? today;
   const entry = useObservable(services.ledger.dayEntries(day))?.find((e) => e.id === id);
-  const series: SeriesView | null | undefined = useObservable(
-    entry?.scheduleId ? services.ledger.series(entry.scheduleId) : NO_SERIES,
-  );
+  const series = useSeries(entry?.scheduleId);
   const [typed, setTyped] = useState<string>();
   const [keepRepeating, setKeepRepeating] = useState(true);
   const sentCurrency = entry?.sent?.currency ?? entry?.amount.currency ?? BASE_CURRENCY;
@@ -109,6 +106,7 @@ export function useConfirmForm(id: string) {
     confirm,
     skip,
     // Replaces the sheet rather than stacking a second modal on it.
-    edit: () => router.replace({ pathname: '/entry/[id]', params: { id: entry.id } }),
+    edit: () =>
+      router.replace({ pathname: '/entry/[id]', params: { id: entry.id, mode: 'confirm' } }),
   };
 }

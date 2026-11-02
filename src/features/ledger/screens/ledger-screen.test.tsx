@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, userEvent, within } from '@testing-library/react-native';
+import { ActionSheetIOS } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -239,4 +240,39 @@ test('Flow 4 A, E: the To confirm banner turns red when overdue; rows read Due a
   const [overdue] = await services.ledger.dueEntries(localDate('2026-09-21')).get();
   await act(() => services.confirmOccurrence({ id: overdue!.id }));
   expect(await screen.findByTestId('to-confirm-banner')).toHaveTextContent(/1 scheduled entry due/);
+});
+
+test('Flow 4 E: Delete on a scheduled series row offers Skip this one · Delete this and future', async () => {
+  const sheet = jest
+    .spyOn(ActionSheetIOS, 'showActionSheetWithOptions')
+    .mockImplementation(() => {});
+  const calendar = new FakeCalendar(localDate('2026-09-21'));
+  const services = await createTestServices({ calendar });
+  await services.recordSeries({
+    change: {
+      kind: 'expense',
+      accountId: ACCOUNTS.bbva,
+      categoryId: CATEGORIES.food,
+      amount: mxn(500),
+    },
+    description: 'Cleaning',
+    day: localDate('2026-09-14'),
+    repeat: {
+      recurrence: { frequency: 'weekly' },
+      end: { kind: 'after', times: 4 },
+      amountVaries: false,
+    },
+  });
+  await renderLedger(services);
+  await act(() => useLedgerStore.getState().selectDay(localDate('2026-09-28')));
+  const row = await screen.findByLabelText(/Cleaning.*scheduled, repeats weekly/);
+
+  await fireEvent(row, 'accessibilityAction', { nativeEvent: { actionName: 'delete' } });
+  const [options, choose] = sheet.mock.calls.at(-1)!;
+  expect(options.options).toEqual(['Skip this one', 'Delete this and future', 'Cancel']);
+  await act(() => choose(1));
+
+  expect(await screen.findByText('Entry deleted')).toBeOnTheScreen();
+  expect(await services.ledger.dayEntries(localDate('2026-10-05')).get()).toEqual([]);
+  sheet.mockRestore();
 });

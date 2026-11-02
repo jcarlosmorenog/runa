@@ -61,6 +61,8 @@ export interface LedgerQueries {
   dueEntries(today: LocalDate): Query<DayEntry[]>;
   /** A series with all its occurrences, skipped ones included, oldest first; null once deleted. */
   series(scheduleId: string): Query<SeriesView | null>;
+  /** Every live series with its occurrences, oldest first (Settings → Recurring, Flow 4 F). */
+  allSeries(): Query<SeriesView[]>;
   monthToDate(day: LocalDate): Query<MonthToDate>;
   /** One transaction for the Edit sheet and when it was last edited; null once deleted. */
   transaction(id: string): Query<StoredTransaction | null>;

@@ -123,6 +123,42 @@ export class SqliteLedgerQueries implements LedgerQueries {
     });
   }
 
+  allSeries(): Query<SeriesView[]> {
+    return this.live('all-series', () => {
+      const rows = this.db
+        .select()
+        .from(schedules)
+        .where(isNull(schedules.deletedAt))
+        .orderBy(asc(schedules.createdAt))
+        .all();
+      if (rows.length === 0) return [];
+      const entries = this.toEntries(
+        this.db
+          .select()
+          .from(transactions)
+          .where(
+            and(
+              inArray(
+                transactions.scheduleId,
+                rows.map((r) => r.id),
+              ),
+              isNull(transactions.deletedAt),
+            ),
+          )
+          .orderBy(
+            asc(transactions.occurredOn),
+            asc(transactions.occurredAt),
+            asc(transactions.seq),
+          )
+          .all(),
+      );
+      return rows.map((row) => ({
+        schedule: toSchedule(row),
+        entries: entries.filter((e) => e.scheduleId === row.id),
+      }));
+    });
+  }
+
   /** Rows → day-list entries. A deleted category reads as Uncategorized (null). */
   private toEntries(rows: (typeof transactions.$inferSelect)[]): DayEntry[] {
     if (rows.length === 0) return [];

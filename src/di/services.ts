@@ -37,12 +37,20 @@ import {
   type OccurrenceReceipt,
   type RecordSeriesInput,
   type RecordedSeries,
+  type SeriesUndo,
+  type UpdateSeriesInput,
   confirmOccurrence,
+  deleteFutureOfSeries,
   deleteSeries,
+  deleteThisAndFuture,
+  editThisAndFuture,
+  endSeries,
   extendSeries,
   recordSeries,
+  restoreSeries,
   skipOccurrence,
   undoOccurrence,
+  updateSeries,
 } from '@/application/schedules';
 import { finishSetup, leaveSetup, saveSetupProgress } from '@/application/setup';
 import type { AccountDraft } from '@/domain/accounts';
@@ -104,6 +112,19 @@ export type Services = {
   /** Skip once: never posted; the series carries on. */
   skipOccurrence(id: string): Promise<OccurrenceReceipt>;
   undoOccurrence(receipt: OccurrenceReceipt): Promise<void>;
+  /** Flow 4 F: no more after today. Undo = restoreSeries. */
+  endSeries(scheduleId: string): Promise<SeriesUndo | null>;
+  /** Flow 4 E: this scheduled occurrence and the later ones go. Undo = restoreSeries. */
+  deleteThisAndFuture(transactionId: string): Promise<SeriesUndo | null>;
+  /** Flow 4 F: future entries go; confirmed ones stay. */
+  deleteFutureOfSeries(scheduleId: string): Promise<void>;
+  /** Edit sheet, This and future: the entry as edited, and the series from now on. */
+  editThisAndFuture(
+    input: UpdateTransactionInput,
+  ): Promise<{ transaction: Transaction; series: SeriesUndo | null }>;
+  /** Flow 4 F Edit series: the next one onwards. */
+  updateSeries(input: UpdateSeriesInput): Promise<void>;
+  restoreSeries(undo: SeriesUndo): Promise<void>;
   updateTransaction(input: UpdateTransactionInput): Promise<Transaction>;
   duplicateTransaction(id: string): Promise<Transaction>;
   createCategory(input: CategoryInput): Promise<Category>;
@@ -159,6 +180,14 @@ export function bindServices(
     confirmOccurrence: (input) => confirmOccurrence({ ...repos, calendar }, input),
     skipOccurrence: (id) => skipOccurrence({ ...repos, calendar }, id),
     undoOccurrence: (receipt) => undoOccurrence({ ...repos, calendar }, receipt),
+    endSeries: (scheduleId) => endSeries({ ...repos, ids, calendar }, scheduleId),
+    deleteThisAndFuture: (transactionId) =>
+      deleteThisAndFuture({ ...repos, ids, calendar }, transactionId),
+    deleteFutureOfSeries: (scheduleId) =>
+      deleteFutureOfSeries({ ...repos, ids, calendar }, scheduleId),
+    editThisAndFuture: (input) => editThisAndFuture({ ...repos, ids, calendar }, input),
+    updateSeries: (input) => updateSeries({ ...repos, ids, calendar }, input),
+    restoreSeries: (undo) => restoreSeries(repos, undo),
     updateTransaction: (input) => updateTransaction({ ...repos, calendar }, input),
     duplicateTransaction: (id) => duplicateTransaction({ ...repos, ids, calendar }, id),
     createCategory: (input) => createCategory({ ...repos, ids }, input),

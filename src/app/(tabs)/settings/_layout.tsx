@@ -21,6 +21,7 @@ export default function SettingsLayout() {
         options={{ title: t('settings.title'), headerLargeTitleEnabled: true }}
       />
       <Stack.Screen name="categories" options={{ title: t('categories.title') }} />
+      <Stack.Screen name="recurring" options={{ title: t('recurring.title') }} />
       <Stack.Screen name="uncategorized" options={{ title: t('categories.uncategorized') }} />
     </Stack>
   );

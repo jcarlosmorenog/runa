@@ -89,7 +89,7 @@ describe('confirmOccurrence (Flow 4 B)', () => {
 
     const receipt = await confirmOccurrence(deps, { id: oct.id, endSeries: true });
 
-    expect(receipt.ended?.removedIds).toHaveLength(10);
+    expect(receipt.series?.removedIds).toHaveLength(10);
     expect(await series()).toHaveLength(1);
     expect((await repos.schedules.getSchedule(schedule.id))?.nextIndex).toBeNull();
 

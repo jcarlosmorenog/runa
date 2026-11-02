@@ -8,6 +8,18 @@ export {
 } from './confirm-occurrence';
 export { type DeleteSeriesDeps, deleteSeries } from './delete-series';
 export {
+  type ManageSeriesDeps,
+  type UpdateSeriesInput,
+  deleteFutureOfSeries,
+  deleteThisAndFuture,
+  editThisAndFuture,
+  endSeries,
+  remainingEnd,
+  seriesEditFrom,
+  updateSeries,
+} from './manage-series';
+export { type SeriesUndo, restoreSeries } from './series-changes';
+export {
   HORIZON_DAYS,
   type RecordSeriesInput,
   type RecordedSeries,

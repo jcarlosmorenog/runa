@@ -1,10 +1,12 @@
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useEffect } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
+import { seriesProgress } from '@/domain/schedules';
 import { type LocalDate, dateParts, localDate } from '@/domain/time';
 import { formatDayMonth } from '@/shared/format';
 import { useT } from '@/shared/i18n';
+import { repeatBadge, repeatSummary } from '@/shared/repeat-copy';
 import {
   Button,
   CategoryIcon,
@@ -27,7 +29,7 @@ import {
   useTheme,
 } from '@/ui';
 
-import { useEditForm } from '../hooks/use-edit-form';
+import { type EditMode, useEditForm } from '../hooks/use-edit-form';
 import type { EntryKind } from '../state/draft';
 import { useEditStore } from '../state/edit-store';
 
@@ -36,12 +38,15 @@ const DIVIDER_INSET = spacing.gutter + 30 + spacing.xl;
 const pick = (pathname: string, params: Record<string, string> = {}) =>
   router.push({ pathname, params: { ...params, draft: 'edit' } } as never);
 
-/** Flow 2 D + Flow 3 E: edit any expense, income or move. Opened by tapping a day-list row. */
+/**
+ * Flow 2 D + Flow 3 E: edit any expense, income or move. Opened by tapping a day-list row.
+ * `?mode=confirm`: Edit & confirm (Flow 4 C). `?mode=series`: Edit series (Flow 4 F).
+ */
 export function EditEntrySheet() {
   const { colors } = useTheme();
   const { t, language } = useT();
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const form = useEditForm(id);
+  const { id, mode = 'edit' } = useLocalSearchParams<{ id: string; mode?: EditMode }>();
+  const form = useEditForm(id, mode);
   const { draft, account, to, entry, stored, errors } = form;
 
   // Each opening starts from the saved entry, not a discarded draft.
@@ -56,15 +61,26 @@ export function EditEntrySheet() {
       <View style={[styles.header, { backgroundColor: colors.surface }]}>
         <HeaderButton label={t('edit.cancel')} onPress={form.cancel} testID="edit-cancel" />
         <Text accessibilityRole="header" style={[styles.title, { color: colors.textPrimary }]}>
-          {t('edit.title')}
+          {t(
+            mode === 'confirm'
+              ? 'edit.confirmTitle'
+              : mode === 'series'
+                ? 'edit.seriesTitle'
+                : 'edit.title',
+          )}
         </Text>
-        <HeaderButton
-          label={t('edit.save')}
-          bold
-          disabled={!form.dirty}
-          onPress={() => void form.save()}
-          testID="edit-save"
-        />
+        {mode === 'confirm' ? (
+          // Confirm is the button at the bottom (Flow 4 C).
+          <View style={styles.headerSpacer} />
+        ) : (
+          <HeaderButton
+            label={t('edit.save')}
+            bold
+            disabled={!form.dirty}
+            onPress={() => void form.save()}
+            testID="edit-save"
+          />
+        )}
       </View>
     </>
   );
@@ -78,6 +94,10 @@ export function EditEntrySheet() {
     { value: 'transfer', label: t('quickAdd.transfer') },
   ];
   const at = toDate(draft.day, draft.time.hours, draft.time.minutes);
+  const repeat = draft.repeat ?? form.seriesRepeat;
+  const seriesLeft = form.series
+    ? seriesProgress(form.series.schedule, form.series.entries, null).left
+    : undefined;
   const label = draft.label;
 
   return (
@@ -89,6 +109,11 @@ export function EditEntrySheet() {
         contentContainerStyle={styles.content}
         testID="edit-sheet"
       >
+        {mode === 'series' && (
+          <Text style={[typography.subhead, { color: colors.textSecondary }]}>
+            {t('edit.seriesHint')}
+          </Text>
+        )}
         <Surface style={styles.amountCard}>
           <TypePill
             label={
@@ -286,7 +311,7 @@ export function EditEntrySheet() {
                 error={errors.category ? t('edit.categoryError') : undefined}
                 testID="edit-category"
               />
-              {form.installments && (
+              {form.installments && mode !== 'series' && (
                 <>
                   <ListDivider inset={DIVIDER_INSET} />
                   <DetailRow
@@ -313,48 +338,91 @@ export function EditEntrySheet() {
               )}
             </>
           )}
-          <ListDivider inset={DIVIDER_INSET} />
-          <DetailRow icon="calendar-x" label={t('edit.date')}>
-            <DateTimeField
-              mode="date"
-              value={at}
-              label={t('edit.date')}
-              onChange={(value) => useEditStore.getState().setDay(localDateOf(value))}
-              testID="edit-date"
-            />
-          </DetailRow>
-          <ListDivider inset={DIVIDER_INSET} />
-          <DetailRow icon="clock" label={t('edit.time')}>
-            <DateTimeField
-              mode="time"
-              value={at}
-              label={t('edit.time')}
-              onChange={(value) =>
-                useEditStore
-                  .getState()
-                  .setTime({ hours: value.getHours(), minutes: value.getMinutes() })
-              }
-              testID="edit-time"
-            />
-          </DetailRow>
-          <ListDivider inset={DIVIDER_INSET} />
-          <DetailRow
-            icon="circle-check"
-            label={t('edit.status')}
-            value={t(`edit.${draft.status === 'void' ? 'cleared' : draft.status}`)}
-            leading={
-              <View
-                style={[
-                  styles.dot,
-                  {
-                    backgroundColor: draft.status === 'cleared' ? colors.income : colors.warning,
-                  },
-                ]}
+          {mode === 'series' && repeat ? (
+            <>
+              <ListDivider inset={DIVIDER_INSET} />
+              <DetailRow
+                icon="repeat"
+                label={t('edit.repeat')}
+                value={repeatSummary(t, language, repeat.recurrence, repeat.end, entry.occurredOn)}
+                onPress={() => pick('/repeat', { start: entry.occurredOn })}
+                testID="edit-repeat"
               />
-            }
-            onPress={draft.status === 'scheduled' ? undefined : form.chooseStatus}
-            testID="edit-status"
-          />
+            </>
+          ) : (
+            <>
+              <ListDivider inset={DIVIDER_INSET} />
+              <DetailRow icon="calendar-x" label={t('edit.date')}>
+                <DateTimeField
+                  mode="date"
+                  value={at}
+                  label={t('edit.date')}
+                  onChange={(value) => useEditStore.getState().setDay(localDateOf(value))}
+                  testID="edit-date"
+                />
+              </DetailRow>
+              <ListDivider inset={DIVIDER_INSET} />
+              <DetailRow icon="clock" label={t('edit.time')}>
+                <DateTimeField
+                  mode="time"
+                  value={at}
+                  label={t('edit.time')}
+                  onChange={(value) =>
+                    useEditStore
+                      .getState()
+                      .setTime({ hours: value.getHours(), minutes: value.getMinutes() })
+                  }
+                  testID="edit-time"
+                />
+              </DetailRow>
+            </>
+          )}
+          {mode === 'edit' && (
+            <>
+              <ListDivider inset={DIVIDER_INSET} />
+              <DetailRow
+                icon="circle-check"
+                label={t('edit.status')}
+                value={t(`edit.${draft.status === 'void' ? 'cleared' : draft.status}`)}
+                leading={
+                  <View
+                    style={[
+                      styles.dot,
+                      {
+                        backgroundColor:
+                          draft.status === 'cleared' ? colors.income : colors.warning,
+                      },
+                    ]}
+                  />
+                }
+                onPress={draft.status === 'scheduled' ? undefined : form.chooseStatus}
+                testID="edit-status"
+              />
+            </>
+          )}
+          {mode === 'edit' && form.series && seriesLeft !== undefined && (
+            <>
+              <ListDivider inset={DIVIDER_INSET} />
+              <DetailRow
+                icon="repeat"
+                label={t('edit.series')}
+                value={[
+                  repeatBadge(t, form.series.schedule.recurrence),
+                  seriesLeft === null
+                    ? t('recurring.noEnd')
+                    : t('recurring.left', { count: seriesLeft }),
+                ].join(' · ')}
+                // Replaces this sheet rather than stacking a second modal on it.
+                onPress={() =>
+                  router.replace({
+                    pathname: '/series/[id]',
+                    params: { id: form.series!.schedule.id },
+                  })
+                }
+                testID="edit-series"
+              />
+            </>
+          )}
         </Surface>
 
         <View style={styles.section}>
@@ -372,22 +440,58 @@ export function EditEntrySheet() {
           />
         </View>
 
-        <Button
-          label={t('edit.delete')}
-          icon="trash"
-          variant="danger"
-          onPress={form.remove}
-          testID="edit-delete"
-        />
+        {mode === 'confirm' && (
+          <>
+            {form.series && (
+              <Surface padded={false}>
+                <View style={styles.toggle}>
+                  <View style={styles.flex}>
+                    <Text style={[typography.body, { color: colors.textPrimary }]}>
+                      {t('edit.alsoFuture')}
+                    </Text>
+                    <Text style={[typography.subhead, { color: colors.textSecondary }]}>
+                      {t('edit.alsoFutureHint')}
+                    </Text>
+                  </View>
+                  <Switch
+                    value={draft.alsoFuture}
+                    onValueChange={draft.setAlsoFuture}
+                    trackColor={{ true: colors.accent }}
+                    accessibilityLabel={t('edit.alsoFuture')}
+                    testID="edit-also-future"
+                  />
+                </View>
+              </Surface>
+            )}
+            <Button
+              label={form.confirmLabel}
+              icon="check"
+              onPress={() => void form.save()}
+              testID="edit-confirm"
+            />
+          </>
+        )}
 
-        <Text style={[styles.footer, { color: colors.textTertiary }]}>
-          {t('edit.footer', {
-            seq: stored.transaction.seq,
-            date: formatDayMonth(localDateOf(new Date(stored.updatedAt)), language),
-          })}
-          {' · '}
-          {t('edit.notSynced')}
-        </Text>
+        {mode === 'edit' && (
+          <>
+            <Button
+              label={t('edit.delete')}
+              icon="trash"
+              variant="danger"
+              onPress={form.remove}
+              testID="edit-delete"
+            />
+
+            <Text style={[styles.footer, { color: colors.textTertiary }]}>
+              {t('edit.footer', {
+                seq: stored.transaction.seq,
+                date: formatDayMonth(localDateOf(new Date(stored.updatedAt)), language),
+              })}
+              {' · '}
+              {t('edit.notSynced')}
+            </Text>
+          </>
+        )}
       </ScrollView>
       {/* The root Done bar sits behind this modal, so the sheet carries its own. */}
       <KeyboardDoneBar label={t('pickers.done')} />
@@ -418,6 +522,20 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 16,
     fontWeight: '700',
+  },
+  headerSpacer: {
+    width: 56,
+  },
+  toggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    minHeight: 52,
+    paddingHorizontal: spacing.gutter,
+    paddingVertical: spacing.md,
+  },
+  flex: {
+    flex: 1,
   },
   content: {
     gap: spacing.xl,

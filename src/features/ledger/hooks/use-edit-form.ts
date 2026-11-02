@@ -3,9 +3,11 @@ import { useEffect } from 'react';
 import { ActionSheetIOS } from 'react-native';
 
 import type { LedgerChange } from '@/application/ledger';
+import { type Repeat, remainingEnd } from '@/application/schedules';
 import { useServices } from '@/di';
 import { BASE_CURRENCY, INSTALLMENT_CHOICES, billedInstallments } from '@/domain/finance';
-import { transferShape } from '@/domain/ledger';
+import { type DayEntry, transferShape } from '@/domain/ledger';
+import type { SeriesView } from '@/domain/ports';
 import { add as addMoney, convert, deriveRate, displayRate, orientRate } from '@/domain/money';
 import { formatAmount, formatDayMonth, parseAmountInput, spokenAmount } from '@/shared/format';
 import { useT } from '@/shared/i18n';
@@ -13,9 +15,30 @@ import { useObservable } from '@/shared/use-observable';
 import { useToast } from '@/ui';
 
 import { editSnapshot, useEditStore } from '../state/edit-store';
+import { confirmKind, useOccurrenceActions } from './use-occurrence-actions';
+import { useSeries } from './use-series';
+
+/**
+ * `edit`: the Edit sheet. `confirm`: Edit & confirm, the scheduled entry is posted as edited
+ * (Flow 4 C). `series`: Edit series from this occurrence on, with its cadence (Flow 4 F).
+ */
+export type EditMode = 'edit' | 'confirm' | 'series';
+
+/** The series' cadence as the Repeat editor shows it from this occurrence on. */
+function repeatFrom(
+  series: SeriesView | null | undefined,
+  entry: DayEntry | undefined,
+): Repeat | null {
+  if (!series || !entry) return null;
+  return {
+    recurrence: series.schedule.recurrence,
+    end: remainingEnd(series.schedule, series.entries, entry.occurredOn),
+    amountVaries: series.schedule.amountVaries,
+  };
+}
 
 /** The Edit sheet (Flow 2 D, Flow 3 E) for one transaction. */
-export function useEditForm(id: string) {
+export function useEditForm(id: string, mode: EditMode = 'edit') {
   const services = useServices();
   const { t, language } = useT();
   const toast = useToast();
@@ -25,17 +48,23 @@ export function useEditForm(id: string) {
   const day = stored?.transaction.occurredOn ?? services.calendar.today();
   const entry = useObservable(services.ledger.dayEntries(day))?.find((e) => e.id === id);
   const balances = useObservable(services.ledger.accountBalances()) ?? [];
+  const series = useSeries(stored?.transaction.scheduleId);
+  const occurrences = useOccurrenceActions();
+  const seriesRepeat = repeatFrom(series, entry);
+  const seriesReady = mode !== 'series' || series !== undefined;
 
   useEffect(() => {
-    if (!stored || !entry || useEditStore.getState().entryId === id) return;
-    useEditStore
-      .getState()
-      .load(
-        entry,
-        stored.transaction.occurredOn,
-        services.calendar.timeOf(stored.transaction.occurredAt),
-      );
-  }, [entry, stored, id, services.calendar]);
+    if (!stored || !entry || !seriesReady || useEditStore.getState().entryId === id) return;
+    useEditStore.getState().load(
+      entry,
+      // Edit & confirm saves today when confirming early (Flow 4 B).
+      mode === 'confirm' && stored.transaction.occurredOn > services.calendar.today()
+        ? services.calendar.today()
+        : stored.transaction.occurredOn,
+      services.calendar.timeOf(stored.transaction.occurredAt),
+      mode === 'series' ? repeatFrom(series, entry) : null,
+    );
+  }, [entry, stored, id, services.calendar, mode, seriesReady, series]);
 
   const loaded = draft.entryId === id && !!stored && !!entry;
   const account = balances.find((b) => b.account.id === draft.accountId)?.account;
@@ -110,23 +139,67 @@ export function useEditForm(id: string) {
   async function save() {
     draft.trySave();
     const next = change();
-    if (!next || !draft.day) return;
-    try {
-      await services.updateTransaction({
-        id,
-        change: next,
-        description: draft.description,
-        day: draft.day,
-        time: draft.time,
-        status: draft.status === 'pending' ? 'pending' : 'cleared',
-        installments: installments ? installments.months : null,
+    if (!next || !draft.day || !entry) return;
+    if (mode === 'confirm') {
+      const done = await occurrences.confirm(entry, {
+        edited: {
+          change: next,
+          description: draft.description,
+          day: draft.day,
+          time: draft.time,
+          updateFuture: !!series && draft.alsoFuture,
+        },
       });
+      if (done) router.back();
+      return;
+    }
+    if (mode === 'series' && series) {
+      await finish(() =>
+        services.updateSeries({
+          scheduleId: series.schedule.id,
+          change: next,
+          description: draft.description,
+          repeat: draft.repeat ?? seriesRepeat!,
+        }),
+      );
+      return;
+    }
+    const input = {
+      id,
+      change: next,
+      description: draft.description,
+      day: draft.day,
+      time: draft.time,
+      status: draft.status === 'pending' ? ('pending' as const) : ('cleared' as const),
+      installments: installments ? installments.months : null,
+    };
+    if (!series) {
+      await finish(() => services.updateTransaction(input));
+      return;
+    }
+    // Flow 2 D: an occurrence of a series asks how far the edit goes.
+    ActionSheetIOS.showActionSheetWithOptions(
+      {
+        title: t('edit.repeatsTitle'),
+        options: [t('edit.thisOnly'), t('edit.thisAndFuture'), t('edit.cancel')],
+        cancelButtonIndex: 2,
+      },
+      (index) => {
+        if (index === 0) void finish(() => services.updateTransaction(input));
+        if (index === 1) void finish(() => services.editThisAndFuture(input));
+      },
+    );
+  }
+
+  async function finish(write: () => Promise<unknown>) {
+    try {
+      await write();
     } catch {
       toast.show({ message: t('quickAdd.saveFailed'), icon: 'circle-alert' });
       return;
     }
     router.back();
-    toast.show({ message: t('edit.saved') });
+    toast.show({ message: t(mode === 'series' ? 'recurring.updated' : 'edit.saved') });
   }
 
   function cancel() {
@@ -231,6 +304,10 @@ export function useEditForm(id: string) {
     },
     installments,
     chooseInstallments,
+    mode,
+    series,
+    seriesRepeat,
+    confirmLabel: entry ? t(`confirm.button.${confirmKind(entry)}`) : '',
     save,
     cancel,
     remove,
