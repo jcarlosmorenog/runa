@@ -7,7 +7,7 @@ import { useT } from '@/shared/i18n';
 import { useObservable } from '@/shared/use-observable';
 import { DetailRow, ListDivider, SectionLabel, Surface, spacing, useTheme } from '@/ui';
 
-/** Settings (Flow 9). For now General → Categories and Recurring; the rest arrives with M3. */
+/** Settings (Flow 9). For now General → Categories, Recurring and Exchange rates; the rest arrives with M3. */
 export function SettingsScreen() {
   const { colors } = useTheme();
   const { t } = useT();
@@ -19,6 +19,9 @@ export function SettingsScreen() {
   // Active series, as the Recurring list counts them.
   const recurring = (useObservable(ledger.allSeries()) ?? []).filter(
     (s) => s.entries.length > 0 && seriesProgress(s.schedule, s.entries, null).left !== 0,
+  ).length;
+  const manualRates = (useObservable(ledger.rates()) ?? []).filter(
+    (r) => r.source === 'manual',
   ).length;
 
   return (
@@ -44,6 +47,18 @@ export function SettingsScreen() {
           value={String(recurring)}
           onPress={() => router.push('/settings/recurring')}
           testID="settings-recurring"
+        />
+        <ListDivider inset={spacing.gutter + 30 + spacing.xl} />
+        <DetailRow
+          icon="arrow-left-right"
+          label={t('settings.rates')}
+          value={
+            manualRates > 0
+              ? t('rates.rowValueManual', { count: manualRates })
+              : t('rates.rowValue')
+          }
+          onPress={() => router.push('/settings/rates')}
+          testID="settings-rates"
         />
       </Surface>
     </ScrollView>

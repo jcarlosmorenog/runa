@@ -18,12 +18,15 @@ import {
   BASE_CURRENCY,
   type CardStatus,
   type CategoryLeg,
-  cardStatus,
+  type DatedRate,
   type NetWorth,
+  baseAmount,
+  cardStatus,
   monthTotals,
   netWorth,
+  ratesOn,
 } from '@/domain/finance';
-import { type CurrencyCode, type FxRate, currency, money } from '@/domain/money';
+import { type CurrencyCode, currency, money } from '@/domain/money';
 import { type DayEntry, toDayEntry } from '@/domain/ledger';
 import type {
   AccountBalance,
@@ -46,6 +49,7 @@ import { withCardTerms } from './repositories/sqlite-account-repository';
 import { toCategory } from './repositories/sqlite-category-repository';
 import { toTransaction } from './repositories/sqlite-transaction-repository';
 import { toSchedule } from './repositories/sqlite-schedule-repository';
+import { toDatedRate } from './repositories/sqlite-fx-rate-repository';
 import { accounts, categories, fxRates, postings, schedules, transactions } from './schema';
 
 /** Statuses that count toward balances (Data model · Invariants 5). */
@@ -331,14 +335,21 @@ export class SqliteLedgerQueries implements LedgerQueries {
         .innerJoin(transactions, eq(transactions.id, postings.transactionId))
         .where(and(isNotNull(postings.categoryId), isNull(transactions.deletedAt)))
         .all();
+      const rates = this.allRates();
       for (const leg of legs) {
         const u = entry(leg.categoryId!);
         u.entries.add(leg.transactionId);
-        const base = leg.currency === BASE_CURRENCY ? leg.amountMinor : leg.baseMinor;
         const counted = leg.status === 'cleared' || leg.status === 'pending';
-        if (counted && base !== null && leg.occurredOn >= from && leg.occurredOn <= today) {
-          u.month += Math.abs(base);
-        }
+        if (!counted || leg.occurredOn < from || leg.occurredOn > today) continue;
+        const base = baseAmount(
+          {
+            amount: money(leg.amountMinor, currency(leg.currency)),
+            occurredOn: localDate(leg.occurredOn),
+            baseAmountMinor: leg.baseMinor,
+          },
+          rates,
+        );
+        if (base) u.month += Math.abs(base.minor);
       }
       const labels = this.db
         .select({ id: transactions.id, labelId: transactions.labelCategoryId })
@@ -384,6 +395,7 @@ export class SqliteLedgerQueries implements LedgerQueries {
           amountMinor: postings.amountMinor,
           currency: postings.currency,
           baseAmountMinor: postings.amountBaseMinor,
+          occurredOn: transactions.occurredOn,
         })
         .from(postings)
         .innerJoin(transactions, eq(transactions.id, postings.transactionId))
@@ -401,9 +413,10 @@ export class SqliteLedgerQueries implements LedgerQueries {
         .map((row) => ({
           categoryType: row.categoryType as 'income' | 'expense',
           amount: money(row.amountMinor, currency(row.currency)),
+          occurredOn: localDate(row.occurredOn),
           baseAmountMinor: row.baseAmountMinor,
         }));
-      return { from, to: day, ...monthTotals(legs, this.latestRates(day)) };
+      return { from, to: day, ...monthTotals(legs, this.allRates()) };
     });
   }
 
@@ -448,7 +461,9 @@ export class SqliteLedgerQueries implements LedgerQueries {
   }
 
   netWorth(day: LocalDate): Query<NetWorth> {
-    return this.live(`networth:${day}`, () => netWorth(this.balances(), this.latestRates(day)));
+    return this.live(`networth:${day}`, () =>
+      netWorth(this.balances(), ratesOn(this.allRates(), BASE_CURRENCY, day)),
+    );
   }
 
   /** Open accounts in list order with their cleared + pending balances. */
@@ -715,6 +730,10 @@ export class SqliteLedgerQueries implements LedgerQueries {
     });
   }
 
+  rates(): Query<DatedRate[]> {
+    return this.live('rates', () => this.allRates());
+  }
+
   referenceRate(base: CurrencyCode, quote: CurrencyCode): Query<ReferenceRate | null> {
     return this.live(`rate:${base}:${quote}`, () => {
       const row = this.db
@@ -726,7 +745,7 @@ export class SqliteLedgerQueries implements LedgerQueries {
             and(eq(fxRates.base, quote), eq(fxRates.quote, base)),
           ),
         )
-        .orderBy(desc(fxRates.date))
+        .orderBy(desc(fxRates.date), desc(fxRates.source))
         .limit(1)
         .get();
       if (!row) return null;
@@ -739,20 +758,14 @@ export class SqliteLedgerQueries implements LedgerQueries {
     });
   }
 
-  /** The newest rate into the base currency on or before `day`, per foreign currency. */
-  private latestRates(day: LocalDate): Map<CurrencyCode, FxRate> {
-    const rates = new Map<CurrencyCode, FxRate>();
-    const rows = this.db
+  /** Every stored rate, newest day first (manual before Banxico on the same day). */
+  private allRates(): DatedRate[] {
+    return this.db
       .select()
       .from(fxRates)
-      .where(and(eq(fxRates.quote, BASE_CURRENCY), lte(fxRates.date, day)))
-      .orderBy(desc(fxRates.date))
-      .all();
-    for (const row of rows) {
-      const base = currency(row.base);
-      if (!rates.has(base)) rates.set(base, { base, quote: BASE_CURRENCY, rate: row.rate });
-    }
-    return rates;
+      .orderBy(desc(fxRates.date), desc(fxRates.source))
+      .all()
+      .map(toDatedRate);
   }
 
   /**

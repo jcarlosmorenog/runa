@@ -64,9 +64,11 @@ import {
   undoExtraPayment,
   updateLoanTerms,
 } from '@/application/loans';
+import { addManualRate, deleteManualRate } from '@/application/rates';
 import { finishSetup, leaveSetup, saveSetupProgress } from '@/application/setup';
 import type { AccountDraft } from '@/domain/accounts';
 import type { Category, SeedLanguage } from '@/domain/categories';
+import type { DatedRate } from '@/domain/finance';
 import type { Transaction } from '@/domain/ledger';
 import type { Money } from '@/domain/money';
 import type {
@@ -74,9 +76,12 @@ import type {
   AccountWriter,
   CategoryReader,
   CategoryWriter,
+  FxRateReader,
+  FxRateWriter,
   IdGenerator,
   LedgerQueries,
   LocalCalendar,
+  RateKey,
   ScheduleReader,
   ScheduleWriter,
   SettingsReader,
@@ -106,6 +111,9 @@ export type Services = {
   updateLoanTerms(id: string, edit: LoanTermsEdit): Promise<void>;
   /** A loan with no payments made yet, with its series. */
   deleteLoan(id: string): Promise<void>;
+  /** Flow 9 C: a manual rate for a day; it beats Banxico's in conversions. Undo = delete it. */
+  addManualRate(rate: Omit<DatedRate, 'source'>): Promise<DatedRate>;
+  deleteManualRate(key: Omit<RateKey, 'source'>): Promise<void>;
   updateAccount(id: string, edit: AccountEdit): Promise<void>;
   /** The adjustment recorded, or null when nothing changed. Undo = deleteEntry. */
   adjustBalance(id: string, realBalance: Money): Promise<Transaction | null>;
@@ -161,6 +169,7 @@ export type Services = {
 };
 
 export type Repositories = {
+  rates: FxRateReader & FxRateWriter;
   schedules: ScheduleReader & ScheduleWriter;
   settings: SettingsReader & SettingsWriter;
   accounts: AccountReader & AccountWriter;
@@ -187,6 +196,8 @@ export function bindServices(
     undoExtraPayment: (receipt) => undoExtraPayment({ ...repos, ids, calendar }, receipt),
     updateLoanTerms: (id, edit) => updateLoanTerms({ ...repos, ids, calendar }, id, edit),
     deleteLoan: (id) => deleteLoan({ ...repos, ids, calendar }, id),
+    addManualRate: (rate) => addManualRate({ ...repos, calendar }, rate),
+    deleteManualRate: (key) => deleteManualRate({ ...repos, calendar }, key),
     updateAccount: (id, edit) => updateAccount({ ...repos, ids, calendar }, id, edit),
     adjustBalance: (id, real) => adjustBalance({ ...repos, ids, calendar }, id, real),
     archiveAccount: (id) => archiveAccount({ ...repos, ids, calendar }, id),

@@ -1,0 +1,67 @@
+appId: com.cmoreno-9930.runa
+name: S8 - USD salary converted at the day's rate
+---
+# Notion page 6, S8 + Flow 9 C: no Banxico rate yet (it arrives with sync, M3), so the owner adds
+# a manual 18.40 for today; a 3,500 USD salary into Wise then counts +64,400.00 in Net balance.
+- runFlow: ../subflows/launch.yaml
+- extendedWaitUntil:
+    visible:
+      id: home-mark
+    timeout: 60000
+
+# Before any rate: the salary is left out and Net balance shows ≈.
+- tapOn:
+    id: kind-income
+- tapOn:
+    id: amount
+- inputText: '3500'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- tapOn:
+    id: pick-account
+- tapOn:
+    id: account-Wise
+- tapOn:
+    id: pick-category
+- tapOn:
+    id: category-Salary
+- tapOn:
+    id: add-entry
+- assertVisible: Income added
+- assertVisible:
+    id: net-balance
+    text: 'Net balance from .*: 0.00 Mexican pesos.*'
+- takeScreenshot: s8-no-rate
+- extendedWaitUntil:
+    notVisible: Income added
+    timeout: 8000
+
+# Settings → Exchange rates → Add rate 18.40 for today.
+- tapOn:
+    id: tab-settings
+    retryTapIfNoChange: true
+- tapOn:
+    id: settings-rates
+- assertVisible:
+    id: rates-source
+- assertVisible: 'No Banxico rate yet.*'
+- tapOn:
+    id: rates-add
+- waitForAnimationToEnd
+- tapOn:
+    id: rate-value
+- inputText: '18.40'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- assertVisible: 'Used for .* in conversions.*'
+- tapOn:
+    id: rate-save
+- assertVisible: Rate added
+- assertVisible: 'USD/MXN'
+- takeScreenshot: s8-rates
+
+# Net balance now converts it exactly.
+- tapOn:
+    id: tab-ledger
+- assertVisible:
+    id: net-balance
+    text: 'Net balance from .*: 64,400.00 Mexican pesos'
+- takeScreenshot: s8-converted

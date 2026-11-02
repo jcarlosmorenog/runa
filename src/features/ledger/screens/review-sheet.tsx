@@ -21,6 +21,7 @@ import {
   MIN_TOUCH_TARGET,
   SectionLabel,
   Surface,
+  SwipeAction,
   ToastProvider,
   radius,
   spacing,
@@ -28,7 +29,7 @@ import {
   useTheme,
 } from '@/ui';
 
-import { SwipeAction, rowParts } from '../components/entry-row';
+import { rowParts } from '../components/entry-row';
 import { confirmsInOneTap } from '../hooks/use-entry-actions';
 import { useOccurrenceActions } from '../hooks/use-occurrence-actions';
 

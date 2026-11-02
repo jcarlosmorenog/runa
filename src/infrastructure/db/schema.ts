@@ -210,7 +210,8 @@ export const fxRates = sqliteTable(
     source: text('source', { enum: ['banxico', 'manual'] }).notNull(),
     updatedAt: integer('updated_at').notNull(),
   },
-  (t) => [primaryKey({ columns: [t.date, t.base, t.quote] })],
+  // A manual rate sits beside Banxico's for the same day and wins in conversions (Flow 9 C).
+  (t) => [primaryKey({ columns: [t.date, t.base, t.quote, t.source] })],
 );
 
 /** Outbox: one entry per aggregate write, in the same DB transaction. Feeds sync (M3). */
@@ -218,7 +219,9 @@ export const changeLog = sqliteTable(
   'change_log',
   {
     id: integer('id').primaryKey({ autoIncrement: true }),
-    entity: text('entity', { enum: ['account', 'category', 'transaction', 'schedule'] }).notNull(),
+    entity: text('entity', {
+      enum: ['account', 'category', 'transaction', 'schedule', 'fx_rate'],
+    }).notNull(),
     entityId: text('entity_id').notNull(),
     op: text('op', { enum: ['upsert', 'delete'] }).notNull(),
     changedAt: integer('changed_at').notNull(),

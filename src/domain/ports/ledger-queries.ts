@@ -3,6 +3,7 @@ import type { LoanTerms } from '../accounts/loan-terms';
 import type { Category, CategoryType } from '../categories/category';
 import type { CardStatus } from '../finance/card-statement';
 import type { NetWorth } from '../finance/net-worth';
+import type { DatedRate } from '../finance/rates';
 import type { DayEntry } from '../ledger/day-entry';
 import type { Transaction } from '../ledger/transaction';
 import type { CurrencyCode, FxRate, Money } from '../money';
@@ -97,6 +98,8 @@ export interface LedgerQueries {
   lastUsedAccountId(): Query<string | null>;
   /** Where this account last sent money: the transfer form's default To (Flow 3 A). */
   lastTransferTargetId(fromAccountId: string): Query<string | null>;
+  /** Every stored exchange rate, newest day first; manual before Banxico on the same day. */
+  rates(): Query<DatedRate[]>;
   /** Newest cached Banxico rate between two currencies, either direction; null offline-only. */
   referenceRate(base: CurrencyCode, quote: CurrencyCode): Query<ReferenceRate | null>;
 }

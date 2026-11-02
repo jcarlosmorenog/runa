@@ -9,7 +9,13 @@ export {
   cardStatus,
 } from './card-statement';
 export { lastCut } from './card-cycle';
-export { BASE_CURRENCY, type CategoryLeg, type MonthTotals, monthTotals } from './month-to-date';
+export {
+  BASE_CURRENCY,
+  type CategoryLeg,
+  type MonthTotals,
+  baseAmount,
+  monthTotals,
+} from './month-to-date';
 export {
   type Installment,
   type Installments,
@@ -44,3 +50,12 @@ export {
   paymentSplit,
   paymentsNeeded,
 } from './loan';
+export {
+  type DatedRate,
+  type RateSource,
+  RATE_FRESH_DAYS,
+  assertManualRate,
+  parseRate,
+  rateOn,
+  ratesOn,
+} from './rates';

@@ -39,6 +39,7 @@ import CircleParking from 'lucide-react-native/icons/circle-parking';
 import CirclePlus from 'lucide-react-native/icons/circle-plus';
 import CircleX from 'lucide-react-native/icons/circle-x';
 import Clock from 'lucide-react-native/icons/clock';
+import CloudOff from 'lucide-react-native/icons/cloud-off';
 import Cloud from 'lucide-react-native/icons/cloud';
 import Coffee from 'lucide-react-native/icons/coffee';
 import Coins from 'lucide-react-native/icons/coins';
@@ -172,6 +173,7 @@ export const icons = {
   'circle-plus': CirclePlus,
   'circle-x': CircleX,
   clock: Clock,
+  'cloud-off': CloudOff,
   cloud: Cloud,
   coffee: Coffee,
   coins: Coins,

@@ -31,6 +31,10 @@ export const MIGRATIONS: MigrationBundle = {
       {
         "idx": 6,
         "tag": "0006_loan_terms"
+      },
+      {
+        "idx": 7,
+        "tag": "0007_fx_rate_source_key"
       }
     ]
   },
@@ -41,6 +45,7 @@ export const MIGRATIONS: MigrationBundle = {
     "m0003": "ALTER TABLE `credit_card_terms` ADD `statement_override_for` text;",
     "m0004": "ALTER TABLE `transactions` ADD `installment_months` integer;--> statement-breakpoint\nALTER TABLE `transactions` ADD `installment_first_statement` text;",
     "m0005": "ALTER TABLE `schedules` ADD `start_on` text;--> statement-breakpoint\nALTER TABLE `schedules` ADD `next_index` integer;",
-    "m0006": "CREATE TABLE `loan_terms` (\n\t`account_id` text PRIMARY KEY NOT NULL,\n\t`annual_rate` text NOT NULL,\n\t`interest_vat_rate` text NOT NULL,\n\t`method` text DEFAULT 'fixed_payment' NOT NULL,\n\t`payment_minor` integer NOT NULL,\n\t`term_months` integer,\n\t`payments_before` integer DEFAULT 0 NOT NULL,\n\t`pay_from_account_id` text,\n\tFOREIGN KEY (`account_id`) REFERENCES `accounts`(`id`) ON UPDATE no action ON DELETE cascade,\n\tFOREIGN KEY (`pay_from_account_id`) REFERENCES `accounts`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"loan_terms_payments_before\" CHECK(\"loan_terms\".\"payments_before\" >= 0)\n);\n"
+    "m0006": "CREATE TABLE `loan_terms` (\n\t`account_id` text PRIMARY KEY NOT NULL,\n\t`annual_rate` text NOT NULL,\n\t`interest_vat_rate` text NOT NULL,\n\t`method` text DEFAULT 'fixed_payment' NOT NULL,\n\t`payment_minor` integer NOT NULL,\n\t`term_months` integer,\n\t`payments_before` integer DEFAULT 0 NOT NULL,\n\t`pay_from_account_id` text,\n\tFOREIGN KEY (`account_id`) REFERENCES `accounts`(`id`) ON UPDATE no action ON DELETE cascade,\n\tFOREIGN KEY (`pay_from_account_id`) REFERENCES `accounts`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"loan_terms_payments_before\" CHECK(\"loan_terms\".\"payments_before\" >= 0)\n);\n",
+    "m0007": "PRAGMA foreign_keys=OFF;--> statement-breakpoint\nCREATE TABLE `__new_fx_rates` (\n\t`date` text NOT NULL,\n\t`base` text NOT NULL,\n\t`quote` text NOT NULL,\n\t`rate` text NOT NULL,\n\t`source` text NOT NULL,\n\t`updated_at` integer NOT NULL,\n\tPRIMARY KEY(`date`, `base`, `quote`, `source`)\n);\n--> statement-breakpoint\nINSERT INTO `__new_fx_rates`(\"date\", \"base\", \"quote\", \"rate\", \"source\", \"updated_at\") SELECT \"date\", \"base\", \"quote\", \"rate\", \"source\", \"updated_at\" FROM `fx_rates`;--> statement-breakpoint\nDROP TABLE `fx_rates`;--> statement-breakpoint\nALTER TABLE `__new_fx_rates` RENAME TO `fx_rates`;--> statement-breakpoint\nPRAGMA foreign_keys=ON;"
   }
 };

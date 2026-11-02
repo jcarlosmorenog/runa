@@ -1,5 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Swipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
+import { StyleSheet, View } from 'react-native';
+import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 
 import { useServices } from '@/di';
 import { billedInstallments } from '@/domain/finance';
@@ -17,8 +17,8 @@ import {
   CategoryIcon,
   DirectionIcon,
   Icon,
-  type IconName,
   ListRow,
+  SwipeAction,
   spacing,
   useTheme,
 } from '@/ui';
@@ -241,51 +241,10 @@ function moveRow(entry: DayEntry, t: Translate) {
   };
 }
 
-type SwipeActionProps = {
-  label: string;
-  icon: IconName;
-  /** Delete is red; Skip is gray (Flow 4 A). */
-  tone: 'destructive' | 'neutral';
-  methods: SwipeableMethods;
-  onPress: () => void;
-};
-
-/** The action a row reveals when swiped left. */
-export function SwipeAction({ label, icon, tone, methods, onPress }: SwipeActionProps) {
-  const { colors } = useTheme();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={() => {
-        methods.close();
-        onPress();
-      }}
-      style={[
-        styles.action,
-        { backgroundColor: tone === 'destructive' ? colors.expense : colors.textTertiary },
-      ]}
-    >
-      <Icon name={icon} size={20} color={colors.onColor} />
-      <Text style={[styles.actionLabel, { color: colors.onColor }]}>{label}</Text>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   selectLeading: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-  },
-  action: {
-    width: 88,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.xs,
-  },
-  actionLabel: {
-    fontSize: 12,
-    fontWeight: '700',
   },
 });

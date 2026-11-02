@@ -33,6 +33,7 @@ export { SectionLabel } from './components/section-label';
 export { SegmentedControl } from './components/segmented-control';
 export { Stepper } from './components/stepper';
 export { SummaryCard } from './components/summary-card';
+export { SwipeAction } from './components/swipe-action';
 export { TextField } from './components/text-field';
 export { TypePill } from './components/type-pill';
 export {

@@ -7,6 +7,7 @@ import {
   categoryNameKey,
 } from '@/domain/categories';
 import { DomainError } from '@/domain/errors';
+import type { DatedRate } from '@/domain/finance';
 import { type Transaction, assertBalanced, categoryRef } from '@/domain/ledger';
 import type {
   CategoryMoves,
@@ -14,7 +15,10 @@ import type {
   AccountWriter,
   CategoryReader,
   CategoryWriter,
+  FxRateReader,
+  FxRateWriter,
   Query,
+  RateKey,
   ScheduleReader,
   ScheduleWriter,
   SettingKey,
@@ -245,8 +249,29 @@ export class InMemoryScheduleRepository implements ScheduleReader, ScheduleWrite
   }
 }
 
+const rateKey = (r: RateKey) => `${r.date}:${r.base}:${r.quote}:${r.source}`;
+
+export class InMemoryFxRateRepository implements FxRateReader, FxRateWriter {
+  private readonly rows = new Map<string, DatedRate>();
+
+  async listRates() {
+    return [...this.rows.values()].sort(
+      (a, b) => b.date.localeCompare(a.date) || b.source.localeCompare(a.source),
+    );
+  }
+
+  async saveRate(rate: DatedRate) {
+    this.rows.set(rateKey(rate), { ...rate });
+  }
+
+  async deleteRate(key: RateKey) {
+    this.rows.delete(rateKey(key));
+  }
+}
+
 export function createInMemoryRepositories() {
   return {
+    rates: new InMemoryFxRateRepository(),
     schedules: new InMemoryScheduleRepository(),
     settings: new InMemorySettingsRepository(),
     accounts: new InMemoryAccountRepository(),

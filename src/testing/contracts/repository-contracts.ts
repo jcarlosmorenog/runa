@@ -3,6 +3,8 @@ import type {
   AccountWriter,
   CategoryReader,
   CategoryWriter,
+  FxRateReader,
+  FxRateWriter,
   ScheduleReader,
   ScheduleWriter,
   SettingsReader,
@@ -28,6 +30,7 @@ import {
 } from '../fixtures';
 
 export type Repositories = {
+  rates: FxRateReader & FxRateWriter;
   schedules: ScheduleReader & ScheduleWriter;
   settings: SettingsReader & SettingsWriter;
   accounts: AccountReader & AccountWriter;
@@ -453,6 +456,36 @@ export function describeRepositoryContracts(name: string, create: () => Reposito
     test('delete and restore ignore unknown ids', async () => {
       await expect(repos.transactions.deleteTransaction('nope')).resolves.toBeUndefined();
       await expect(repos.transactions.restoreTransaction('nope')).resolves.toBeUndefined();
+    });
+  });
+
+  describe(`${name} · FxRateReader/FxRateWriter`, () => {
+    const rate = (date: string, source: 'banxico' | 'manual', value: string) => ({
+      date: localDate(date),
+      base: USD,
+      quote: MXN,
+      rate: value,
+      source,
+    });
+
+    test('keeps a manual rate beside Banxico for the same day, newest day first', async () => {
+      await repos.rates.saveRate(rate('2026-10-13', 'banxico', '18.10'));
+      await repos.rates.saveRate(rate('2026-10-14', 'banxico', '18.55'));
+      await repos.rates.saveRate(rate('2026-10-14', 'manual', '18.40'));
+      expect(await repos.rates.listRates()).toEqual([
+        rate('2026-10-14', 'manual', '18.40'),
+        rate('2026-10-14', 'banxico', '18.55'),
+        rate('2026-10-13', 'banxico', '18.10'),
+      ]);
+    });
+
+    test('saving the same day, pair and source replaces it; delete removes only that one', async () => {
+      await repos.rates.saveRate(rate('2026-10-14', 'manual', '18.40'));
+      await repos.rates.saveRate(rate('2026-10-14', 'manual', '18.45'));
+      await repos.rates.saveRate(rate('2026-10-14', 'banxico', '18.55'));
+      expect(await repos.rates.listRates()).toHaveLength(2);
+      await repos.rates.deleteRate(rate('2026-10-14', 'manual', '0'));
+      expect(await repos.rates.listRates()).toEqual([rate('2026-10-14', 'banxico', '18.55')]);
     });
   });
 }

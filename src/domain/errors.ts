@@ -8,6 +8,7 @@ export type DomainErrorCode =
   | 'zero_posting'
   | 'unbalanced'
   | 'invalid_date'
+  | 'invalid_rate'
   | 'invalid_name'
   | 'duplicate_name'
   | 'unknown_account'
