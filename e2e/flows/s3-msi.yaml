@@ -68,3 +68,30 @@ name: S3 - TV in 12 interest-free installments on a card
       id: card-msi
 - assertVisible: '.*TV.*0 of 12.*'
 - takeScreenshot: s3-3-card-msi
+
+# MSI plan detail: each installment and the statement it falls on.
+- tapOn:
+    id: msi-TV
+    retryTapIfNoChange: true
+- assertVisible:
+    id: msi-plan
+- assertVisible:
+    id: installment-1
+- takeScreenshot: s3-4-plan-detail
+
+# Edit sheet: change 12 → 6 months before anything is billed.
+- tapOn:
+    id: tab-ledger
+- tapOn:
+    id: entry-1
+- assertVisible:
+    id: edit-installments
+    text: '.*12 MSI · 0 of 12 billed.*'
+- tapOn:
+    id: edit-installments
+- tapOn: 6 months
+- takeScreenshot: s3-5-edit-installments
+- tapOn:
+    id: edit-save
+    retryTapIfNoChange: true
+- assertVisible: '.*saved.*'

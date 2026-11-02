@@ -41,6 +41,7 @@ const EDITED_FIELDS = [
   'feeText',
   'receivedText',
   'label',
+  'installments',
   'day',
   'time',
   'status',
@@ -67,6 +68,7 @@ export function draftFromEntry(entry: DayEntry): DraftFields {
     feeOpen: entry.fee !== null,
     feeText: entry.fee ? amountInputText(entry.fee) : '',
     receivedText: entry.sent ? amountInputText(entry.amount) : '',
+    installments: entry.installments?.months ?? null,
   };
 }
 

@@ -22,7 +22,8 @@ export type DomainErrorCode =
   | 'balance_not_zero'
   | 'has_entries'
   | 'currency_locked'
-  | 'invalid_installments';
+  | 'invalid_installments'
+  | 'installments_locked';
 
 export class DomainError extends Error {
   constructor(

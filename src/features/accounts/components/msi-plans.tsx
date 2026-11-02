@@ -1,4 +1,5 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useServices } from '@/di';
 import type { InstallmentPlanStatus } from '@/domain/finance';
@@ -9,6 +10,7 @@ import {
   AmountText,
   CategoryIcon,
   DirectionIcon,
+  Icon,
   ListDivider,
   Surface,
   categoryColors,
@@ -51,14 +53,20 @@ export function MsiPlans({
         return (
           <View key={plan.transactionId}>
             {index > 0 && <ListDivider inset={spacing.gutter} />}
-            <View
-              accessible
+            <Pressable
+              accessibilityRole="button"
+              onPress={() =>
+                router.push({
+                  pathname: '/accounts/msi',
+                  params: { id: accountId, tx: plan.transactionId },
+                })
+              }
               accessibilityLabel={`${title}, ${t('cards.msiRow', {
                 billed: plan.billed,
                 months: plan.months,
                 amount: formatAmount(plan.monthly, 'negativeOnly'),
               })}`}
-              style={styles.row}
+              style={({ pressed }) => [styles.row, pressed && styles.pressed]}
               testID={`msi-${title}`}
             >
               <View style={styles.line}>
@@ -87,6 +95,7 @@ export function MsiPlans({
                     {t('cards.left')}
                   </Text>
                 </View>
+                <Icon name="chevron-right" size={16} color={colors.textTertiary} />
               </View>
               <View style={[styles.track, { backgroundColor: colors.border }]}>
                 <View
@@ -96,7 +105,7 @@ export function MsiPlans({
                   ]}
                 />
               </View>
-            </View>
+            </Pressable>
           </View>
         );
       })}
@@ -127,6 +136,9 @@ const styles = StyleSheet.create({
   },
   right: {
     alignItems: 'flex-end',
+  },
+  pressed: {
+    opacity: 0.6,
   },
   track: {
     height: 4,

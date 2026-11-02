@@ -4,7 +4,7 @@ import { ActionSheetIOS } from 'react-native';
 
 import type { LedgerChange } from '@/application/ledger';
 import { useServices } from '@/di';
-import { BASE_CURRENCY } from '@/domain/finance';
+import { BASE_CURRENCY, INSTALLMENT_CHOICES, billedInstallments } from '@/domain/finance';
 import { transferShape } from '@/domain/ledger';
 import { add as addMoney, convert, deriveRate, displayRate, orientRate } from '@/domain/money';
 import { formatAmount, formatDayMonth, parseAmountInput, spokenAmount } from '@/shared/format';
@@ -80,6 +80,33 @@ export function useEditForm(id: string) {
 
   const title = entry?.description || entry?.category?.name || t('ledger.transfer');
 
+  // MSI (Flow 2 D): a card expense; months change only before the first installment is billed.
+  const terms = !isMove && draft.kind === 'expense' ? account?.cardTerms : null;
+  const savedPlan =
+    entry?.installments && entry.account.id === account?.id ? entry.installments : null;
+  const billed =
+    savedPlan && terms
+      ? billedInstallments(savedPlan, services.calendar.today(), terms.statementDay)
+      : 0;
+  const installments = terms ? { months: draft.installments, billed, locked: billed > 0 } : null;
+
+  function chooseInstallments() {
+    if (!installments || installments.locked) return;
+    const options = [
+      t('edit.paidAtOnce'),
+      ...INSTALLMENT_CHOICES.map((count) => t('quickAdd.installmentsChip', { count })),
+      t('edit.cancel'),
+    ];
+    ActionSheetIOS.showActionSheetWithOptions(
+      { title: t('edit.installments'), options, cancelButtonIndex: options.length - 1 },
+      (index) => {
+        if (index === 0) draft.setInstallments(null);
+        else if (index <= INSTALLMENT_CHOICES.length)
+          draft.setInstallments(INSTALLMENT_CHOICES[index - 1]!);
+      },
+    );
+  }
+
   async function save() {
     draft.trySave();
     const next = change();
@@ -92,6 +119,7 @@ export function useEditForm(id: string) {
         day: draft.day,
         time: draft.time,
         status: draft.status === 'pending' ? 'pending' : 'cleared',
+        installments: installments ? installments.months : null,
       });
     } catch {
       toast.show({ message: t('quickAdd.saveFailed'), icon: 'circle-alert' });
@@ -201,6 +229,8 @@ export function useEditForm(id: string) {
       detail: t('edit.atRate', { rate: inBase.rate, date: inBase.date }),
       spoken: spokenAmount(inBase.amount, language),
     },
+    installments,
+    chooseInstallments,
     save,
     cancel,
     remove,

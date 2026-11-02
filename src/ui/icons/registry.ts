@@ -18,6 +18,7 @@ import Briefcase from 'lucide-react-native/icons/briefcase';
 import Building from 'lucide-react-native/icons/building';
 import Bus from 'lucide-react-native/icons/bus';
 import CakeSlice from 'lucide-react-native/icons/cake-slice';
+import CalendarRange from 'lucide-react-native/icons/calendar-range';
 import CalendarX from 'lucide-react-native/icons/calendar-x';
 import Camera from 'lucide-react-native/icons/camera';
 import CarFront from 'lucide-react-native/icons/car-front';
@@ -147,6 +148,7 @@ export const icons = {
   building: Building,
   bus: Bus,
   'cake-slice': CakeSlice,
+  'calendar-range': CalendarRange,
   'calendar-x': CalendarX,
   camera: Camera,
   'car-front': CarFront,

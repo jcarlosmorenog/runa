@@ -4,7 +4,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { type Services, ServicesProvider } from '@/di';
 import { localDate } from '@/domain/time';
-import { ACCOUNTS, CATEGORIES, mxn } from '@/testing/fixtures';
+import { ACCOUNTS, CATEGORIES, MXN, mxn } from '@/testing/fixtures';
 import { createTestServices } from '@/testing/test-services';
 import { ToastProvider } from '@/ui';
 
@@ -175,5 +175,62 @@ describe('Edit sheet (Flow 2 D)', () => {
     await user.clear(screen.getByLabelText('Received'));
     await user.type(screen.getByLabelText('Received'), '18500');
     expect(screen.getByText('18.50')).toBeOnTheScreen();
+  });
+});
+
+describe('Edit sheet · Installments (Flow 2 D, S3)', () => {
+  async function withCardPurchase(day = TODAY) {
+    const services = await createTestServices();
+    await services.createAccount({
+      id: 'acc-oro',
+      openingId: 'open-oro',
+      kind: 'credit_card',
+      name: 'Oro',
+      institution: null,
+      currency: MXN,
+      balance: mxn(0),
+      color: 'purple',
+      cardTerms: {
+        creditLimit: null,
+        statementDay: 28,
+        dueDay: 19,
+        last4: null,
+        statementOverride: null,
+        statementOverrideFor: null,
+      },
+    });
+    const saved = await services.recordEntry({
+      kind: 'expense',
+      accountId: 'acc-oro',
+      categoryId: CATEGORIES.food,
+      amount: mxn(12000),
+      description: 'TV',
+      day,
+      installments: 12,
+    });
+    return { services, saved };
+  }
+
+  test('before the first installment is billed, the months can change', async () => {
+    const { services, saved } = await withCardPurchase();
+    const user = await openSheet(services, saved.id);
+    expect(screen.getByTestId('edit-installments')).toHaveTextContent(/12 MSI · 0 of 12 billed/);
+    await user.press(screen.getByTestId('edit-installments'));
+    const [{ options }, choose] = (
+      ActionSheetIOS.showActionSheetWithOptions as jest.Mock
+    ).mock.calls.at(-1)!;
+    await act(() => choose((options as string[]).indexOf('6 months')));
+    await user.press(screen.getByRole('button', { name: 'Save' }));
+    const stored = await services.ledger.transaction(saved.id).get();
+    expect(stored?.transaction.installments?.months).toBe(6);
+  });
+
+  test('once an installment is billed, the row is locked', async () => {
+    const { services, saved } = await withCardPurchase(localDate('2026-08-10'));
+    await openSheet(services, saved.id);
+    expect(screen.getByTestId('edit-installments')).toHaveTextContent(/12 MSI · 2 of 12 billed/);
+    expect(
+      screen.getByText("Can't change after the first installment is billed."),
+    ).toBeOnTheScreen();
   });
 });

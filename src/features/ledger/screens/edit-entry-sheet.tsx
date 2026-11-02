@@ -286,6 +286,31 @@ export function EditEntrySheet() {
                 error={errors.category ? t('edit.categoryError') : undefined}
                 testID="edit-category"
               />
+              {form.installments && (
+                <>
+                  <ListDivider inset={DIVIDER_INSET} />
+                  <DetailRow
+                    icon="calendar-range"
+                    label={t('edit.installments')}
+                    value={
+                      form.installments.months
+                        ? t('edit.installmentsValue', {
+                            months: form.installments.months,
+                            billed: form.installments.billed,
+                          })
+                        : t('edit.paidAtOnce')
+                    }
+                    onPress={form.installments.locked ? undefined : form.chooseInstallments}
+                    testID="edit-installments"
+                  >
+                    {form.installments.locked && (
+                      <Text style={[styles.fxDetail, { color: colors.textTertiary }]}>
+                        {t('edit.installmentsLocked')}
+                      </Text>
+                    )}
+                  </DetailRow>
+                </>
+              )}
             </>
           )}
           <ListDivider inset={DIVIDER_INSET} />

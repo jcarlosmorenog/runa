@@ -1,4 +1,4 @@
-import { act, render, screen, userEvent } from '@testing-library/react-native';
+import { act, render, screen, userEvent, within } from '@testing-library/react-native';
 import type { ReactElement, ReactNode } from 'react';
 import { ActionSheetIOS, Alert, Text } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -14,6 +14,7 @@ import { ToastProvider } from '@/ui';
 import { AccountDetailScreen } from './account-detail-screen';
 import { AdjustBalanceSheet } from './adjust-balance-sheet';
 import { EditAccountSheet } from './edit-account-sheet';
+import { MsiPlanScreen } from './msi-plan-screen';
 import { StatementAmountSheet } from './statement-amount-sheet';
 import { StatementScreen } from './statement-screen';
 
@@ -274,4 +275,28 @@ test('Flow 5 D · MSI: the TV bought 12 Jul in 12 MSI is 3 of 12 with 9,000 left
   expect(screen.getByText('9,000.00')).toBeOnTheScreen();
   // Sep statement: 7,320 charges + one 1,000 installment.
   expect(screen.getByTestId('card-to-pay-value')).toHaveTextContent('8,320.00');
+});
+
+test('Flow 5 D · MSI plan detail: each installment with the statement it falls on', async () => {
+  const services = await cardWithSepStatement();
+  const tv = await services.recordEntry({
+    kind: 'expense',
+    accountId: 'acc-card',
+    categoryId: CATEGORIES.food,
+    amount: mxn(12000),
+    description: 'TV',
+    day: localDate('2026-07-12'),
+    installments: 12,
+  });
+  await show(services, <MsiPlanScreen accountId="acc-card" transactionId={tv.id} />);
+  expect(await screen.findByTestId('msi-total')).toHaveTextContent('12,000.00');
+  expect(screen.getByText('12 · MXN 1,000.00/month')).toBeOnTheScreen();
+  expect(screen.getByText('3 of 12')).toBeOnTheScreen();
+  expect(screen.getByTestId('msi-left')).toHaveTextContent('9,000.00');
+  expect(
+    within(screen.getByTestId('installment-1')).getByText('Jul 2026 statement'),
+  ).toBeOnTheScreen();
+  expect(within(screen.getByTestId('installment-3')).getByText('Billed ✓')).toBeOnTheScreen();
+  expect(within(screen.getByTestId('installment-4')).getByText('This cycle')).toBeOnTheScreen();
+  expect(within(screen.getByTestId('installment-5')).getByText('Upcoming')).toBeOnTheScreen();
 });

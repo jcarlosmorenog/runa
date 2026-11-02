@@ -19,6 +19,7 @@ export default function AccountsLayout() {
       <Stack.Screen name="index" options={{ headerShown: false, title: t('accounts.title') }} />
       <Stack.Screen name="[id]" options={{ title: '' }} />
       <Stack.Screen name="statement" options={{ title: '' }} />
+      <Stack.Screen name="msi" options={{ title: '' }} />
     </Stack>
   );
 }

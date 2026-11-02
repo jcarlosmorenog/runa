@@ -7,6 +7,7 @@ import {
   CATEGORIES,
   SCENARIO_ACCOUNTS,
   SCENARIO_CATEGORIES,
+  anAccount,
   aCategory,
   mxn,
 } from '@/testing/fixtures';
@@ -118,5 +119,54 @@ describe('duplicateTransaction (long press → Duplicate to today)', () => {
     expect(await repos.transactions.getTransaction(original.id)).toMatchObject({
       occurredOn: '2026-10-01',
     });
+  });
+});
+
+describe('updateTransaction · MSI (Flow 2 D)', () => {
+  async function withCard() {
+    const ctx = await setup();
+    await ctx.repos.accounts.saveAccount(
+      anAccount({
+        id: 'acc-card',
+        name: 'Oro',
+        type: 'credit_card',
+        cardTerms: {
+          creditLimit: null,
+          statementDay: 28,
+          dueDay: 19,
+          last4: null,
+          statementOverride: null,
+          statementOverrideFor: null,
+        },
+      }),
+    );
+    const card = {
+      kind: 'expense' as const,
+      accountId: 'acc-card',
+      categoryId: CATEGORIES.food,
+      amount: mxn(12000),
+    };
+    return { ...ctx, card };
+  }
+
+  test('adds, changes and removes the plan before the first installment is billed', async () => {
+    const { update, card } = await withCard();
+    expect((await update({ change: card, installments: 12 })).installments).toEqual({
+      months: 12,
+      firstStatement: '2026-10-28',
+    });
+    expect((await update({ change: card, installments: 6 })).installments?.months).toBe(6);
+    expect((await update({ change: card })).installments?.months).toBe(6);
+    expect((await update({ change: card, installments: null })).installments).toBeNull();
+  });
+
+  test('locked once an installment is billed; another account drops it', async () => {
+    const { update, card } = await withCard();
+    const old = localDate('2026-08-10');
+    await update({ change: card, day: old, installments: 12 });
+    await expect(update({ change: card, day: old, installments: 6 })).rejects.toMatchObject({
+      code: 'installments_locked',
+    });
+    expect((await update({ day: old, installments: 12 })).installments).toBeNull();
   });
 });
