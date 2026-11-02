@@ -12,6 +12,7 @@ name: S11 - Loan detail, amortization table, extra payment to principal
     id: tab-accounts
 - tapOn:
     id: account-new
+- tapOn: New account
 - waitForAnimationToEnd
 - tapOn:
     id: new-loan

@@ -57,7 +57,7 @@ test('S4 · Flow 6: Mazda CX-5, 100,000 from BBVA + a 300,000 loan; review; save
   const user = await show(services, <AssetPurchaseSheet />);
 
   // 1 · What you bought
-  expect(screen.getByText('1 of 4')).toBeOnTheScreen();
+  expect(screen.getByText('1 of 5')).toBeOnTheScreen();
   expect(screen.getByTestId('purchase-next')).toBeDisabled();
   await user.type(screen.getByTestId('purchase-name'), 'Mazda CX-5');
   await user.type(screen.getByTestId('purchase-price'), '400000');
@@ -90,7 +90,12 @@ test('S4 · Flow 6: Mazda CX-5, 100,000 from BBVA + a 300,000 loan; review; save
   );
   await user.press(screen.getByTestId('purchase-next'));
 
-  // 4 · Review
+  // Fees (optional): Skip until one is added.
+  expect(screen.getByText('4 of 5')).toBeOnTheScreen();
+  expect(screen.getByTestId('purchase-next')).toHaveTextContent('Skip');
+  await user.press(screen.getByTestId('purchase-next'));
+
+  // 5 · Review
   expect(screen.getByTestId('purchase-summary')).toHaveTextContent(
     'You bought Mazda CX-5 for MXN 400,000.00 on 19 Oct 2026: 100,000.00 from BBVA Débito and 300,000.00 with a BBVA loan over 60 months.',
   );
@@ -101,7 +106,7 @@ test('S4 · Flow 6: Mazda CX-5, 100,000 from BBVA + a 300,000 loan; review; save
   expect(screen.getByTestId('purchase-change-loan')).toHaveTextContent(
     /Mazda CX-5 loan.*New loan · BBVA.*−300,000.00/,
   );
-  expect(screen.getByText('Net worth: no change')).toBeOnTheScreen();
+  expect(screen.getByLabelText('Net worth: no change')).toBeOnTheScreen();
   expect(screen.getByTestId('purchase-review-loan')).toHaveTextContent(
     '60 payments of ≈ MXN 7,058.48 · first on 19 Nov 2026 · from BBVA Débito',
   );
@@ -123,6 +128,39 @@ test('S4 · Flow 6: Mazda CX-5, 100,000 from BBVA + a 300,000 loan; review; save
   expect((await services.accounts.listAccounts()).some((a) => a.name === 'Mazda CX-5')).toBe(false);
 });
 
+test('Fees: 6,000 added to the loan grows it; the review shows Net worth −6,000.00, the fees', async () => {
+  const services = await createTestServices({ calendar: new FakeCalendar(TODAY) });
+  const user = await show(services, <AssetPurchaseSheet />);
+  await user.type(screen.getByTestId('purchase-name'), 'Mazda CX-5');
+  await user.type(screen.getByTestId('purchase-price'), '400000');
+  await user.press(screen.getByTestId('purchase-next'));
+  await user.type(screen.getByTestId('purchase-down'), '100000');
+  await user.press(screen.getByTestId('purchase-next'));
+  await user.type(screen.getByTestId('purchase-rate'), '12.5');
+  await user.press(screen.getByTestId('purchase-next'));
+
+  await user.press(screen.getByTestId('purchase-add-fee'));
+  expect(screen.getByTestId('purchase-fee-name-0')).toHaveDisplayValue('Opening commission');
+  await user.type(screen.getByTestId('purchase-fee-amount-0'), '6000');
+  await user.press(screen.getByTestId('purchase-fee-paid-0-loan'));
+  expect(screen.getByTestId('purchase-next')).toHaveTextContent('Next');
+  await user.press(screen.getByTestId('purchase-next'));
+
+  expect(screen.getByTestId('purchase-change-loan')).toHaveTextContent(/−306,000.00/);
+  expect(screen.getByTestId('purchase-change-fees')).toHaveTextContent(
+    /Fees.*Opening commission · Expense.*−6,000.00/,
+  );
+  expect(screen.getByTestId('purchase-effect')).toHaveTextContent(
+    /Net worth−6,000.00, the fees.*Net balance−6,000.00, the fees/,
+  );
+  expect(screen.getByTestId('purchase-summary')).toHaveTextContent(
+    /Opening commission 6,000.00 added to the loan\./,
+  );
+  await user.press(screen.getByTestId('purchase-save'));
+  expect(await screen.findByText('Purchase saved')).toBeOnTheScreen();
+  expect((await services.ledger.monthToDate(TODAY).get()).expenses).toEqual(mxn(6000));
+});
+
 test('Paid in full skips the Loan step; the asset detail shows value, since purchase, linked loan', async () => {
   const services = await createTestServices({ calendar: new FakeCalendar(TODAY) });
   const user = await show(services, <AssetPurchaseSheet />);
@@ -131,12 +169,13 @@ test('Paid in full skips the Loan step; the asset detail shows value, since purc
   await user.type(screen.getByTestId('purchase-price'), '50000');
   await user.press(screen.getByTestId('purchase-next'));
   await user.press(screen.getByTestId('purchase-pay-full'));
-  expect(screen.getByText('2 of 3')).toBeOnTheScreen();
+  expect(screen.getByText('2 of 4')).toBeOnTheScreen();
   expect(screen.getByTestId('purchase-covered')).toHaveTextContent(
     /Covered MXN 50,000.00 of 50,000.00/,
   );
   await user.press(screen.getByTestId('purchase-next'));
-  expect(screen.getByText('3 of 3')).toBeOnTheScreen();
+  await user.press(screen.getByTestId('purchase-next'));
+  expect(screen.getByText('4 of 4')).toBeOnTheScreen();
   expect(screen.queryByTestId('purchase-review-loan')).toBeNull();
   await user.press(screen.getByTestId('purchase-save'));
   expect(await screen.findByText('Purchase saved')).toBeOnTheScreen();
@@ -153,6 +192,7 @@ test('Paid in full skips the Loan step; the asset detail shows value, since purc
     icon: 'car-front',
     color: 'gray',
     downPayment: { fromAccountId: ACCOUNTS.bbva, amount: mxn(100000) },
+    fees: [],
     loan: {
       id: 'acc-loan',
       scheduleId: 'sch-loan',
@@ -164,6 +204,7 @@ test('Paid in full skips the Loan step; the asset detail shows value, since purc
       months: 60,
       firstPaymentOn: localDate('2026-11-19'),
       payFromAccountId: ACCOUNTS.bbva,
+      paidOutside: false,
       color: 'pink',
     },
   });

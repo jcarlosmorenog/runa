@@ -1,9 +1,10 @@
 import type { AssetKind } from '@/domain/accounts';
 import { DomainError } from '@/domain/errors';
-import { INTEREST_VAT_RATE, assertLoanTerms, fixedPayment } from '@/domain/finance';
-import { buildTransaction } from '@/domain/ledger';
-import type { CurrencyCode, Money } from '@/domain/money';
+import { INTEREST_VAT_RATE, amortization, assertLoanTerms, fixedPayment } from '@/domain/finance';
+import { type Transaction, buildTransaction } from '@/domain/ledger';
+import { type CurrencyCode, type Money, money } from '@/domain/money';
 import type { AccountWriter } from '@/domain/ports';
+import { occurrence } from '@/domain/schedules';
 import type { LocalDate } from '@/domain/time';
 
 import { assertNameFree } from '../accounts/create-account';
@@ -25,7 +26,19 @@ export type PurchaseLoanDraft = {
   readonly firstPaymentOn: LocalDate;
   /** Where the scheduled payments come from; null = don't schedule them. */
   readonly payFromAccountId: string | null;
+  /**
+   * Back-dated purchase (Flow 6 D): the payments already due were paid outside Runa. They count
+   * as paid without moving money; the loan starts at the principal left after them.
+   */
+  readonly paidOutside: boolean;
   readonly color: string;
+};
+
+/** Flow 6 E · a fee: spending in Fees, paid from a Cash or Bank account or added to the loan. */
+export type PurchaseFeeDraft = {
+  readonly amount: Money;
+  /** null = added to the loan. */
+  readonly fromAccountId: string | null;
 };
 
 /** Flow 6 · the whole purchase as the wizard collects it. Ids fixed up front (safe to retry). */
@@ -42,6 +55,7 @@ export type AssetPurchaseDraft = {
   /** Savings: from a Cash or Bank account, or null when the balances already reflect it. */
   readonly downPayment: { readonly fromAccountId: string | null; readonly amount: Money } | null;
   readonly loan: PurchaseLoanDraft | null;
+  readonly fees: readonly PurchaseFeeDraft[];
 };
 
 /** What Undo removes. */
@@ -97,35 +111,63 @@ export async function recordAssetPurchase(
       throw new DomainError('invalid_date', 'The first payment comes after the purchase');
     }
   }
-  const from = draft.downPayment?.fromAccountId;
-  if (from) {
-    const account = await deps.accounts.getAccount(from);
+  const payers = [draft.downPayment?.fromAccountId, ...draft.fees.map((f) => f.fromAccountId)];
+  for (const id of new Set(payers.filter((p): p is string => !!p))) {
+    const account = await deps.accounts.getAccount(id);
     if (!account || account.archived || (account.type !== 'bank' && account.type !== 'cash')) {
-      throw new DomainError('unknown_account', 'A down payment comes from Cash or a Bank');
+      throw new DomainError('unknown_account', 'Purchases are paid from Cash or a Bank');
     }
     if (account.currency !== draft.currency) {
       throw new DomainError('currency_mismatch', `Exchange to ${draft.currency} first`);
     }
   }
+  const feesCategory = draft.fees.length ? await deps.categories.getBuiltInCategory('fees') : null;
   // Validates the amounts before anything is saved.
   const postings = buildTransaction('asset_purchase', {
     assetAccountId: draft.assetId,
     price: draft.price,
     downPayment: draft.downPayment,
     loan: loan ? { loanAccountId: loan.id, amount: loan.amount } : null,
-    fees: [],
-    feesCategoryId: null,
+    fees: draft.fees,
+    feesCategoryId: feesCategory?.id ?? null,
   });
+  // Fees added to the loan are borrowed too (Flow 6 E: 300,000 + 6,000 fees).
+  const principal = loan
+    ? money(
+        loan.amount.amountMinor +
+          draft.fees
+            .filter((f) => f.fromAccountId === null)
+            .reduce((sum, f) => sum + f.amount.amountMinor, 0),
+        draft.currency,
+      )
+    : null;
 
   const all = await deps.accounts.listAccounts({ includeArchived: true });
   const sortOrder = all.reduce((max, a) => Math.max(max, a.sortOrder + 1), 0);
-  if (loan) {
+  // Payments due before today that were paid outside Runa (Flow 6 D).
+  let repaid = { count: 0, principal: 0 };
+  if (loan && principal) {
+    const vatRate = loan.vatOnInterest ? INTEREST_VAT_RATE : '0';
+    const payment = purchaseLoanPayment({ ...loan, amount: principal });
+    const due = amortization(
+      principal,
+      { annualRate: loan.annualRate, vatRate, payment },
+      loan.firstPaymentOn,
+    ).filter((row) => row.dueOn < deps.calendar.today());
+    if (loan.paidOutside && due.length > 0) {
+      repaid = {
+        count: due.length,
+        principal: due.reduce((sum, row) => sum + row.principal.amountMinor, 0),
+      };
+    }
+  }
+  if (loan && principal) {
     const terms = {
       annualRate: loan.annualRate,
       vatRate: loan.vatOnInterest ? INTEREST_VAT_RATE : '0',
       totalPayments: loan.months,
-      paymentsBefore: 0,
-      payment: purchaseLoanPayment(loan),
+      paymentsBefore: repaid.count,
+      payment: purchaseLoanPayment({ ...loan, amount: principal }),
       payFromAccountId: loan.payFromAccountId,
     };
     assertLoanTerms(terms);
@@ -177,17 +219,39 @@ export async function recordAssetPurchase(
     scheduleId: null,
     installments: null,
   });
-  if (loan?.payFromAccountId) {
+  if (loan && principal && repaid.count > 0) {
+    // Repaid outside Runa: the principal already paid comes back from Opening Balance (no money
+    // moves, not in Net balance).
+    await saveOpening(deps, loan.id, money(repaid.principal, draft.currency), draft.purchasedOn);
+  }
+  if (loan && principal && loan.payFromAccountId && repaid.count < loan.months) {
     await scheduleLoanPayments(deps, {
       loanId: loan.id,
       scheduleId: loan.scheduleId,
-      firstPaymentOn: loan.firstPaymentOn,
-      payments: loan.months,
+      firstPaymentOn: occurrence(loan.firstPaymentOn, { frequency: 'monthly' }, repaid.count),
+      payments: loan.months - repaid.count,
       payFromAccountId: loan.payFromAccountId,
-      owed: loan.amount,
+      owed: money(principal.amountMinor - repaid.principal, draft.currency),
     });
   }
   return { assetId: draft.assetId, loanId: loan?.id ?? null, purchaseId: draft.purchaseId };
+}
+
+async function saveOpening(deps: AssetPurchaseDeps, loanId: string, amount: Money, day: LocalDate) {
+  await deps.transactions.saveTransaction({
+    ...buildTransaction('opening_balance', { accountId: loanId, balance: amount }),
+    id: deps.ids.next(),
+    seq: null,
+    occurredOn: day,
+    occurredAt: deps.calendar.atCurrentTime(day),
+    timeZone: deps.calendar.timeZone(),
+    status: 'cleared',
+    description: '',
+    labelCategoryId: null,
+    source: 'manual',
+    scheduleId: null,
+    installments: null,
+  });
 }
 
 /** Undo (Flow 6 G): everything the purchase created goes. */
@@ -205,4 +269,59 @@ export async function undoAssetPurchase(
   await deps.transactions.deleteTransaction(receipt.purchaseId);
   await deps.accounts.deleteAccount(receipt.assetId);
   if (receipt.loanId) await deps.accounts.deleteAccount(receipt.loanId);
+}
+
+const POSTED = new Set(['cleared', 'pending']);
+
+/** The asset and loan a purchase entry created, read from its postings. */
+export async function purchaseOf(
+  deps: Pick<AssetPurchaseDeps, 'transactions'>,
+  purchaseId: string,
+): Promise<{ receipt: AssetPurchaseReceipt; purchase: Transaction }> {
+  const purchase = await deps.transactions.getTransaction(purchaseId);
+  if (!purchase || purchase.kind !== 'asset_purchase') {
+    throw new DomainError('unknown_transaction', `No purchase ${purchaseId}`);
+  }
+  const accountOf = (leg: Transaction['postings'][number] | undefined) =>
+    leg?.ref.type === 'account' ? leg.ref.id : null;
+  const asset = purchase.postings.find((p) => p.amount.amountMinor > 0 && p.ref.type === 'account');
+  const loan = purchase.postings.find((p) => p.role === 'principal');
+  return {
+    purchase,
+    receipt: { assetId: accountOf(asset)!, loanId: accountOf(loan), purchaseId },
+  };
+}
+
+/** Flow 6 H · Date and description of the purchase entry; amounts never change here. */
+export async function updatePurchase(
+  deps: AssetPurchaseDeps,
+  purchaseId: string,
+  edit: { occurredOn: LocalDate; description: string },
+): Promise<void> {
+  const { purchase } = await purchaseOf(deps, purchaseId);
+  if (edit.occurredOn > deps.calendar.today()) {
+    throw new DomainError('invalid_date', 'Purchases can’t be scheduled');
+  }
+  await deps.transactions.saveTransaction({
+    ...purchase,
+    occurredOn: edit.occurredOn,
+    occurredAt: deps.calendar.atCurrentTime(edit.occurredOn),
+    description: edit.description.trim(),
+  });
+}
+
+/**
+ * Flow 6 H · Delete purchase: removes the asset, the loan and its scheduled payments, while
+ * nothing has happened on them. Blocked once a loan payment was made (or the asset changed).
+ */
+export async function deletePurchase(deps: AssetPurchaseDeps, purchaseId: string): Promise<void> {
+  const { receipt } = await purchaseOf(deps, purchaseId);
+  const activity = async (accountId: string) =>
+    (await deps.transactions.accountTransactions(accountId)).some(
+      (t) => t.id !== purchaseId && t.kind !== 'opening_balance' && POSTED.has(t.status),
+    );
+  if ((await activity(receipt.assetId)) || (receipt.loanId && (await activity(receipt.loanId)))) {
+    throw new DomainError('has_entries', 'This purchase has activity');
+  }
+  await undoAssetPurchase(deps, receipt);
 }

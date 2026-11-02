@@ -45,6 +45,8 @@ export type DayEntry = {
   } | null;
   /** Asset purchases (Flow 6 H): the loan, when savings paid the rest ("BBVA + loan → car"). */
   readonly alsoFrom: NamedAccount | null;
+  /** Asset purchases: what each account gained or lost, so its own activity shows its side. */
+  readonly accountAmounts: Readonly<Record<string, Money>> | null;
   /** Occurrences of a series: its cadence, for the ↻ badge (Flow 4 E). */
   readonly repeat: Recurrence | null;
   readonly scheduleId: string | null;
@@ -89,6 +91,7 @@ export function toDayEntry(transaction: Transaction, lookup: EntryLookup): DayEn
     scheduleId: transaction.scheduleId,
     amountVaries: series?.amountVaries ?? false,
     alsoFrom: null,
+    accountAmounts: null,
   };
 
   if (transaction.kind === 'asset_purchase') {
@@ -99,12 +102,19 @@ export function toDayEntry(transaction: Transaction, lookup: EntryLookup): DayEn
     const fees = postings.filter((p) => p.role === 'fee');
     const feeTotal = fees.reduce((sum, p) => sum + p.amount.amountMinor, 0);
     const first = savings ?? loan;
+    const accountAmounts: Record<string, Money> = {};
+    for (const leg of accountLegs) {
+      const id = refId(leg);
+      const sum = (accountAmounts[id]?.amountMinor ?? 0) + leg.amount.amountMinor;
+      accountAmounts[id] = { ...leg.amount, amountMinor: sum };
+    }
     return {
       ...base,
       amount: asset!.amount,
       account: (first && lookup.account(refId(first))) ?? UNKNOWN,
       toAccount: lookup.account(refId(asset)) ?? UNKNOWN,
       alsoFrom: savings && loan ? (lookup.account(refId(loan)) ?? null) : null,
+      accountAmounts,
       category: null,
       fee: feeTotal > 0 ? { ...asset!.amount, amountMinor: feeTotal } : null,
       sent: null,

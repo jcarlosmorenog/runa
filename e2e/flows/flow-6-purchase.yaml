@@ -1,0 +1,132 @@
+appId: com.cmoreno-9930.runa
+name: Flow 6 - Purchase fees, purchase detail and delete
+---
+# Notion Flow 6 E, H: an opening commission of 6,000 added to the loan (the only spending), then
+# the purchase row opens its detail, and Delete purchase removes the asset, the loan and its plan.
+- runFlow: ../subflows/launch.yaml
+- extendedWaitUntil:
+    visible:
+      id: home-mark
+    timeout: 60000
+- tapOn:
+    id: tab-accounts
+- tapOn:
+    id: account-new
+- tapOn: Asset purchase
+- waitForAnimationToEnd
+
+# 1 · What you bought
+- tapOn:
+    id: purchase-name
+- inputText: Mazda CX-5
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- tapOn:
+    id: purchase-price
+- inputText: '400000'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- waitForAnimationToEnd
+- tapOn:
+    id: purchase-next
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible:
+      id: purchase-step-how
+    timeout: 5000
+
+# 2 · How you paid
+- assertVisible:
+    id: purchase-chip
+- tapOn:
+    id: purchase-down
+- inputText: '100000'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- assertVisible:
+    id: purchase-covered
+    text: 'Covered, MXN 400,000.00 of MXN 400,000.00'
+- waitForAnimationToEnd
+- tapOn:
+    id: purchase-next
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible:
+      id: purchase-step-loan
+    timeout: 5000
+
+# 3 · Loan
+- tapOn:
+    id: purchase-lender
+- inputText: BBVA
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- tapOn:
+    id: purchase-rate
+- inputText: '12.5'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- scrollUntilVisible:
+    element:
+      id: purchase-preview
+    centerElement: true
+- assertVisible: 'Monthly payment ≈ MXN 7,058.48 · 60 payments · last on .*'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- waitForAnimationToEnd
+- tapOn:
+    id: purchase-next
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible:
+      id: purchase-step-fees
+    timeout: 5000
+
+# 4 · Fees: Opening commission 6,000.00 added to the loan.
+- assertVisible:
+    id: purchase-next
+    text: Skip
+- tapOn:
+    id: purchase-add-fee
+- tapOn:
+    id: purchase-fee-amount-0
+- inputText: '6000'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- tapOn:
+    id: purchase-fee-paid-0-loan
+- takeScreenshot: f6-fees
+- waitForAnimationToEnd
+- tapOn:
+    id: purchase-next
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible:
+      id: purchase-step-review
+    timeout: 5000
+- assertVisible: '.*Opening commission 6,000.00 added to the loan.*'
+- assertVisible: 'Net worth: −6,000.00, the fees'
+- takeScreenshot: f6-review
+- tapOn:
+    id: purchase-save
+- assertVisible: Purchase saved
+
+# H: the Ledger row opens the purchase; Delete purchase removes it all.
+- tapOn:
+    id: tab-ledger
+    retryTapIfNoChange: true
+- assertVisible:
+    id: net-balance
+    text: 'Net balance from .*: -6,000.00 Mexican pesos'
+- tapOn:
+    id: entry-1
+- waitForAnimationToEnd
+- assertVisible:
+    id: purchase-detail
+- takeScreenshot: f6-detail
+- scrollUntilVisible:
+    element:
+      id: purchase-delete
+    centerElement: true
+- tapOn:
+    id: purchase-delete
+- tapOn: Delete
+- assertVisible: Purchase removed
+- assertVisible:
+    id: net-balance
+    text: 'Net balance from .*: 0.00 Mexican pesos'
+- takeScreenshot: f6-deleted

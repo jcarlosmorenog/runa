@@ -80,6 +80,7 @@ export function AccountActivity({ accountId }: { accountId: string }) {
           onMenu={actions.menu}
           onDuplicate={actions.duplicate}
           onDelete={actions.remove}
+          accountId={accountId}
         />
       </Fragment>
     ));

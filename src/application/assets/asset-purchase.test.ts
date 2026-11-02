@@ -1,3 +1,4 @@
+import { fixedPayment } from '@/domain/finance';
 import { localDate } from '@/domain/time';
 import { FakeCalendar } from '@/testing/fakes/fake-calendar';
 import { SequentialIds } from '@/testing/fakes/sequential-ids';
@@ -5,10 +6,13 @@ import { ACCOUNTS, MXN, SCENARIO_ACCOUNTS, SCENARIO_CATEGORIES, mxn } from '@/te
 import { createSqliteTestRepositories } from '@/testing/sqlite-test-database';
 
 import { loanOwed, loanSchedule } from '../loans';
+import { confirmOccurrence } from '../schedules/confirm-occurrence';
 import {
   type AssetPurchaseDraft,
+  deletePurchase,
   recordAssetPurchase,
   undoAssetPurchase,
+  updatePurchase,
 } from './record-asset-purchase';
 
 const TODAY = localDate('2026-10-19');
@@ -25,6 +29,7 @@ const s4: AssetPurchaseDraft = {
   icon: 'car-front',
   color: 'orange',
   downPayment: { fromAccountId: ACCOUNTS.bbva, amount: mxn(100000) },
+  fees: [],
   loan: {
     id: 'acc-loan',
     scheduleId: 'sch-loan',
@@ -36,6 +41,7 @@ const s4: AssetPurchaseDraft = {
     months: 60,
     firstPaymentOn: localDate('2026-11-19'),
     payFromAccountId: ACCOUNTS.bbva,
+    paidOutside: false,
     color: 'pink',
   },
 };
@@ -130,5 +136,86 @@ describe('Asset purchase (Flow 6, S4)', () => {
         purchasedOn: localDate('2026-10-20'),
       }),
     ).rejects.toMatchObject({ code: 'invalid_date' });
+  });
+});
+
+describe('Asset purchase, slice 2 (Flow 6 D, E, H)', () => {
+  test('fees: 6,000 added to the loan (principal 306,000) and 1,500 from BBVA; only fees hit Net balance', async () => {
+    const { repos, deps } = await setup();
+    await recordAssetPurchase(deps, {
+      ...s4,
+      fees: [
+        { amount: mxn(6000), fromAccountId: null },
+        { amount: mxn(1500), fromAccountId: ACCOUNTS.bbva },
+      ],
+    });
+    const loan = (await repos.accounts.getAccount('acc-loan'))!;
+    expect(await loanOwed(deps, loan)).toEqual(mxn(306000));
+    expect(loan.loanTerms?.payment).toEqual(fixedPayment(mxn(306000), '0.125', '0.16', 60));
+    expect((await repos.ledger.monthToDate(TODAY).get()).expenses).toEqual(mxn(7500));
+    const bbva = (await repos.ledger.accountBalances().get()).find(
+      (b) => b.account.id === ACCOUNTS.bbva,
+    );
+    expect(bbva?.balance).toEqual(mxn(-101500));
+  });
+
+  test('back-dated, already paid outside Runa: no money moves; the loan starts after them', async () => {
+    const { repos, deps } = await setup();
+    await recordAssetPurchase(deps, {
+      ...s4,
+      purchasedOn: localDate('2026-08-19'),
+      loan: { ...s4.loan!, firstPaymentOn: localDate('2026-09-19'), paidOutside: true },
+    });
+    const loan = (await repos.accounts.getAccount('acc-loan'))!;
+    // 19 Sep was due before today (19 Oct): principal 3,433.48 repaid, not in Net balance.
+    expect(await loanOwed(deps, loan)).toEqual(mxn('296566.52'));
+    expect(loan.loanTerms?.paymentsBefore).toBe(1);
+    expect((await repos.ledger.monthToDate(TODAY).get()).net).toEqual(mxn(0));
+    const view = await repos.ledger.loan('acc-loan').get();
+    expect(view).toMatchObject({ left: 59, paid: 1 });
+    expect(view?.next?.occurredOn).toBe('2026-10-19');
+  });
+
+  test('back-dated, to confirm: the payment already due stays scheduled (overdue)', async () => {
+    const { repos, deps } = await setup();
+    await recordAssetPurchase(deps, {
+      ...s4,
+      purchasedOn: localDate('2026-08-19'),
+      loan: { ...s4.loan!, firstPaymentOn: localDate('2026-09-19') },
+    });
+    const view = await repos.ledger.loan('acc-loan').get();
+    expect(view).toMatchObject({ left: 60, paid: 0 });
+    expect(view?.next?.occurredOn).toBe('2026-09-19');
+  });
+
+  test('Purchase detail: re-date and describe; amounts stay', async () => {
+    const { repos, deps } = await setup();
+    await recordAssetPurchase(deps, s4);
+    await updatePurchase(deps, 'tx-purchase', {
+      occurredOn: localDate('2026-10-18'),
+      description: ' Agencia Mazda ',
+    });
+    expect(await repos.transactions.getTransaction('tx-purchase')).toMatchObject({
+      occurredOn: '2026-10-18',
+      description: 'Agencia Mazda',
+    });
+  });
+
+  test('Delete purchase: allowed before activity, blocked once a loan payment is confirmed', async () => {
+    const { repos, deps } = await setup();
+    await recordAssetPurchase(deps, s4);
+    const schedule = await loanSchedule(deps, 'acc-loan');
+    const [first] = await repos.transactions.seriesTransactions(schedule!.id);
+    deps.calendar.setToday(localDate('2026-11-19'));
+    await confirmOccurrence(deps, { id: first!.id });
+    await expect(deletePurchase(deps, 'tx-purchase')).rejects.toMatchObject({
+      code: 'has_entries',
+    });
+
+    const fresh = await setup();
+    await recordAssetPurchase(fresh.deps, s4);
+    await deletePurchase(fresh.deps, 'tx-purchase');
+    expect(await fresh.repos.accounts.getAccount('acc-car')).toBeNull();
+    expect(await fresh.repos.accounts.getAccount('acc-loan')).toBeNull();
   });
 });

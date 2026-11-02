@@ -15,6 +15,7 @@ name: Flow 5 A-B - Accounts tab and a new account
 - takeScreenshot: accounts-1-tab
 - tapOn:
     id: account-new
+- tapOn: New account
 - assertVisible: 'What kind of account?'
 - takeScreenshot: accounts-2-type-picker
 - tapOn:

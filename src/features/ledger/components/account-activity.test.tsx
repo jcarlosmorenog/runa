@@ -73,3 +73,26 @@ test('Flow 5 C: Upcoming on top, days below; search and the In / Out filter', as
   expect(screen.getByText('Deposit')).toBeOnTheScreen();
   expect(screen.queryByText('Oxxo')).not.toBeOnTheScreen();
 });
+
+test('Flow 6 H: a purchase shows this account’s side (−400,000.00 from BBVA), not a neutral price', async () => {
+  const services = await createTestServices();
+  const today = services.calendar.today();
+  await services.recordAssetPurchase({
+    assetId: 'acc-car',
+    purchaseId: 'tx-car',
+    name: 'Mazda CX-5',
+    kind: 'vehicle',
+    currency: mxn(0).currency,
+    price: mxn(400000),
+    purchasedOn: today,
+    icon: 'car-front',
+    color: 'gray',
+    downPayment: { fromAccountId: ACCOUNTS.bbva, amount: mxn(400000) },
+    fees: [],
+    loan: null,
+  });
+  await show(services);
+  expect(
+    await screen.findByLabelText(/Asset purchase, BBVA Débito to Mazda CX-5, [−-]400,000.00/),
+  ).toBeOnTheScreen();
+});

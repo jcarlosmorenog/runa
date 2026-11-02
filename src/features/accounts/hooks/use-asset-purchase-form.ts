@@ -9,7 +9,12 @@ import {
 import { rateFromPercent } from '@/application/loans';
 import { useServices } from '@/di';
 import type { AssetKind } from '@/domain/accounts';
-import { BASE_CURRENCY, INTEREST_VAT_RATE, amortization } from '@/domain/finance';
+import {
+  type AmortizationRow,
+  BASE_CURRENCY,
+  INTEREST_VAT_RATE,
+  amortization,
+} from '@/domain/finance';
 import { type CurrencyCode, type Money, money } from '@/domain/money';
 import { occurrence } from '@/domain/schedules';
 import type { LocalDate } from '@/domain/time';
@@ -17,9 +22,21 @@ import { parseAmountInput } from '@/shared/format';
 import { useT } from '@/shared/i18n';
 import { useObservable } from '@/shared/use-observable';
 
-export type PurchaseStep = 'what' | 'how' | 'loan' | 'review';
+export type PurchaseStep = 'what' | 'how' | 'loan' | 'fees' | 'review';
 export type PayMode = 'savings_loan' | 'loan_only' | 'full';
 export const TERM_CHIPS = [12, 24, 36, 48, 60, 72] as const;
+/** Flow 6 E: up to 5 fees. */
+export const MAX_FEES = 5;
+
+/** A fee row as typed (Flow 6 E). The name is only for the review; the money is in Fees. */
+export type FeeRow = {
+  readonly key: number;
+  readonly name: string;
+  readonly amountText: string;
+  readonly paid: 'account' | 'loan';
+  /** undefined = the down payment account (or the first Cash/Bank). */
+  readonly fromId: string | undefined;
+};
 
 const wholeNumber = (text: string) => (/^\d+$/.test(text.trim()) ? Number(text.trim()) : null);
 
@@ -52,6 +69,9 @@ export function useAssetPurchaseForm() {
   const [customText, setCustomText] = useState('');
   const [chosenFirst, setFirstPaymentOn] = useState<LocalDate | null>(null);
   const [chosenPayFrom, setPayFrom] = useState<string | null | undefined>(undefined);
+  const [paidOutside, setPaidOutside] = useState(false);
+  // 4 · Fees
+  const [feeRows, setFeeRows] = useState<FeeRow[]>([]);
 
   // Cash & Bank in the purchase currency (Flow 6 C); the first one until chosen.
   const sources = balances.filter(
@@ -76,7 +96,26 @@ export function useAssetPurchaseForm() {
   const gap = coveredMinor - priceMinor;
 
   const steps: PurchaseStep[] =
-    pay === 'full' ? ['what', 'how', 'review'] : ['what', 'how', 'loan', 'review'];
+    pay === 'full' ? ['what', 'how', 'fees', 'review'] : ['what', 'how', 'loan', 'fees', 'review'];
+
+  // Fees: from an account (default the down payment's) or added to the loan (not when paid in full).
+  const fees = feeRows.map((row) => {
+    const amount = parseAmountInput(row.amountText, currency);
+    const toLoan = row.paid === 'loan' && pay !== 'full';
+    const accountId = toLoan ? null : (row.fromId ?? fromId ?? sources[0]?.account.id ?? null);
+    return {
+      row,
+      amount,
+      toLoan,
+      account: sources.find((b) => b.account.id === accountId)?.account ?? null,
+    };
+  });
+  const financedMinor = fees
+    .filter((f) => f.toLoan)
+    .reduce((sum, f) => sum + (f.amount?.amountMinor ?? 0), 0);
+  const feesMinor = fees.reduce((sum, f) => sum + (f.amount?.amountMinor ?? 0), 0);
+  // What the loan finally lends: step 2's amount + fees added to it.
+  const principal = loanAmount ? money(loanAmount.amountMinor + financedMinor, currency) : null;
   const term = months === 'custom' ? wholeNumber(customText) : months;
   const annualRate = rateFromPercent(rateText);
   const firstPaymentOn = chosenFirst ?? occurrence(purchasedOn, { frequency: 'monthly' }, 1);
@@ -101,21 +140,31 @@ export function useAssetPurchaseForm() {
     loan:
       pay === 'full' ||
       (!!(loanName ?? defaultLoanName).trim() && !errors.rate && !errors.term && !errors.first),
+    fees: fees.every(
+      (f) => !!f.row.name.trim() && (f.amount?.amountMinor ?? 0) > 0 && (f.toLoan || !!f.account),
+    ),
     review: true,
   };
 
   // The live preview (Flow 5 B card): payment, count, last date, interest + VAT, first rows.
-  let preview = null;
-  if (loanAmount && loanAmount.amountMinor > 0 && annualRate !== null && term && !errors.term) {
+  let preview: {
+    payment: Money;
+    count: number;
+    last: LocalDate;
+    cost: Money;
+    rows: AmortizationRow[];
+    due: LocalDate[];
+  } | null = null;
+  if (principal && principal.amountMinor > 0 && annualRate !== null && term && !errors.term) {
     try {
       const vatRate = vat ? INTEREST_VAT_RATE : '0';
       const payment = purchaseLoanPayment({
-        amount: loanAmount,
+        amount: principal,
         annualRate,
         vatOnInterest: vat,
         months: term,
       });
-      const rows = amortization(loanAmount, { annualRate, vatRate, payment }, firstPaymentOn);
+      const rows = amortization(principal, { annualRate, vatRate, payment }, firstPaymentOn);
       const cost = rows.reduce((sum, r) => sum + r.interest.amountMinor + r.vat.amountMinor, 0);
       preview = {
         payment,
@@ -123,8 +172,8 @@ export function useAssetPurchaseForm() {
         last: rows.at(-1)!.dueOn,
         cost: money(cost, currency),
         rows: rows.slice(0, 3),
-        // Back-dated purchases: payments already due go to To confirm (Flow 6 D).
-        dueBefore: rows.filter((r) => r.dueOn < today).length,
+        // Back-dated purchases: payments already due (To confirm, or paid outside Runa).
+        due: rows.filter((r) => r.dueOn < today).map((r) => r.dueOn),
       };
     } catch {
       preview = null;
@@ -152,7 +201,7 @@ export function useAssetPurchaseForm() {
   }
 
   function draft(): AssetPurchaseDraft | null {
-    if (!price || !valid.what || !valid.how || !valid.loan) return null;
+    if (!price || !valid.what || !valid.how || !valid.loan || !valid.fees) return null;
     const loan =
       pay === 'full' || !loanAmount || annualRate === null || !term
         ? null
@@ -167,6 +216,7 @@ export function useAssetPurchaseForm() {
             months: term,
             firstPaymentOn,
             payFromAccountId: payFromId,
+            paidOutside: paidOutside && (preview?.due.length ?? 0) > 0,
             color: 'pink',
           };
     return {
@@ -181,10 +231,20 @@ export function useAssetPurchaseForm() {
       color: 'gray',
       downPayment: down && down.amountMinor > 0 ? { fromAccountId: fromId, amount: down } : null,
       loan,
+      fees: fees.map((f) => ({
+        amount: f.amount!,
+        fromAccountId: f.toLoan ? null : f.account!.id,
+      })),
     };
   }
 
   const dirty = !!(name.trim() || priceText.trim());
+  // The down payment account after the down payment and the fees it pays.
+  const fromOut =
+    (pay !== 'loan_only' ? (down?.amountMinor ?? 0) : 0) +
+    fees
+      .filter((f) => f.account?.id === fromId)
+      .reduce((sum, f) => sum + (f.amount?.amountMinor ?? 0), 0);
 
   return {
     today,
@@ -235,9 +295,7 @@ export function useAssetPurchaseForm() {
       state: gap === 0 ? ('covered' as const) : gap < 0 ? ('missing' as const) : ('over' as const),
       // Not blocking (Flow 6 C): the account may go negative.
       balanceAfter:
-        from && down && pay !== 'loan_only'
-          ? money(from.balance.amountMinor - down.amountMinor, currency)
-          : null,
+        from && fromOut > 0 ? money(from.balance.amountMinor - fromOut, currency) : null,
     },
     loan: {
       name: loanName ?? defaultLoanName,
@@ -245,6 +303,10 @@ export function useAssetPurchaseForm() {
       lender,
       setLender,
       amount: loanAmount,
+      principal,
+      financed: money(financedMinor, currency),
+      paidOutside,
+      setPaidOutside,
       rateText,
       setRateText,
       vat,
@@ -259,6 +321,26 @@ export function useAssetPurchaseForm() {
       setPayFrom,
       payFromAccount: sources.find((b) => b.account.id === payFromId)?.account ?? null,
       preview,
+    },
+    fees: {
+      rows: fees,
+      total: money(feesMinor, currency),
+      canAdd: feeRows.length < MAX_FEES,
+      canFinance: pay !== 'full',
+      add: (name: string) =>
+        setFeeRows((rows) => [
+          ...rows,
+          {
+            key: (rows.at(-1)?.key ?? 0) + 1,
+            name,
+            amountText: '',
+            paid: 'account',
+            fromId: undefined,
+          },
+        ]),
+      update: (key: number, change: Partial<Omit<FeeRow, 'key'>>) =>
+        setFeeRows((rows) => rows.map((r) => (r.key === key ? { ...r, ...change } : r))),
+      remove: (key: number) => setFeeRows((rows) => rows.filter((r) => r.key !== key)),
     },
   };
 }

@@ -13,6 +13,7 @@ name: S10 - Add an existing loan, confirm a payment with its split
     id: tab-accounts
 - tapOn:
     id: account-new
+- tapOn: New account
 - waitForAnimationToEnd
 - tapOn:
     id: new-loan

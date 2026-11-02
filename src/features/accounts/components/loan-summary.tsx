@@ -2,12 +2,20 @@ import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { type LoanTable, loanTable } from '@/application/loans';
+import { useServices } from '@/di';
 import type { Money } from '@/domain/money';
 import type { LoanView } from '@/domain/ports';
 import type { LocalDate } from '@/domain/time';
 import { DUE_TONE, duePill } from '@/shared/due-copy';
-import { formatAmount, formatDay, formatMonthYear, formatRatePercent } from '@/shared/format';
+import {
+  formatAmount,
+  formatDay,
+  formatMonthYear,
+  formatRatePercent,
+  formatWholeAmount,
+} from '@/shared/format';
 import { useT } from '@/shared/i18n';
+import { useObservable } from '@/shared/use-observable';
 import {
   AmountText,
   Badge,
@@ -65,6 +73,11 @@ const openExtraPayment = (id: string) =>
 function LoanHeader({ view }: { view: LoanView }) {
   const { colors } = useTheme();
   const { t } = useT();
+  const services = useServices();
+  // Flow 5 E (from Flow 6): the asset this loan bought.
+  const asset = (useObservable(services.ledger.accountBalances()) ?? []).find(
+    (b) => b.account.assetTerms?.linkedLoanId === view.account.id,
+  );
   const { account, terms } = view;
   const subtitle = [
     account.institution,
@@ -82,6 +95,22 @@ function LoanHeader({ view }: { view: LoanView }) {
           {account.name}
         </Text>
         <Text style={[typography.subhead, { color: colors.textSecondary }]}>{subtitle}</Text>
+        {asset && (
+          <Pressable
+            accessibilityRole="link"
+            onPress={() =>
+              router.push({ pathname: '/accounts/[id]', params: { id: asset.account.id } })
+            }
+            testID="loan-bought-with"
+          >
+            <Text style={[typography.subhead, { color: colors.accent }]}>
+              {t('loans.boughtWith', {
+                name: asset.account.name,
+                amount: formatWholeAmount(asset.balance),
+              })}
+            </Text>
+          </Pressable>
+        )}
       </View>
     </View>
   );

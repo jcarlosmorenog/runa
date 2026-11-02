@@ -70,16 +70,25 @@ name: S4 - Car bought with savings and a new bank loan
 - assertVisible: 'Monthly payment ≈ MXN 7,058.48 · 60 payments · last on .*'
 - takeScreenshot: s4-3-loan
 - runFlow: ../subflows/dismiss-keyboard.yaml
+- runFlow: ../subflows/dismiss-keyboard.yaml
 - waitForAnimationToEnd
 - tapOn:
     id: purchase-next
     retryTapIfNoChange: true
 - extendedWaitUntil:
     visible:
+      id: purchase-step-fees
+    timeout: 5000
+# 4 · Fees: none, Skip.
+- tapOn:
+    id: purchase-next
+    text: Skip
+- extendedWaitUntil:
+    visible:
       id: purchase-step-review
     timeout: 5000
 
-# 4 · Review → Save
+# 5 · Review → Save
 - assertVisible: 'You bought Mazda CX-5 for MXN 400,000.00 on .*'
 - assertVisible: 'Net worth: no change'
 - takeScreenshot: s4-4-review

@@ -4,7 +4,14 @@ import { ASSET_KIND_ICON } from '@/application/assets';
 import type { AssetKind } from '@/domain/accounts';
 import type { Money } from '@/domain/money';
 import { ACCOUNT_FORM_CURRENCIES } from '@/shared/account-form';
-import { dateOfDay, dayOfDate, formatAmount, formatDay, formatWholeAmount } from '@/shared/format';
+import {
+  dateOfDay,
+  dayOfDate,
+  formatAmount,
+  formatDay,
+  formatDayMonth,
+  formatWholeAmount,
+} from '@/shared/format';
 import { useT } from '@/shared/i18n';
 import {
   AmountInput,
@@ -347,7 +354,14 @@ export function LoanStep({ form }: { form: Form }) {
           style={[typography.amountRow, { color: colors.textPrimary }]}
           testID="purchase-loan-read"
         >
-          {l.amount ? money(l.amount) : '—'}
+          {l.amount
+            ? l.financed.amountMinor > 0
+              ? t('purchase.loanWithFees', {
+                  amount: money(l.amount),
+                  fees: formatAmount(l.financed, 'negativeOnly'),
+                })
+              : money(l.amount)
+            : '—'}
         </Text>
         <Pressable accessibilityRole="button" onPress={() => form.edit('how')} hitSlop={8}>
           <Text style={[typography.body, { color: colors.accent }]}>{t('purchase.change')}</Text>
@@ -472,12 +486,137 @@ export function LoanStep({ form }: { form: Form }) {
               })}
             </Text>
           ))}
-          {l.preview.dueBefore > 0 && (
-            <Notice tone="warning" text={t('purchase.dueBefore', { count: l.preview.dueBefore })} />
+          {l.preview.due.length > 0 && (
+            <View style={styles.due} testID="purchase-due">
+              <Notice
+                tone="warning"
+                text={t('purchase.dueList', {
+                  count: l.preview.due.length,
+                  dates: l.preview.due.map((d) => formatDayMonth(d, language)).join(', '),
+                })}
+              />
+              <SegmentedControl
+                options={[
+                  { value: 'confirm', label: t('purchase.dueToConfirm') },
+                  { value: 'paid', label: t('purchase.duePaid') },
+                ]}
+                value={l.paidOutside ? 'paid' : 'confirm'}
+                onChange={(value) => l.setPaidOutside(value === 'paid')}
+                testID="purchase-due-choice"
+              />
+            </View>
           )}
         </View>
       )}
       <Notice text={t('purchase.previewHint')} />
+    </>
+  );
+}
+
+/** Step 4 · Fees (optional): name, amount, paid from an account or added to the loan (Flow 6 E). */
+export function FeesStep({ form }: { form: Form }) {
+  const { colors } = useTheme();
+  const { t } = useT();
+  const f = form.fees;
+  const sources = form.how.sources;
+
+  function chooseAccount(key: number) {
+    const options = [...sources.map((b) => b.account.name), t('edit.cancel')];
+    ActionSheetIOS.showActionSheetWithOptions(
+      { title: t('purchase.from'), options, cancelButtonIndex: options.length - 1 },
+      (index) => {
+        const picked = sources[index];
+        if (picked) f.update(key, { fromId: picked.account.id });
+      },
+    );
+  }
+
+  return (
+    <>
+      {f.rows.length === 0 && (
+        <Text style={[typography.body, { color: colors.textSecondary }]}>
+          {t('purchase.feesEmpty')}
+        </Text>
+      )}
+      {f.rows.map(({ row, toLoan, account }, index) => (
+        <View
+          key={row.key}
+          style={[styles.feeCard, { borderColor: colors.border }]}
+          testID={`purchase-fee-${index}`}
+        >
+          <View style={styles.feeHead}>
+            <View style={styles.flex}>
+              <FormField label={t('purchase.feeName')} flex={0}>
+                <TextField
+                  value={row.name}
+                  onChangeText={(name) => f.update(row.key, { name })}
+                  placeholder={t('purchase.feeDefault')}
+                  maxLength={40}
+                  testID={`purchase-fee-name-${index}`}
+                />
+              </FormField>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('purchase.removeFee')}
+              onPress={() => f.remove(row.key)}
+              hitSlop={8}
+              testID={`purchase-fee-remove-${index}`}
+            >
+              <Icon name="trash" size={18} color={colors.expense} />
+            </Pressable>
+          </View>
+          <FormField label={t('purchase.feeAmount')} flex={0}>
+            <AmountInput
+              value={row.amountText}
+              onChangeText={(amountText) => f.update(row.key, { amountText })}
+              currency={form.what.currency}
+              compact
+              accessibilityLabel={t('purchase.feeAmount')}
+              testID={`purchase-fee-amount-${index}`}
+            />
+          </FormField>
+          {f.canFinance && (
+            <SegmentedControl<'account' | 'loan'>
+              options={[
+                { value: 'account', label: t('purchase.feeFromAccount') },
+                { value: 'loan', label: t('purchase.feeToLoan') },
+              ]}
+              value={toLoan ? 'loan' : 'account'}
+              onChange={(paid) => f.update(row.key, { paid })}
+              testID={`purchase-fee-paid-${index}`}
+            />
+          )}
+          {!toLoan && (
+            <View style={[styles.card, { backgroundColor: colors.fieldBg }]}>
+              <DetailRow
+                icon="landmark"
+                label={t('purchase.from')}
+                value={account?.name ?? '—'}
+                onPress={() => chooseAccount(row.key)}
+                testID={`purchase-fee-from-${index}`}
+              />
+            </View>
+          )}
+        </View>
+      ))}
+      {f.canAdd && (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => f.add(t('purchase.feeDefault'))}
+          style={styles.addFee}
+          testID="purchase-add-fee"
+        >
+          <Icon name="circle-plus" size={18} color={colors.accent} />
+          <Text style={[typography.body, { color: colors.accent }]}>
+            {t(f.rows.length ? 'purchase.addAnotherFee' : 'purchase.addFee')}
+          </Text>
+        </Pressable>
+      )}
+      <Notice text={t('purchase.feesCaption')} />
+      <Text style={[typography.subhead, { color: colors.textSecondary }]}>
+        {t('purchase.feesFootnote')}
+      </Text>
     </>
   );
 }
@@ -506,7 +645,34 @@ export function ReviewStep({ form }: { form: Form }) {
         })
       : null,
   ].filter(Boolean);
-  const sentence = `${t('purchase.summary', { name: what.name.trim(), price: money(price), date })}: ${parts.join(` ${t('purchase.and')} `)}.`;
+  const feeParts = form.fees.rows
+    .filter((f) => f.amount)
+    .map((f) =>
+      f.toLoan
+        ? t('purchase.summaryFeeLoan', {
+            name: f.row.name.trim(),
+            amount: formatAmount(f.amount!, 'negativeOnly'),
+          })
+        : t('purchase.summaryFee', {
+            name: f.row.name.trim(),
+            amount: formatAmount(f.amount!, 'negativeOnly'),
+            account: f.account?.name ?? '',
+          }),
+    );
+  const sentence = [
+    `${t('purchase.summary', { name: what.name.trim(), price: money(price), date })}: ${parts.join(` ${t('purchase.and')} `)}.`,
+    ...feeParts.map((part) => `${part}.`),
+  ].join(' ');
+  const feeTotal = form.fees.total;
+  const fromOut =
+    (how.pay !== 'loan_only' ? (how.down?.amountMinor ?? 0) : 0) +
+    form.fees.rows
+      .filter((f) => !f.toLoan && f.account?.id === how.from?.account.id)
+      .reduce((sum, f) => sum + (f.amount?.amountMinor ?? 0), 0);
+  const effect =
+    feeTotal.amountMinor > 0
+      ? t('purchase.changeFees', { amount: formatAmount(feeTotal, 'negativeOnly') })
+      : t('purchase.noChange');
 
   const row = (
     icon: string,
@@ -562,8 +728,7 @@ export function ReviewStep({ form }: { form: Form }) {
           'purchase-change-asset',
         )}
         {how.from &&
-          how.down &&
-          how.down.amountMinor > 0 &&
+          fromOut > 0 &&
           row(
             how.from.account.icon,
             how.from.account.color,
@@ -573,7 +738,7 @@ export function ReviewStep({ form }: { form: Form }) {
                   amount: formatAmount(how.balanceAfter, 'negativeOnly'),
                 })
               : null,
-            { ...how.down, amountMinor: -how.down.amountMinor },
+            { ...price, amountMinor: -fromOut },
             'purchase-change-from',
           )}
         {how.pay !== 'full' &&
@@ -585,16 +750,41 @@ export function ReviewStep({ form }: { form: Form }) {
             loan.lender.trim()
               ? t('purchase.newLoan', { lender: loan.lender.trim() })
               : t('purchase.newLoanPlain'),
-            { ...how.loanAmount, amountMinor: -how.loanAmount.amountMinor },
+            { ...how.loanAmount, amountMinor: -(loan.principal ?? how.loanAmount).amountMinor },
             'purchase-change-loan',
           )}
-        <View style={[styles.footer, { backgroundColor: colors.fieldBg }]}>
-          <Text style={[typography.subhead, { color: colors.textSecondary }]}>
-            {t('purchase.netWorthSame')}
-          </Text>
-          <Text style={[typography.subhead, { color: colors.textSecondary }]}>
-            {t('purchase.netBalanceSame')}
-          </Text>
+        {feeTotal.amountMinor > 0 &&
+          row(
+            'receipt-text',
+            'gray',
+            t('purchase.feesRow'),
+            t('purchase.feesSubtitle', {
+              names: form.fees.rows.map((f) => f.row.name.trim()).join(', '),
+            }),
+            { ...feeTotal, amountMinor: -feeTotal.amountMinor },
+            'purchase-change-fees',
+          )}
+        <View style={[styles.footer, { backgroundColor: colors.fieldBg }]} testID="purchase-effect">
+          {[t('purchase.netWorthLabel'), t('purchase.netBalanceLabel')].map((label) => (
+            <View
+              key={label}
+              style={styles.effectRow}
+              accessible
+              accessibilityLabel={`${label}: ${effect}`}
+            >
+              <Text style={[typography.subhead, styles.flex, { color: colors.textSecondary }]}>
+                {label}
+              </Text>
+              <Text
+                style={[
+                  typography.subhead,
+                  { color: feeTotal.amountMinor > 0 ? colors.expense : colors.textSecondary },
+                ]}
+              >
+                {effect}
+              </Text>
+            </View>
+          ))}
         </View>
       </View>
       {how.pay !== 'full' && loan.preview && (
@@ -636,7 +826,16 @@ export function ReviewStep({ form }: { form: Form }) {
               { color: loan.payFromAccount ? colors.accent : colors.textSecondary },
             ]}
           >
-            {t(loan.payFromAccount ? 'purchase.scheduled' : 'purchase.notScheduled')}
+            {[
+              t(loan.payFromAccount ? 'purchase.scheduled' : 'purchase.notScheduled'),
+              loan.preview.due.length > 0
+                ? t(loan.paidOutside ? 'purchase.duePaidNote' : 'purchase.dueToConfirmNote', {
+                    count: loan.preview.due.length,
+                  })
+                : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
           </Text>
         </View>
       )}
@@ -748,6 +947,30 @@ const styles = StyleSheet.create({
     gap: 2,
     paddingHorizontal: spacing.gutter,
     paddingVertical: spacing.sm,
+  },
+  effectRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  due: {
+    gap: spacing.sm,
+  },
+  feeCard: {
+    gap: spacing.md,
+    padding: spacing.lg,
+    borderWidth: 1,
+    borderRadius: radius.field,
+  },
+  feeHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  addFee: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    minHeight: 44,
   },
   pad: {
     paddingHorizontal: spacing.gutter,

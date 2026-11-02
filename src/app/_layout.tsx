@@ -145,6 +145,13 @@ export default function RootLayout() {
                   }}
                 />
                 <Stack.Screen
+                  name="purchase/[id]"
+                  options={{
+                    presentation: 'modal',
+                    contentStyle: { backgroundColor: colors.surface },
+                  }}
+                />
+                <Stack.Screen
                   name="account/new"
                   options={{
                     presentation: 'modal',

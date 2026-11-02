@@ -16,3 +16,9 @@ appId: com.cmoreno-9930.runa
     commands:
       - tapOn:
           id: keyboard-done
+# Hardware-keyboard mode: iOS shows its own Done pill, and its band covers a sheet's footer.
+- runFlow:
+    when:
+      visible: 'Done'
+    commands:
+      - tapOn: 'Done'

@@ -17,18 +17,23 @@ import {
   useToast,
 } from '@/ui';
 
-import { CoveredBar, HowStep, LoanStep, ReviewStep, WhatStep } from '../components/purchase-steps';
+import {
+  CoveredBar,
+  FeesStep,
+  HowStep,
+  LoanStep,
+  ReviewStep,
+  WhatStep,
+} from '../components/purchase-steps';
 import { type PurchaseStep, useAssetPurchaseForm } from '../hooks/use-asset-purchase-form';
 
-const TITLES: Record<
-  PurchaseStep,
-  'purchase.stepWhat' | 'purchase.stepHow' | 'purchase.stepLoan' | 'purchase.stepReview'
-> = {
+const TITLES = {
   what: 'purchase.stepWhat',
   how: 'purchase.stepHow',
   loan: 'purchase.stepLoan',
+  fees: 'purchase.stepFees',
   review: 'purchase.stepReview',
-};
+} as const satisfies Record<PurchaseStep, string>;
 
 /**
  * Flow 6 · Asset purchase: one guided sheet (what you bought → how you paid → loan → review) that
@@ -144,6 +149,7 @@ export function AssetPurchaseSheet() {
         {step === 'what' && <WhatStep form={form} />}
         {step === 'how' && <HowStep form={form} />}
         {step === 'loan' && <LoanStep form={form} />}
+        {step === 'fees' && <FeesStep form={form} />}
         {step === 'review' && <ReviewStep form={form} />}
       </ScrollView>
       <View style={[styles.footer, { borderTopColor: colors.border }]}>
@@ -158,7 +164,10 @@ export function AssetPurchaseSheet() {
           />
         ) : (
           <Button
-            label={t('purchase.next')}
+            // Fees are optional: Skip until one is added (Flow 6 E).
+            label={t(
+              step === 'fees' && form.fees.rows.length === 0 ? 'purchase.skip' : 'purchase.next',
+            )}
             disabled={!form.valid[step]}
             onPress={form.next}
             testID="purchase-next"

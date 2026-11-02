@@ -35,6 +35,8 @@ type EntryRowProps = {
   onDelete: (entry: DayEntry) => void;
   /** Select mode (Flow 7 F): tap toggles, a check shows, no swipe or menu. */
   selection?: { selected: boolean; onToggle: () => void };
+  /** In an account's activity: a purchase shows that account's side (−100,000 in BBVA). */
+  accountId?: string;
 };
 
 /** One day-list row (Flow 2 C, Flow 3 D). Swipe ← or the VoiceOver action deletes it. */
@@ -45,12 +47,15 @@ export function EntryRow({
   onDuplicate,
   onDelete,
   selection,
+  accountId,
 }: EntryRowProps) {
   const { colors } = useTheme();
   const { t, language } = useT();
   const hidden = useHideAmounts((s) => s.hidden);
   const today = useServices().calendar.today();
   const row = rowParts(entry, t);
+  const side =
+    accountId && accountId !== entry.toAccount?.id ? entry.accountAmounts?.[accountId] : undefined;
   // Scheduled rows read Scheduled, Due or Overdue by their day (Flow 4 E).
   const due = entry.status === 'scheduled' ? dueState(entry.occurredOn, today) : null;
   const scheduled = due !== null;
@@ -107,7 +112,7 @@ export function EntryRow({
       }
       trailing={
         <AmountText
-          value={entry.amount}
+          value={side ?? entry.amount}
           code="below"
           // Moves are neither income nor expense: neutral and unsigned (Flow 3 D).
           colored={!entry.toAccount}
@@ -115,7 +120,7 @@ export function EntryRow({
         />
       }
       accessibilityLabel={[
-        row.a11y(spoken(entry.amount)),
+        row.a11y(spoken(side ?? entry.amount)),
         entry.fee && t('ledger.feeA11y', { amount: spoken(entry.fee) }),
         due && dueBadge(t, due).toLowerCase(),
         entry.repeat && t('repeat.a11y', { cadence: repeatBadge(t, entry.repeat).toLowerCase() }),
