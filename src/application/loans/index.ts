@@ -4,6 +4,7 @@ export {
   createLoan,
   loanTermsOf,
   rateFromPercent,
+  scheduleLoanPayments,
 } from './create-loan';
 export { type LoanTermsEdit, deleteLoan, editedTerms, updateLoanTerms } from './edit-loan';
 export {

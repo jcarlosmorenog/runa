@@ -79,6 +79,7 @@ export async function createLoan(deps: CreateLoanDeps, draft: LoanDraft): Promis
     institution: draft.institution?.trim() || null,
     cardTerms: null,
     loanTerms: terms,
+    assetTerms: null,
     icon: 'hand-coins',
     color: draft.color,
     archived: false,
@@ -100,27 +101,52 @@ export async function createLoan(deps: CreateLoanDeps, draft: LoanDraft): Promis
     installments: null,
   });
   if (!draft.payFromAccountId) return;
+  await scheduleLoanPayments(deps, {
+    loanId: draft.id,
+    scheduleId: draft.scheduleId,
+    firstPaymentOn: draft.nextPaymentOn,
+    payments: draft.paymentsLeft,
+    payFromAccountId: draft.payFromAccountId,
+    owed: draft.owed,
+  });
+}
+
+/**
+ * The loan-owned series (Flow 4: read-only, Managed by … loan): monthly from the first payment,
+ * then every scheduled payment planned with its split from what is owed.
+ */
+export async function scheduleLoanPayments(
+  deps: LoanDeps,
+  plan: {
+    loanId: string;
+    scheduleId: string;
+    firstPaymentOn: LocalDate;
+    payments: number;
+    payFromAccountId: string;
+    owed: Money;
+  },
+): Promise<void> {
   await deps.schedules.saveSchedule({
-    id: draft.scheduleId,
+    id: plan.scheduleId,
     recurrence: { frequency: 'monthly' },
-    startOn: draft.nextPaymentOn,
-    end: { kind: 'after', times: draft.paymentsLeft },
+    startOn: plan.firstPaymentOn,
+    end: { kind: 'after', times: plan.payments },
     amountVaries: false,
     template: {
       change: {
         kind: 'loan_payment',
-        fromAccountId: draft.payFromAccountId,
-        loanAccountId: draft.id,
-        principal: draft.owed,
-        interest: draft.owed,
-        vat: draft.owed,
+        fromAccountId: plan.payFromAccountId,
+        loanAccountId: plan.loanId,
+        principal: plan.owed,
+        interest: plan.owed,
+        vat: plan.owed,
       },
       description: '',
     },
     nextIndex: null,
-    loanAccountId: draft.id,
+    loanAccountId: plan.loanId,
   });
-  await planLoanPayments(deps, draft.id);
+  await planLoanPayments(deps, plan.loanId);
 }
 
 /** "12.5" (%) typed in the form → "0.125"; null when it isn't a rate from 0 to 100 %. */

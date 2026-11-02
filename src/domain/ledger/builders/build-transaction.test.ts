@@ -230,3 +230,59 @@ describe('buildTransaction: card payment (S7)', () => {
     ]);
   });
 });
+
+describe('buildTransaction: asset purchase (S4, Flow 6)', () => {
+  const base = {
+    assetAccountId: 'acc-car',
+    price: mxn(400000),
+    downPayment: { fromAccountId: ACCOUNTS.bbva, amount: mxn(100000) },
+    loan: { loanAccountId: 'acc-loan', amount: mxn(300000) },
+    fees: [],
+    feesCategoryId: null,
+  };
+
+  test('S4: Car +400,000 · BBVA −100,000 · Loan −300,000', () => {
+    const draft = buildTransaction('asset_purchase', base);
+    expect(draft.kind).toBe('asset_purchase');
+    expect(draft.postings).toEqual([
+      posting(accountRef('acc-car'), mxn(400000)),
+      posting(accountRef(ACCOUNTS.bbva), mxn(-100000)),
+      posting(accountRef('acc-loan'), mxn(-300000), 'principal'),
+    ]);
+  });
+
+  test('fees: from BBVA, or added to the loan (principal 306,000)', () => {
+    const draft = buildTransaction('asset_purchase', {
+      ...base,
+      fees: [
+        { amount: mxn(6000), fromAccountId: null },
+        { amount: mxn(1500), fromAccountId: ACCOUNTS.bbva },
+      ],
+      feesCategoryId: 'cat-fees',
+    });
+    expect(draft.postings.slice(3)).toEqual([
+      posting(categoryRef('cat-fees'), mxn(6000), 'fee'),
+      posting(accountRef('acc-loan'), mxn(-6000), 'principal'),
+      posting(categoryRef('cat-fees'), mxn(1500), 'fee'),
+      posting(accountRef(ACCOUNTS.bbva), mxn(-1500)),
+    ]);
+  });
+
+  test('paid in full with From empty comes from Opening Balance', () => {
+    const draft = buildTransaction('asset_purchase', {
+      ...base,
+      downPayment: { fromAccountId: null, amount: mxn(400000) },
+      loan: null,
+    });
+    expect(draft.postings[1]).toEqual(posting(systemRef('opening_balance'), mxn(-400000)));
+  });
+
+  test('down payment + loan must equal the price', () => {
+    expect(() =>
+      buildTransaction('asset_purchase', {
+        ...base,
+        loan: { loanAccountId: 'acc-loan', amount: mxn(280000) },
+      }),
+    ).toThrow(expect.objectContaining({ code: 'invalid_amount' }));
+  });
+});

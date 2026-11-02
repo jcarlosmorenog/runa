@@ -146,7 +146,7 @@ function LoanTermsForm({ view }: { view: LoanView }) {
         )}
         <Notice text={t('loans.paidRowsKeep')} />
       </ScrollView>
-      <KeyboardDoneBar label={t('pickers.done')} />
+      <KeyboardDoneBar label={t('pickers.done')} testID="keyboard-done-sheet" />
     </View>
   );
 }

@@ -62,6 +62,7 @@ const DAY_LIST_KINDS = [
   'card_payment',
   'exchange',
   'loan_payment',
+  'asset_purchase',
 ] as const;
 /** An account's activity (Flow 5 C): the day-list kinds plus balance adjustments. */
 const ACCOUNT_LIST_KINDS = [...DAY_LIST_KINDS, 'adjustment'] as const;
@@ -255,7 +256,12 @@ export class SqliteLedgerQueries implements LedgerQueries {
     // Account names include archived and deleted ones: old rows keep showing what they were.
     const accountNames = new Map(
       this.db
-        .select({ id: accounts.id, name: accounts.name })
+        .select({
+          id: accounts.id,
+          name: accounts.name,
+          icon: accounts.icon,
+          color: accounts.color,
+        })
         .from(accounts)
         .all()
         .map((a) => [a.id, a]),

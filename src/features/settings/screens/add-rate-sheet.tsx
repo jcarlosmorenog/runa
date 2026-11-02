@@ -132,7 +132,7 @@ export function AddRateSheet() {
           testID="rate-note"
         />
       </View>
-      <KeyboardDoneBar label={t('pickers.done')} />
+      <KeyboardDoneBar label={t('pickers.done')} testID="keyboard-done-sheet" />
     </View>
   );
 }

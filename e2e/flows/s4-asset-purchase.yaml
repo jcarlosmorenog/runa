@@ -1,0 +1,106 @@
+appId: com.cmoreno-9930.runa
+name: S4 - Car bought with savings and a new bank loan
+---
+# Notion page 6, S4 + Flow 6: Mazda CX-5 400,000 = 100,000 from BBVA Débito + a 300,000 BBVA loan at
+# 12.5 % + VAT over 60 months (7,058.48). Not spending: Net balance stays 0.00.
+- runFlow: ../subflows/launch.yaml
+- extendedWaitUntil:
+    visible:
+      id: home-mark
+    timeout: 60000
+- tapOn:
+    id: tab-accounts
+- tapOn:
+    id: account-new
+- tapOn: Asset purchase
+- waitForAnimationToEnd
+
+# 1 · What you bought
+- tapOn:
+    id: purchase-name
+- inputText: Mazda CX-5
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- tapOn:
+    id: purchase-price
+- inputText: '400000'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- takeScreenshot: s4-1-what
+- waitForAnimationToEnd
+- tapOn:
+    id: purchase-next
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible:
+      id: purchase-step-how
+    timeout: 5000
+
+# 2 · How you paid
+- assertVisible:
+    id: purchase-chip
+- tapOn:
+    id: purchase-down
+- inputText: '100000'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- assertVisible:
+    id: purchase-covered
+    text: 'Covered, MXN 400,000.00 of MXN 400,000.00'
+- takeScreenshot: s4-2-how
+- waitForAnimationToEnd
+- tapOn:
+    id: purchase-next
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible:
+      id: purchase-step-loan
+    timeout: 5000
+
+# 3 · Loan
+- tapOn:
+    id: purchase-lender
+- inputText: BBVA
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- tapOn:
+    id: purchase-rate
+- inputText: '12.5'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- scrollUntilVisible:
+    element:
+      id: purchase-preview
+    centerElement: true
+- assertVisible: 'Monthly payment ≈ MXN 7,058.48 · 60 payments · last on .*'
+- takeScreenshot: s4-3-loan
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- waitForAnimationToEnd
+- tapOn:
+    id: purchase-next
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible:
+      id: purchase-step-review
+    timeout: 5000
+
+# 4 · Review → Save
+- assertVisible: 'You bought Mazda CX-5 for MXN 400,000.00 on .*'
+- assertVisible: 'Net worth: no change'
+- takeScreenshot: s4-4-review
+- tapOn:
+    id: purchase-save
+- assertVisible: Purchase saved
+- assertVisible:
+    id: asset-value
+- assertVisible:
+    id: asset-linked-loan
+    text: '.*Mazda CX-5 loan · 300,000.00 left.*'
+- takeScreenshot: s4-5-asset
+
+# Not spending: Net balance unchanged; the purchase is one Ledger row.
+- tapOn:
+    id: tab-ledger
+    retryTapIfNoChange: true
+- assertVisible:
+    id: net-balance
+    text: 'Net balance from .*: 0.00 Mexican pesos'
+- assertVisible:
+    id: entry-1
+    text: 'Asset purchase, BBVA Débito \+ Mazda CX-5 loan.*Mazda CX-5.*'
+- takeScreenshot: s4-6-ledger

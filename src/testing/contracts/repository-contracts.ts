@@ -127,6 +127,24 @@ export function describeRepositoryContracts(name: string, create: () => Reposito
       await repos.accounts.saveAccount(loan);
       expect(await repos.accounts.getAccount('acc-loan')).toEqual(loan);
     });
+
+    test('keeps an asset’s terms with the account, linked to its loan', async () => {
+      const loan = anAccount({ id: 'acc-loan', name: 'Crédito Mazda', type: 'loan' });
+      await repos.accounts.saveAccount(loan);
+      const car = anAccount({
+        id: 'acc-car',
+        name: 'Mazda CX-5',
+        type: 'asset',
+        assetTerms: {
+          kind: 'vehicle',
+          purchasePrice: mxn(400000),
+          acquiredOn: localDate('2026-10-19'),
+          linkedLoanId: 'acc-loan',
+        },
+      });
+      await repos.accounts.saveAccount(car);
+      expect(await repos.accounts.getAccount('acc-car')).toEqual(car);
+    });
   });
 
   describe(`${name} · ScheduleReader/ScheduleWriter`, () => {

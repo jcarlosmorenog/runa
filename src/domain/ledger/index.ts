@@ -1,4 +1,5 @@
 export type { AdjustmentInput } from './builders/adjustment';
+export type { AssetPurchaseInput, PurchaseFee } from './builders/asset-purchase';
 export { type BuildableKind, type BuilderInput, buildTransaction } from './builders';
 export type { ExchangeInput } from './builders/exchange';
 export type { ExpenseInput } from './builders/expense';

@@ -14,6 +14,8 @@ type AmountInputProps = {
   autoFocus?: boolean;
   /** Smaller figures for secondary amounts (a card's limit). */
   compact?: boolean;
+  /** Gray estimate shown until something is typed (Flow 3 / Flow 6 loan amount); 0.00 by default. */
+  placeholder?: string;
   testID?: string;
 };
 
@@ -28,6 +30,7 @@ export function AmountInput({
   accessibilityLabel,
   autoFocus,
   compact = false,
+  placeholder = '0.00',
   testID,
 }: AmountInputProps) {
   const { colors } = useTheme();
@@ -40,7 +43,7 @@ export function AmountInput({
         value={value}
         onChangeText={(text) => onChangeText(sanitizeAmountInput(text, currency))}
         keyboardType="decimal-pad"
-        placeholder="0.00"
+        placeholder={placeholder}
         placeholderTextColor={colors.textTertiary}
         accessibilityLabel={accessibilityLabel}
         autoFocus={autoFocus}

@@ -63,10 +63,21 @@ export function AccountRow({ row, onPress, onMove }: AccountRowProps) {
         : t('loans.rowNoPlan', { currency: account.currency })
     : null;
 
+  // Assets (Flow 5 A): Vehicle · bought 19 Oct (revalued … once revaluations exist).
+  const asset = account.assetTerms;
+  const assetLine = asset
+    ? asset.acquiredOn
+      ? t('assets.row', {
+          kind: t(`assets.kind_${asset.kind}`),
+          date: formatDayMonth(asset.acquiredOn, language),
+        })
+      : t('assets.rowNoDate', { kind: t(`assets.kind_${asset.kind}`), currency: account.currency })
+    : null;
+
   const content = (
     <ListRow
       title={account.name}
-      subtitle={loanLine ?? subtitle}
+      subtitle={loanLine ?? assetLine ?? subtitle}
       leading={<CategoryIcon icon={account.icon} color={account.color} />}
       trailing={
         <View style={styles.amount}>

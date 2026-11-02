@@ -55,6 +55,8 @@ export function useEntryActions() {
     );
 
   const remove = async (entry: DayEntry) => {
+    // Deleting a purchase removes its asset and loan too (Flow 6 H): not from a row.
+    if (entry.kind === 'asset_purchase') return openAsset(entry);
     if (entry.status === 'scheduled' && entry.kind === 'loan_payment') {
       return removeLoanPayment(entry);
     }
@@ -118,7 +120,12 @@ export function useEntryActions() {
       },
     );
 
+  // Flow 6 H: a purchase has no form; it opens its asset (the purchase sheet comes next).
+  const openAsset = (entry: DayEntry) =>
+    router.navigate({ pathname: '/accounts/[id]', params: { id: entry.toAccount?.id ?? '' } });
+
   const menu = (entry: DayEntry) => {
+    if (entry.kind === 'asset_purchase') return openAsset(entry);
     if (entry.status === 'scheduled') {
       return entry.kind === 'loan_payment' ? loanMenu(entry) : scheduledMenu(entry);
     }
@@ -156,6 +163,7 @@ export function useEntryActions() {
   const open = (entry: DayEntry) => {
     if (entry.status === 'scheduled') return openConfirm(entry);
     if (entry.kind === 'adjustment' || entry.kind === 'loan_payment') return menu(entry);
+    if (entry.kind === 'asset_purchase') return openAsset(entry);
     edit(entry);
   };
 

@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActionSheetIOS, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useServices } from '@/di';
 import { spokenAmount } from '@/shared/format';
@@ -30,6 +30,18 @@ export function AccountsScreen() {
   const hidden = useHideAmounts((s) => s.hidden);
   const worth = useObservable(services.ledger.netWorth(services.calendar.today()));
 
+  // Flow 5 B: + → New account · Asset purchase (Flow 6).
+  function add() {
+    const options = [t('purchase.newAccount'), t('purchase.title'), t('edit.cancel')];
+    ActionSheetIOS.showActionSheetWithOptions(
+      { options, cancelButtonIndex: 2, message: t('purchase.entry') },
+      (index) => {
+        if (index === 0) router.push('/account/new');
+        if (index === 1) router.push('/asset-purchase');
+      },
+    );
+  }
+
   return (
     <View style={[styles.screen, { backgroundColor: colors.screenBg }]}>
       <AppHeader />
@@ -45,7 +57,7 @@ export function AccountsScreen() {
             icon="plus"
             label={t('accounts.add')}
             accent
-            onPress={() => router.push('/account/new')}
+            onPress={add}
             testID="account-new"
           />
         </View>

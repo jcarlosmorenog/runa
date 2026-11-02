@@ -34,6 +34,7 @@ export function anAccount(overrides: Partial<Account> = {}): Account {
     institution: null,
     cardTerms: null,
     loanTerms: null,
+    assetTerms: null,
     icon: 'landmark',
     color: 'blue',
     archived: false,

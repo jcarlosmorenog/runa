@@ -20,6 +20,7 @@ import {
 } from '@/ui';
 
 import { CardSummary } from '../components/card-summary';
+import { AssetSummary } from '../components/asset-summary';
 import { LoanSummary } from '../components/loan-summary';
 import { useAccountActions } from '../hooks/use-account-actions';
 
@@ -53,7 +54,10 @@ export function AccountDetailScreen({ accountId, activity }: AccountDetailScreen
   function accountMenu() {
     return [
       ...(actions.canEdit ? [{ label: t('accounts.menuEdit'), run: actions.edit }] : []),
-      { label: t('accounts.menuAdjust'), run: actions.adjust },
+      // An asset's value changes by revaluation (Flow 5 G), not a balance adjustment.
+      ...(account.type === 'asset'
+        ? []
+        : [{ label: t('accounts.menuAdjust'), run: actions.adjust }]),
       actions.hasEntries
         ? { label: t('accounts.menuArchive'), run: actions.archive, destructive: true }
         : { label: t('accounts.menuDelete'), run: actions.remove, destructive: true },
@@ -109,6 +113,8 @@ export function AccountDetailScreen({ accountId, activity }: AccountDetailScreen
       >
         {loan ? (
           <LoanSummary view={loan} today={today} onArchive={actions.archive} />
+        ) : account.type === 'asset' ? (
+          <AssetSummary account={account} value={balance} />
         ) : card ? (
           <CardSummary account={account} status={card} />
         ) : (

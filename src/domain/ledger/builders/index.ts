@@ -1,6 +1,7 @@
 import { assertBalanced } from '../invariants';
 import type { TransactionDraft, TransactionKind } from '../transaction';
 import { buildAdjustment } from './adjustment';
+import { buildAssetPurchase } from './asset-purchase';
 import { buildCardPayment } from './card-payment';
 import { buildExchange } from './exchange';
 import { buildExpense } from './expense';
@@ -19,6 +20,7 @@ const BUILDERS = {
   opening_balance: buildOpeningBalance,
   adjustment: buildAdjustment,
   loan_payment: buildLoanPayment,
+  asset_purchase: buildAssetPurchase,
 } satisfies Partial<Record<TransactionKind, (input: never) => TransactionDraft>>;
 
 export type BuildableKind = keyof typeof BUILDERS;

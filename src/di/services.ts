@@ -64,6 +64,12 @@ import {
   undoExtraPayment,
   updateLoanTerms,
 } from '@/application/loans';
+import {
+  type AssetPurchaseDraft,
+  type AssetPurchaseReceipt,
+  recordAssetPurchase,
+  undoAssetPurchase,
+} from '@/application/assets';
 import { addManualRate, deleteManualRate } from '@/application/rates';
 import { finishSetup, leaveSetup, saveSetupProgress } from '@/application/setup';
 import type { AccountDraft } from '@/domain/accounts';
@@ -111,6 +117,9 @@ export type Services = {
   updateLoanTerms(id: string, edit: LoanTermsEdit): Promise<void>;
   /** A loan with no payments made yet, with its series. */
   deleteLoan(id: string): Promise<void>;
+  /** Flow 6: the asset, its loan and scheduled payments, and the purchase entry. Undo below. */
+  recordAssetPurchase(draft: AssetPurchaseDraft): Promise<AssetPurchaseReceipt>;
+  undoAssetPurchase(receipt: AssetPurchaseReceipt): Promise<void>;
   /** Flow 9 C: a manual rate for a day; it beats Banxico's in conversions. Undo = delete it. */
   addManualRate(rate: Omit<DatedRate, 'source'>): Promise<DatedRate>;
   deleteManualRate(key: Omit<RateKey, 'source'>): Promise<void>;
@@ -196,6 +205,8 @@ export function bindServices(
     undoExtraPayment: (receipt) => undoExtraPayment({ ...repos, ids, calendar }, receipt),
     updateLoanTerms: (id, edit) => updateLoanTerms({ ...repos, ids, calendar }, id, edit),
     deleteLoan: (id) => deleteLoan({ ...repos, ids, calendar }, id),
+    recordAssetPurchase: (draft) => recordAssetPurchase({ ...repos, ids, calendar }, draft),
+    undoAssetPurchase: (receipt) => undoAssetPurchase({ ...repos, ids, calendar }, receipt),
     addManualRate: (rate) => addManualRate({ ...repos, calendar }, rate),
     deleteManualRate: (key) => deleteManualRate({ ...repos, calendar }, key),
     updateAccount: (id, edit) => updateAccount({ ...repos, ids, calendar }, id, edit),

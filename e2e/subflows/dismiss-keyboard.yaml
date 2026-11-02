@@ -1,7 +1,14 @@
-# Closes the on-screen keyboard through the app's Done bar. No-op when the simulator uses the
-# hardware keyboard (then no keyboard covers the form).
+# Closes the on-screen keyboard through the app's Done bar: a sheet's own bar first, else the
+# root one. No-op when the simulator uses the hardware keyboard (then no keyboard covers the form).
 appId: com.cmoreno-9930.runa
 ---
+- runFlow:
+    when:
+      visible:
+        id: keyboard-done-sheet
+    commands:
+      - tapOn:
+          id: keyboard-done-sheet
 - runFlow:
     when:
       visible:

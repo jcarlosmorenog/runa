@@ -6,7 +6,7 @@ import type { LocalDate } from '../time/local-date';
 import type { Posting } from './posting';
 import type { Installments, Transaction, TransactionKind, TransactionStatus } from './transaction';
 
-export type NamedAccount = Pick<Account, 'id' | 'name'>;
+export type NamedAccount = Pick<Account, 'id' | 'name'> & Partial<Pick<Account, 'icon' | 'color'>>;
 export type CategoryLook = Pick<Category, 'id' | 'name' | 'icon' | 'color'>;
 
 /** One row of the Ledger day list (Flow 2 C, Flow 3 D). */
@@ -43,6 +43,8 @@ export type DayEntry = {
     readonly interest: Money;
     readonly vat: Money;
   } | null;
+  /** Asset purchases (Flow 6 H): the loan, when savings paid the rest ("BBVA + loan → car"). */
+  readonly alsoFrom: NamedAccount | null;
   /** Occurrences of a series: its cadence, for the ↻ badge (Flow 4 E). */
   readonly repeat: Recurrence | null;
   readonly scheduleId: string | null;
@@ -86,7 +88,29 @@ export function toDayEntry(transaction: Transaction, lookup: EntryLookup): DayEn
     repeat: series?.recurrence ?? null,
     scheduleId: transaction.scheduleId,
     amountVaries: series?.amountVaries ?? false,
+    alsoFrom: null,
   };
+
+  if (transaction.kind === 'asset_purchase') {
+    // Price into the asset (neutral, like a move); From = savings account, else the loan.
+    const asset = accountLegs.find((p) => p.amount.amountMinor > 0 && p.role === null);
+    const savings = accountLegs.find((p) => p.amount.amountMinor < 0 && p.role === null);
+    const loan = accountLegs.find((p) => p.amount.amountMinor < 0 && p.role === 'principal');
+    const fees = postings.filter((p) => p.role === 'fee');
+    const feeTotal = fees.reduce((sum, p) => sum + p.amount.amountMinor, 0);
+    const first = savings ?? loan;
+    return {
+      ...base,
+      amount: asset!.amount,
+      account: (first && lookup.account(refId(first))) ?? UNKNOWN,
+      toAccount: lookup.account(refId(asset)) ?? UNKNOWN,
+      alsoFrom: savings && loan ? (lookup.account(refId(loan)) ?? null) : null,
+      category: null,
+      fee: feeTotal > 0 ? { ...asset!.amount, amountMinor: feeTotal } : null,
+      sent: null,
+      split: null,
+    };
+  }
 
   if (accountLegs.length >= 2) {
     const from = accountLegs.find((p) => p.amount.amountMinor < 0);

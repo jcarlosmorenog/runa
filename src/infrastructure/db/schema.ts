@@ -85,6 +85,20 @@ export const loanTerms = sqliteTable(
   (t) => [check('loan_terms_payments_before', sql`${t.paymentsBefore} >= 0`)],
 );
 
+/** Part of the account aggregate: written with its asset account (schema v9, Flow 6 / Flow 5 G). */
+export const assetTerms = sqliteTable('asset_terms', {
+  accountId: text('account_id')
+    .primaryKey()
+    .references(() => accounts.id, { onDelete: 'cascade' }),
+  assetKind: text('asset_kind', {
+    enum: ['vehicle', 'real_estate', 'other', 'lending'],
+  }).notNull(),
+  /** In the asset's currency, minor units; null when unknown. */
+  purchasePriceMinor: integer('purchase_price_minor'),
+  acquiredOn: text('acquired_on'),
+  linkedLoanId: text('linked_loan_id').references(() => accounts.id),
+});
+
 export const categories = sqliteTable(
   'categories',
   {

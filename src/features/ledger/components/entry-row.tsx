@@ -141,7 +141,10 @@ export function EntryRow({
       testID={`entry-${entry.seq}`}
     />
   );
-  if (selection) return <View style={{ backgroundColor: colors.surface }}>{content}</View>;
+  // A purchase isn't deleted from a row (Flow 6 H): no swipe.
+  if (selection || entry.kind === 'asset_purchase') {
+    return <View style={{ backgroundColor: colors.surface }}>{content}</View>;
+  }
 
   return (
     <Swipeable
@@ -166,6 +169,7 @@ export function EntryRow({
 
 /** Title, route, icon and spoken label of a row, whatever its kind (shared with the Review list). */
 export function rowParts(entry: DayEntry, t: Translate) {
+  if (entry.kind === 'asset_purchase') return purchaseRow(entry, t);
   if (entry.toAccount) return moveRow(entry, t);
   return entry.kind === 'adjustment' ? adjustmentRow(entry, t) : entryRow(entry, t);
 }
@@ -238,6 +242,19 @@ function moveRow(entry: DayEntry, t: Translate) {
     ),
     a11y: (amount: string) =>
       t('ledger.moveA11y', { type: labelName, from: entry.account.name, to, amount }),
+  };
+}
+
+/** Flow 6 H: the asset's name and icon; "BBVA Débito + Crédito Mazda → Mazda CX-5"; neutral price. */
+function purchaseRow(entry: DayEntry, t: Translate) {
+  const asset = entry.toAccount;
+  const from = [entry.account.name, entry.alsoFrom?.name].filter(Boolean).join(' + ');
+  return {
+    title: entry.description || asset?.name || t('purchase.title'),
+    route: `${from} → ${asset?.name ?? ''}`,
+    leading: <CategoryIcon icon={asset?.icon ?? 'gem'} color={asset?.color ?? 'gray'} />,
+    a11y: (amount: string) =>
+      t('ledger.moveA11y', { type: t('purchase.title'), from, to: asset?.name ?? '', amount }),
   };
 }
 

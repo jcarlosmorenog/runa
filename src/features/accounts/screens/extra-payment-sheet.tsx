@@ -222,7 +222,7 @@ function ExtraPaymentForm({ view }: { view: LoanView }) {
           testID="extra-pay"
         />
       </ScrollView>
-      <KeyboardDoneBar label={t('pickers.done')} />
+      <KeyboardDoneBar label={t('pickers.done')} testID="keyboard-done-sheet" />
     </View>
   );
 }
