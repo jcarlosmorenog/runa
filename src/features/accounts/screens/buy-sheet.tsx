@@ -1,32 +1,32 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { ActionSheetIOS, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useServices } from '@/di';
-import { parsePositiveDecimal, parseSymbol } from '@/domain/finance';
-import { type Money, money, roundToMinor } from '@/domain/money';
-import { Dec } from '@/domain/money/decimal';
+import type { Money } from '@/domain/money';
 import type { InvestmentView } from '@/domain/ports';
-import { formatAmount, formatDecimal, formatQuantity, parseAmountInput } from '@/shared/format';
+import { formatAmount, formatDecimal, formatQuantity } from '@/shared/format';
 import { useT } from '@/shared/i18n';
 import { useObservable } from '@/shared/use-observable';
 import {
   AmountInput,
   Button,
   DetailRow,
+  ExchangeAmountField,
   FieldError,
   FormField,
   HeaderButton,
   KeyboardDoneBar,
   Notice,
+  RatePill,
   SegmentedControl,
   TextField,
   radius,
   spacing,
   typography,
   useTheme,
-  useToast,
 } from '@/ui';
+
+import { useBuyForm } from '../hooks/use-buy-form';
 
 /** Flow 5 F · Buy (S5): symbol, quantity, price, fee; paid from this account's cash or another. */
 export function BuySheet() {
@@ -39,71 +39,10 @@ export function BuySheet() {
 function BuyForm({ view }: { view: InvestmentView }) {
   const { colors } = useTheme();
   const { t } = useT();
-  const toast = useToast();
-  const services = useServices();
-  const balances = useObservable(services.ledger.accountBalances()) ?? [];
   const { account } = view;
-  const [symbolText, setSymbol] = useState('');
-  const [quantityText, setQuantity] = useState('');
-  const [priceText, setPrice] = useState('');
-  const [feeText, setFee] = useState('');
-  const [source, setSource] = useState<'cash' | 'account'>('cash');
-  const [chosen, setChosen] = useState<string | null>(null);
-  const [tried, setTried] = useState(false);
-
-  // Another account in the same currency: cash, a bank or another investment.
-  const others = balances
-    .map((b) => b.account)
-    .filter(
-      (a) =>
-        a.id !== account.id &&
-        a.currency === account.currency &&
-        (a.type === 'cash' || a.type === 'bank' || a.type === 'investment'),
-    );
-  const from = others.find((a) => a.id === chosen) ?? others[0] ?? null;
-
-  const symbol = parseSymbol(symbolText);
-  const quantity = parsePositiveDecimal(quantityText);
-  const price = parsePositiveDecimal(priceText);
-  const fee = parseAmountInput(feeText, account.currency);
-  const cost: Money | null =
-    quantity && price ? roundToMinor(new Dec(quantity).times(price), account.currency) : null;
-  const out = cost ? cost.amountMinor + (fee?.amountMinor ?? 0) : 0;
-  const cashAfter = money(view.cash.amountMinor - out, account.currency);
-  const canBuy = !!symbol && !!cost && (source === 'cash' || !!from);
+  const form = useBuyForm(view);
+  const { fields, set, from, cost, symbol } = form;
   const money2 = (m: Money) => `${m.currency} ${formatAmount(m, 'negativeOnly')}`;
-
-  function chooseAccount() {
-    const options = [...others.map((a) => a.name), t('edit.cancel')];
-    ActionSheetIOS.showActionSheetWithOptions(
-      { title: t('invest.account'), options, cancelButtonIndex: options.length - 1 },
-      (index) => {
-        const picked = others[index];
-        if (picked) setChosen(picked.id);
-      },
-    );
-  }
-
-  async function buy() {
-    setTried(true);
-    if (!canBuy || !symbol || !quantity || !price) return;
-    const bought = await services.buyHolding({
-      id: services.newId(),
-      accountId: account.id,
-      symbol,
-      quantity,
-      price,
-      fee: fee && fee.amountMinor > 0 ? fee : null,
-      fromAccountId: source === 'cash' ? null : from!.id,
-      occurredOn: services.calendar.today(),
-    });
-    router.back();
-    toast.show({
-      message: t('invest.bought', { symbol }),
-      icon: 'check',
-      action: { label: t('quickAdd.undo'), onPress: () => void services.deleteEntry(bought.id) },
-    });
-  }
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.surface }]}>
@@ -126,20 +65,20 @@ function BuyForm({ view }: { view: InvestmentView }) {
       >
         <FormField label={t('invest.symbol')} flex={0}>
           <TextField
-            value={symbolText}
-            onChangeText={setSymbol}
+            value={fields.symbolText}
+            onChangeText={set.symbol}
             autoCapitalize="characters"
             placeholder="NVDA"
             maxLength={12}
             testID="buy-symbol"
           />
-          {tried && !symbol && <FieldError text={t('invest.symbolRequired')} />}
+          {form.tried && !symbol && <FieldError text={t('invest.symbolRequired')} />}
         </FormField>
         <View style={styles.pair}>
           <FormField label={t('invest.quantity')}>
             <TextField
-              value={quantityText}
-              onChangeText={setQuantity}
+              value={fields.quantityText}
+              onChangeText={set.quantity}
               placeholder="10"
               keyboardType="decimal-pad"
               maxLength={14}
@@ -148,8 +87,8 @@ function BuyForm({ view }: { view: InvestmentView }) {
           </FormField>
           <FormField label={t('invest.pricePerShare')}>
             <TextField
-              value={priceText}
-              onChangeText={setPrice}
+              value={fields.priceText}
+              onChangeText={set.price}
               placeholder="180.00"
               keyboardType="decimal-pad"
               maxLength={14}
@@ -157,11 +96,13 @@ function BuyForm({ view }: { view: InvestmentView }) {
             />
           </FormField>
         </View>
-        {tried && (!quantity || !price) && <FieldError text={t('invest.quantityRequired')} />}
+        {form.tried && (!form.quantity || !form.price) && (
+          <FieldError text={t('invest.quantityRequired')} />
+        )}
         <FormField label={t('invest.fee')} hint={t('invest.optional')} flex={0}>
           <AmountInput
-            value={feeText}
-            onChangeText={setFee}
+            value={fields.feeText}
+            onChangeText={set.fee}
             currency={account.currency}
             compact
             accessibilityLabel={t('invest.fee')}
@@ -174,25 +115,48 @@ function BuyForm({ view }: { view: InvestmentView }) {
               { value: 'cash', label: t('invest.cashIn', { name: account.name }) },
               { value: 'account', label: t('invest.anotherAccount') },
             ]}
-            value={source}
-            onChange={setSource}
+            value={fields.source}
+            onChange={form.setSource}
             testID="buy-source"
           />
         </FormField>
-        {source === 'account' &&
+        {fields.source === 'account' &&
           (from ? (
             <View style={[styles.card, { backgroundColor: colors.fieldBg }]}>
               <DetailRow
                 icon="landmark"
                 label={t('invest.account')}
-                value={from.name}
-                onPress={chooseAccount}
+                value={
+                  from.currency === account.currency ? from.name : `${from.name} · ${from.currency}`
+                }
+                onPress={form.payer.choose}
                 testID="buy-from"
               />
             </View>
           ) : (
-            <FieldError text={t('invest.noSource', { currency: account.currency })} />
+            <FieldError text={t('invest.noSource')} />
           ))}
+        {form.foreign && from && (
+          <>
+            <ExchangeAmountField
+              caption={t('quickAdd.youSend')}
+              value={fields.sentText}
+              onChangeText={set.sent}
+              estimate={form.estimate ? formatAmount(form.estimate, 'negativeOnly') : undefined}
+              estimateHint={t('quickAdd.estimated')}
+              account={from}
+              accountLabel={t('quickAdd.from')}
+              onPressAccount={form.payer.choose}
+              testID="buy-send"
+            />
+            <RatePill
+              rate={form.rate ?? '—'}
+              tag={t('quickAdd.calculated')}
+              reference={form.reference}
+              testID="buy-rate"
+            />
+          </>
+        )}
         {cost && symbol && (
           <View
             style={[styles.summary, { backgroundColor: colors.accentSoft }]}
@@ -200,23 +164,28 @@ function BuyForm({ view }: { view: InvestmentView }) {
           >
             <Text style={[typography.amountRow, { color: colors.textPrimary }]}>
               {t('invest.buySummary', {
-                quantity: formatQuantity(quantity!),
-                price: formatDecimal(price!),
+                quantity: formatQuantity(form.quantity!),
+                price: formatDecimal(form.price!),
                 amount: money2(cost),
               })}
             </Text>
             <Text style={[typography.subhead, { color: colors.accent }]}>
-              {source === 'cash'
+              {fields.source === 'cash'
                 ? t('invest.fromCash', {
                     name: account.name,
                     before: formatAmount(view.cash, 'negativeOnly'),
-                    after: formatAmount(cashAfter, 'negativeOnly'),
+                    after: formatAmount(form.cashAfter, 'negativeOnly'),
                   })
-                : t('invest.fromAccount', { name: from?.name ?? '' })}
+                : form.foreign && form.sent
+                  ? t('invest.fromAccountSent', {
+                      name: from?.name ?? '',
+                      amount: money2(form.sent),
+                    })
+                  : t('invest.fromAccount', { name: from?.name ?? '' })}
             </Text>
           </View>
         )}
-        {source === 'cash' && cost && cashAfter.amountMinor < 0 && (
+        {fields.source === 'cash' && cost && form.cashAfter.amountMinor < 0 && (
           <Notice
             tone="warning"
             text={t('invest.lowCash', { amount: money2(view.cash), name: account.name })}
@@ -226,8 +195,8 @@ function BuyForm({ view }: { view: InvestmentView }) {
         <Button
           label={symbol ? t('invest.buyButton', { symbol }) : t('invest.buy')}
           icon="shopping-cart"
-          disabled={!canBuy}
-          onPress={() => void buy()}
+          disabled={!form.canBuy}
+          onPress={() => void form.buy()}
           testID="buy-confirm"
         />
       </ScrollView>

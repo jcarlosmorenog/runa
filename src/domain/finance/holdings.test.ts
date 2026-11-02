@@ -9,7 +9,9 @@ import {
   investmentSummary,
   parsePositiveDecimal,
   parseSymbol,
+  realizedGain,
   revaluationOf,
+  tradeRevaluation,
 } from './holdings';
 
 const USD = currency('USD');
@@ -73,5 +75,26 @@ describe('holdings (Flow 5 F, S5)', () => {
     expect(parseSymbol('')).toBeNull();
     expect(parsePositiveDecimal('0,5')).toBe('0.5');
     expect(parsePositiveDecimal('0')).toBeNull();
+  });
+
+  test('a trade moves the holding to its price, net of the cash it moves; sales realize gain', () => {
+    const held = holdingsOf([
+      tx('2026-10-01', buy('VOO', '10', '400', 400000)),
+      tx('2026-10-02', buy('VOO', '10', '500', 500000)),
+    ]);
+    // Sell 5 at 520: 15 × 520 − 20 × 500 + 2,600 proceeds = +400; 2,600 − 5 × 450 = +350.
+    const sale = { symbol: 'VOO', quantity: '-5', price: '520', amountMinor: -260000 };
+    expect(tradeRevaluation(held, sale, USD)).toEqual(usd(400));
+    expect(realizedGain(held[0]!, '5', usd(2600))).toEqual(usd(350));
+    // A new symbol at its own price: nothing to reprice.
+    const fresh = { symbol: 'NVDA', quantity: '10', price: '180', amountMinor: 180000 };
+    expect(tradeRevaluation(held, fresh, USD)).toEqual(usd(0));
+  });
+
+  test('rounding: the value after a buy is rounded once, so the balance never drifts a cent', () => {
+    const held = holdingsOf([tx('2026-10-01', buy('X', '1', '0.006', 1))]);
+    // 1 × 0.006 → 0.01, buy 1 more at 0.006 → cost 0.01, but 2 × 0.006 → 0.01: −0.01.
+    const trade = { symbol: 'X', quantity: '1', price: '0.006', amountMinor: 1 };
+    expect(tradeRevaluation(held, trade, USD)).toEqual(usd('-0.01'));
   });
 });

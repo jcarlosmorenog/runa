@@ -68,6 +68,7 @@ const DAY_LIST_KINDS = [
   'loan_payment',
   'asset_purchase',
   'investment_buy',
+  'investment_sell',
 ] as const;
 /** An account's activity (Flow 5 C): the day-list kinds plus balance adjustments. */
 const ACCOUNT_LIST_KINDS = [...DAY_LIST_KINDS, 'adjustment', 'revaluation'] as const;

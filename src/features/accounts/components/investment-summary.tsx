@@ -50,8 +50,10 @@ export function InvestmentSummary({ view, rateLine, onMore }: InvestmentSummaryP
       : gain.amountMinor < 0
         ? colors.expense
         : colors.textSecondary;
-  const open = (pathname: '/account/buy' | '/account/revalue') =>
+  const open = (pathname: '/account/buy' | '/account/sell' | '/account/revalue') =>
     router.push({ pathname, params: { id: account.id } });
+  const move = (mode: 'add' | 'withdraw') =>
+    router.push({ pathname: '/account/move', params: { id: account.id, mode } });
   const latestPrice = view.holdings.reduce<LocalDate | null>(
     (latest, h) => (!latest || h.pricedOn > latest ? h.pricedOn : latest),
     null,
@@ -104,13 +106,38 @@ export function InvestmentSummary({ view, rateLine, onMore }: InvestmentSummaryP
       </View>
 
       <View style={styles.actions}>
-        {holdingsMode && (
-          <AccountAction
-            icon="shopping-cart"
-            label={t('invest.buy')}
-            onPress={() => open('/account/buy')}
-            testID="investment-buy"
-          />
+        {holdingsMode ? (
+          <>
+            <AccountAction
+              icon="shopping-cart"
+              label={t('invest.buy')}
+              onPress={() => open('/account/buy')}
+              testID="investment-buy"
+            />
+            {view.holdings.length > 0 && (
+              <AccountAction
+                icon="circle-dollar-sign"
+                label={t('invest.sell')}
+                onPress={() => open('/account/sell')}
+                testID="investment-sell"
+              />
+            )}
+          </>
+        ) : (
+          <>
+            <AccountAction
+              icon="arrow-down-left"
+              label={t('invest.addMoney')}
+              onPress={() => move('add')}
+              testID="investment-add-money"
+            />
+            <AccountAction
+              icon="arrow-up-right"
+              label={t('invest.withdraw')}
+              onPress={() => move('withdraw')}
+              testID="investment-withdraw"
+            />
+          </>
         )}
         <AccountAction
           icon="refresh-cw"

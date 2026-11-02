@@ -1,0 +1,156 @@
+appId: com.cmoreno-9930.runa
+name: Flow 5 F - Sell with realized gain, Buy paid in MXN
+---
+# Notion Flow 5 F: Schwab (USD) with 2,000 cash buys 10 NVDA at 180 from its cash, sells 4 at 200
+# into cash (realized +80.00, not income), buys 1 more paid from BBVA in pesos (You send 3,700).
+- runFlow: ../subflows/launch.yaml
+- extendedWaitUntil:
+    visible:
+      id: home-mark
+    timeout: 60000
+- tapOn:
+    id: tab-accounts
+- tapOn:
+    id: account-new
+- waitForAnimationToEnd
+- tapOn:
+    text: New account
+    retryTapIfNoChange: true
+- waitForAnimationToEnd
+- tapOn:
+    id: new-investment
+- tapOn:
+    id: investment-name
+- inputText: Schwab
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- tapOn:
+    id: investment-currency-USD
+- scrollUntilVisible:
+    element:
+      id: investment-cash
+    centerElement: true
+- tapOn:
+    id: investment-cash
+- inputText: '2000'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- tapOn:
+    id: investment-save
+- assertVisible: Account added
+- scrollUntilVisible:
+    element:
+      id: account-row-Schwab
+    centerElement: true
+- tapOn:
+    id: account-row-Schwab
+    retryTapIfNoChange: true
+
+# Buy 10 NVDA at 180 from the account's cash.
+- tapOn:
+    id: investment-buy
+- waitForAnimationToEnd
+- tapOn:
+    id: buy-symbol
+- inputText: NVDA
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- tapOn:
+    id: buy-quantity
+- inputText: '10'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- tapOn:
+    id: buy-price
+- inputText: '180'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- assertVisible: 'From cash in Schwab · 2,000.00 → 200.00'
+- scrollUntilVisible:
+    element:
+      id: buy-confirm
+    centerElement: true
+- tapOn:
+    id: buy-confirm
+- assertVisible: Bought NVDA
+- assertNotVisible: Bought NVDA
+
+# Sell 4 at 200 into cash: realized +80.00 (4 × 200 − 4 × 180).
+- tapOn:
+    id: investment-sell
+- waitForAnimationToEnd
+- assertVisible: 'NVDA · 10 sh'
+- tapOn:
+    id: sell-quantity
+- inputText: '4'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- tapOn:
+    id: sell-price
+- eraseText
+- inputText: '200'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- assertVisible: '4 × 200.00 = USD 800.00'
+- assertVisible: 'Realized gain \+80.00 · not in Net balance'
+- takeScreenshot: invest-1-sell
+- scrollUntilVisible:
+    element:
+      id: sell-confirm
+    centerElement: true
+- tapOn:
+    id: sell-confirm
+- assertVisible: 'Sold NVDA · \+80.00 realized'
+# 6 NVDA at 200 = 1,200 + cash 200 + 800 = 2,200.
+- assertVisible:
+    id: investment-value
+    text: '2,200.00.*'
+- assertVisible:
+    id: holding-NVDA
+    text: '.*6 sh.*'
+- takeScreenshot: invest-2-after-sell
+- assertNotVisible: 'Sold NVDA.*'
+
+# Buy 1 more at 200 paid from BBVA in pesos: You send 3,700.
+- tapOn:
+    id: investment-buy
+- waitForAnimationToEnd
+- tapOn:
+    id: buy-symbol
+- inputText: NVDA
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- tapOn:
+    id: buy-quantity
+- inputText: '1'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- tapOn:
+    id: buy-price
+- inputText: '200'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- tapOn:
+    id: buy-source-account
+- tapOn:
+    id: buy-from
+- tapOn: 'BBVA Débito · MXN'
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      id: buy-send
+    centerElement: true
+- tapOn:
+    id: buy-send
+- inputText: '3700'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- assertVisible: '1 USD = 18.50 MXN.*'
+- assertVisible: 'From BBVA Débito · MXN 3,700.00'
+- takeScreenshot: invest-3-buy-mxn
+- scrollUntilVisible:
+    element:
+      id: buy-confirm
+    centerElement: true
+- tapOn:
+    id: buy-confirm
+- assertVisible: Bought NVDA
+- assertVisible:
+    id: investment-value
+    text: '2,400.00.*'
+- assertNotVisible: Bought NVDA
+- tapOn:
+    id: tab-ledger
+    retryTapIfNoChange: true
+- assertVisible:
+    id: net-balance
+    text: 'Net balance from .*: 0.00 Mexican pesos'

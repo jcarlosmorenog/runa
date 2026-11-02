@@ -26,6 +26,9 @@ export function useAccountActions(detail: AccountDetail | null | undefined) {
 
   const edit = () => router.push({ pathname: '/account/edit', params: { id } });
   const adjust = () => router.push({ pathname: '/account/adjust', params: { id } });
+  /** Flow 5 F: Add money / Withdraw on an investment. */
+  const moveMoney = (mode: 'add' | 'withdraw') =>
+    router.push({ pathname: '/account/move', params: { id, mode } });
 
   function archive() {
     if (!detail) return;
@@ -88,6 +91,7 @@ export function useAccountActions(detail: AccountDetail | null | undefined) {
     quickAdd,
     edit,
     adjust,
+    moveMoney,
     archive,
     remove,
     editTerms,

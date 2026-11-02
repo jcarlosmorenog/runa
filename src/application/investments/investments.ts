@@ -5,7 +5,9 @@ import {
   holdingsOf,
   parsePositiveDecimal,
   parseSymbol,
+  realizedGain,
   revaluationOf,
+  tradeRevaluation,
 } from '@/domain/finance';
 import { type Transaction, type TransactionDraft, buildTransaction } from '@/domain/ledger';
 import { type CurrencyCode, type Money, money, roundToMinor } from '@/domain/money';
@@ -179,12 +181,28 @@ export type BuyInput = {
   readonly fee: Money | null;
   /** null = the account's own cash. */
   readonly fromAccountId: string | null;
+  /** A payer in another currency: what left it (Flow 3 C You send). */
+  readonly sent?: Money | null;
   readonly occurredOn: LocalDate;
 };
 
+/** Cash, a bank or another investment, open: the accounts a buy or sell can move money with. */
+async function counterpart(deps: Pick<InvestmentDeps, 'accounts'>, id: string) {
+  const other = await deps.accounts.getAccount(id);
+  if (
+    !other ||
+    other.archived ||
+    !(other.type === 'cash' || other.type === 'bank' || other.type === 'investment')
+  ) {
+    throw new DomainError('unknown_account', 'Use cash, a bank or another investment');
+  }
+  return other;
+}
+
 /**
  * Flow 5 F · Buy (S5): Wise −1,800 · Brokerage +1,800 and NVDA +10 at 180. Not spending; a fee
- * is (Fees). The shares already held move to the buy price through Unrealized G/L.
+ * is (Fees). The shares already held move to the buy price through Unrealized G/L. A payer in
+ * another currency sends `sent`; the rate is derived (Flow 3 C).
  */
 export async function buyHolding(deps: InvestmentDeps, input: BuyInput): Promise<Transaction> {
   const account = await investmentAccount(deps, input.accountId);
@@ -197,30 +215,96 @@ export async function buyHolding(deps: InvestmentDeps, input: BuyInput): Promise
   if (input.occurredOn > deps.calendar.today()) {
     throw new DomainError('invalid_date', 'A buy is for today or an earlier day');
   }
-  if (input.fromAccountId) {
-    const from = await deps.accounts.getAccount(input.fromAccountId);
-    if (!from || from.archived || from.type === 'credit_card' || from.type === 'loan') {
-      throw new DomainError('unknown_account', 'Pay from cash, a bank or another investment');
-    }
-    if (from.currency !== account.currency) {
-      throw new DomainError('currency_mismatch', `Pay in ${account.currency}`);
-    }
+  const from = input.fromAccountId ? await counterpart(deps, input.fromAccountId) : null;
+  const foreign = !!from && from.currency !== account.currency;
+  if (foreign && input.sent?.currency !== from.currency) {
+    throw new DomainError('currency_mismatch', `How much left ${from.name}, in ${from.currency}`);
   }
   const { holdings } = await positions(deps, account.id, account.currency);
   const cost = roundToMinor(new Dec(input.quantity).times(input.price), account.currency);
   const fees = input.fee?.amountMinor ? await deps.categories.getBuiltInCategory('fees') : null;
   const draft = buildTransaction('investment_buy', {
     investmentAccountId: account.id,
-    fromAccountId: input.fromAccountId,
+    fromAccountId: from?.id ?? null,
     cost,
     fee: input.fee,
     feesCategoryId: fees?.id ?? null,
-    revaluation: revaluationOf(holdings, [{ symbol, price: input.price }], account.currency),
+    revaluation: tradeRevaluation(
+      holdings,
+      { symbol, quantity: input.quantity, price: input.price, amountMinor: cost.amountMinor },
+      account.currency,
+    ),
+    sent: foreign ? input.sent : null,
   });
   return save(deps, input.id, draft, input.occurredOn, {
     trades: [{ symbol, quantity: input.quantity, price: input.price, costMinor: cost.amountMinor }],
     prices: [],
   });
+}
+
+export type SellInput = {
+  readonly id: string;
+  readonly accountId: string;
+  readonly symbol: string;
+  readonly quantity: string;
+  readonly price: string;
+  readonly fee: Money | null;
+  /** null = the proceeds stay as cash in the account. */
+  readonly toAccountId: string | null;
+  readonly occurredOn: LocalDate;
+};
+
+/**
+ * Flow 5 F · Sell: the holding at the sale price, the proceeds into the account's cash or another
+ * account (same currency), the units out at the average cost. Not income, never in Net balance;
+ * returns the realized gain (proceeds − average cost) for the toast.
+ */
+export async function sellHolding(
+  deps: InvestmentDeps,
+  input: SellInput,
+): Promise<{ transaction: Transaction; realizedGain: Money }> {
+  const account = await investmentAccount(deps, input.accountId);
+  assertTrade(input.quantity, input.price);
+  if (input.occurredOn > deps.calendar.today()) {
+    throw new DomainError('invalid_date', 'A sale is for today or an earlier day');
+  }
+  const to = input.toAccountId ? await counterpart(deps, input.toAccountId) : null;
+  if (to && to.currency !== account.currency) {
+    throw new DomainError('currency_mismatch', `Receive in ${account.currency}`);
+  }
+  const { holdings } = await positions(deps, account.id, account.currency);
+  const held = holdings.find((h) => h.symbol === input.symbol);
+  if (!held) throw new DomainError('invalid_amount', `No ${input.symbol} to sell`);
+  if (new Dec(input.quantity).greaterThan(held.quantity)) {
+    throw new DomainError('invalid_amount', `At most ${held.quantity}`);
+  }
+  const proceeds = roundToMinor(new Dec(input.quantity).times(input.price), account.currency);
+  const sold = new Dec(input.quantity).negated().toString();
+  const fees = input.fee?.amountMinor ? await deps.categories.getBuiltInCategory('fees') : null;
+  const draft = buildTransaction('investment_sell', {
+    investmentAccountId: account.id,
+    toAccountId: to?.id ?? null,
+    proceeds,
+    fee: input.fee,
+    feesCategoryId: fees?.id ?? null,
+    revaluation: tradeRevaluation(
+      holdings,
+      {
+        symbol: held.symbol,
+        quantity: sold,
+        price: input.price,
+        amountMinor: -proceeds.amountMinor,
+      },
+      account.currency,
+    ),
+  });
+  const transaction = await save(deps, input.id, draft, input.occurredOn, {
+    trades: [
+      { symbol: held.symbol, quantity: sold, price: input.price, costMinor: proceeds.amountMinor },
+    ],
+    prices: [],
+  });
+  return { transaction, realizedGain: realizedGain(held, input.quantity, proceeds) };
 }
 
 export type RevalueInput = {

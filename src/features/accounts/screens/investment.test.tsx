@@ -1,5 +1,6 @@
 import { render, screen, userEvent } from '@testing-library/react-native';
 import type { ReactElement, ReactNode } from 'react';
+import { ActionSheetIOS } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -12,8 +13,10 @@ import { ToastProvider } from '@/ui';
 
 import { AccountDetailScreen } from './account-detail-screen';
 import { BuySheet } from './buy-sheet';
+import { MoveMoneySheet } from './move-money-sheet';
 import { NewAccountSheet } from './new-account-sheet';
 import { RevalueSheet } from './revalue-sheet';
+import { SellSheet } from './sell-sheet';
 
 const mockRouter = { back: jest.fn(), push: jest.fn(), navigate: jest.fn(), replace: jest.fn() };
 let mockParams: Record<string, string> = {};
@@ -72,6 +75,34 @@ async function withSchwab() {
 }
 
 beforeEach(() => jest.clearAllMocks());
+
+/** The native account sheet picks the option starting with `name`. */
+const pickInSheet = (name: string) =>
+  jest
+    .spyOn(ActionSheetIOS, 'showActionSheetWithOptions')
+    .mockImplementation((options, pick) =>
+      pick(options.options.findIndex((o) => o.startsWith(name))),
+    );
+
+const balanceOf = async (services: Services, id: string) =>
+  (await services.ledger.accountBalances().get()).find((b) => b.account.id === id)!.balance;
+
+/** GBM (MXN, total value only) at 451,800.00. */
+async function withGbm() {
+  const services = await createTestServices({ calendar: new FakeCalendar(TODAY) });
+  await services.createInvestment({
+    id: 'acc-gbm',
+    openingId: 'open-gbm',
+    name: 'GBM Portfolio',
+    institution: 'GBM',
+    currency: mxn(0).currency,
+    trackBy: 'total',
+    holdings: [],
+    cash: mxn(451800),
+    color: 'teal',
+  });
+  return services;
+}
 
 test('Flow 5 B · Investment: holdings + cash; Add opens it at today’s value', async () => {
   const services = await createTestServices({ calendar: new FakeCalendar(TODAY) });
@@ -180,4 +211,94 @@ test('Total value only: one value, Revalue sets it, the history lists it', async
     /14 Oct 2026.*458,000.00.*\+6,200.00/,
   );
   expect(screen.queryByTestId('investment-buy')).toBeNull();
+});
+
+test('Sell: 10 VOO at 520 into cash shows the realized gain; never more than held; Undo', async () => {
+  const services = await withSchwab();
+  const user = await show(services, <SellSheet />, { id: 'acc-schwab' });
+  expect(await screen.findByTestId('sell-holding')).toHaveTextContent(/VOO · 25 sh/);
+  const price = screen.getByTestId('sell-price');
+  expect(price).toHaveDisplayValue('512.00');
+  await user.type(screen.getByTestId('sell-quantity'), '26');
+  expect(screen.getByText('You have 25.')).toBeOnTheScreen();
+  expect(screen.getByTestId('sell-confirm')).toBeDisabled();
+  await user.clear(screen.getByTestId('sell-quantity'));
+  await user.type(screen.getByTestId('sell-quantity'), '10');
+  await user.clear(price);
+  await user.type(price, '520');
+  expect(screen.getByTestId('sell-summary')).toHaveTextContent(
+    /10 × 520.00 = USD 5,200.00.*To cash in Schwab · 3,520.00 → 8,720.00/,
+  );
+  expect(screen.getByTestId('sell-gain')).toHaveTextContent(
+    'Realized gain +728.00 · not in Net balance',
+  );
+  await user.press(screen.getByTestId('sell-confirm'));
+  expect(await screen.findByText('Sold VOO · +728.00 realized')).toBeOnTheScreen();
+  expect(await services.ledger.investment('acc-schwab').get()).toMatchObject({
+    value: usd(16520),
+    cash: usd(8720),
+  });
+  expect((await services.ledger.monthToDate(TODAY).get()).net).toEqual(mxn(0));
+  await user.press(screen.getByText('Undo'));
+  expect((await services.ledger.investment('acc-schwab').get())?.cash).toEqual(usd(3520));
+});
+
+test('Buy paid from BBVA in MXN: You send, the calculated rate, BBVA pays the pesos', async () => {
+  const services = await withSchwab();
+  pickInSheet('BBVA');
+  const user = await show(services, <BuySheet />, { id: 'acc-schwab' });
+  await user.type(await screen.findByTestId('buy-symbol'), 'NVDA');
+  await user.type(screen.getByTestId('buy-quantity'), '10');
+  await user.type(screen.getByTestId('buy-price'), '180');
+  await user.press(screen.getByTestId('buy-source-account'));
+  await user.press(screen.getByTestId('buy-from'));
+  expect(screen.getByTestId('buy-from')).toHaveTextContent(/BBVA Débito · MXN/);
+  await user.type(screen.getByTestId('buy-send'), '33000');
+  expect(screen.getByTestId('buy-rate')).toHaveTextContent(/1 USD = 18.33 MXN/);
+  expect(screen.getByTestId('buy-summary')).toHaveTextContent(/From BBVA Débito · MXN 33,000.00/);
+  const before = await balanceOf(services, ACCOUNTS.bbva);
+  await user.press(screen.getByTestId('buy-confirm'));
+  expect(await screen.findByText('Bought NVDA')).toBeOnTheScreen();
+  expect((await balanceOf(services, ACCOUNTS.bbva)).amountMinor - before.amountMinor).toBe(
+    -3300000,
+  );
+  expect((await services.ledger.investment('acc-schwab').get())?.value).toEqual(usd(18120));
+});
+
+test('Total value only: Add money · Withdraw replace Buy · Sell', async () => {
+  const services = await withGbm();
+  await show(services, <AccountDetailScreen accountId="acc-gbm" activity={null} />);
+  expect(await screen.findByTestId('investment-add-money')).toBeOnTheScreen();
+  expect(screen.getByTestId('investment-withdraw')).toBeOnTheScreen();
+  expect(screen.queryByTestId('investment-buy')).toBeNull();
+  expect(screen.queryByTestId('investment-sell')).toBeNull();
+});
+
+test('Add money from BBVA: a transfer into the investment, not a gain', async () => {
+  const services = await withGbm();
+  const user = await show(services, <MoveMoneySheet />, { id: 'acc-gbm', mode: 'add' });
+  expect(await screen.findByTestId('move-account')).toHaveTextContent(/From.*BBVA Débito/);
+  await user.type(screen.getByTestId('move-amount'), '10000');
+  await user.press(screen.getByTestId('move-confirm'));
+  expect(await screen.findByText('Money added')).toBeOnTheScreen();
+  expect(await services.ledger.investment('acc-gbm').get()).toMatchObject({
+    value: mxn(461800),
+    gain: mxn(0),
+  });
+  expect((await services.ledger.monthToDate(TODAY).get()).net).toEqual(mxn(0));
+});
+
+test('Withdraw to Wise in USD: You send · You receive with the calculated rate', async () => {
+  const services = await withGbm();
+  pickInSheet('Wise');
+  const user = await show(services, <MoveMoneySheet />, { id: 'acc-gbm', mode: 'withdraw' });
+  await user.press(await screen.findByTestId('move-account'));
+  expect(screen.getByTestId('move-account')).toHaveTextContent(/To.*Wise · USD/);
+  await user.type(screen.getByTestId('move-send'), '18420');
+  await user.type(screen.getByTestId('move-receive'), '1000');
+  expect(screen.getByTestId('move-rate')).toHaveTextContent(/1 USD = 18.42 MXN/);
+  await user.press(screen.getByTestId('move-confirm'));
+  expect(await screen.findByText('Money withdrawn')).toBeOnTheScreen();
+  expect((await services.ledger.investment('acc-gbm').get())?.value).toEqual(mxn(433380));
+  expect(await balanceOf(services, ACCOUNTS.wiseUsd)).toEqual(usd(1000));
 });

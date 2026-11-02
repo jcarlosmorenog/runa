@@ -1,17 +1,11 @@
 import { useServices } from '@/di';
 import type { Category } from '@/domain/categories';
 import { DEFAULT_LABEL_SEED, transferShape } from '@/domain/ledger';
-import {
-  add as addMoney,
-  convert,
-  deriveRate,
-  displayRate,
-  orientRate,
-  percentApart,
-} from '@/domain/money';
+import { add as addMoney, convert, deriveRate, orientRate, percentApart } from '@/domain/money';
 import { BASE_CURRENCY } from '@/domain/finance';
 import { formatAmount, formatDayMonth, parseAmountInput } from '@/shared/format';
 import { useT } from '@/shared/i18n';
+import { banxicoLine, rateLine } from '@/shared/rate-copy';
 import { useObservable } from '@/shared/use-observable';
 
 import { useLedgerStore } from '../state/ledger-store';
@@ -66,7 +60,6 @@ export function useTransferForm() {
       : exchange.from.currency
     : null;
   const shownRate = rate && foreign ? orientRate(rate, foreign) : null;
-  const shownReference = reference && foreign ? orientRate(reference, foreign) : null;
   const apart = rate && reference ? percentApart(rate, reference) : 0;
 
   const autoLabel = labels.find((c) => c.seedKey === DEFAULT_LABEL_SEED[shape]) ?? null;
@@ -151,15 +144,8 @@ export function useTransferForm() {
         : null,
     exchange: exchange && {
       estimate: estimate ? formatAmount(estimate, 'negativeOnly') : undefined,
-      rate: shownRate && `1 ${shownRate.base} = ${displayRate(shownRate)} ${shownRate.quote}`,
-      reference: shownReference
-        ? reference!.date === today
-          ? t('quickAdd.banxicoToday', { rate: displayRate(shownReference) })
-          : t('quickAdd.banxicoOn', {
-              date: formatDayMonth(reference!.date, language),
-              rate: displayRate(shownReference),
-            })
-        : t('quickAdd.banxicoOffline'),
+      rate: shownRate && rateLine(shownRate),
+      reference: banxicoLine(t, language, reference, foreign, today),
       warning:
         typedReceived && apart > RATE_WARNING_PERCENT
           ? t('quickAdd.rateWarning', { percent: apart })

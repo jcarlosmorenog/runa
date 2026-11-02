@@ -175,7 +175,9 @@ export function EntryRow({
 /** Title, route, icon and spoken label of a row, whatever its kind (shared with the Review list). */
 export function rowParts(entry: DayEntry, t: Translate) {
   if (entry.kind === 'asset_purchase') return purchaseRow(entry, t);
-  if (entry.kind === 'investment_buy') return buyRow(entry, t);
+  if (entry.kind === 'investment_buy' || entry.kind === 'investment_sell') {
+    return tradeRow(entry, t);
+  }
   if (entry.kind === 'revaluation') return revaluationRow(entry, t);
   if (entry.toAccount) return moveRow(entry, t);
   return entry.kind === 'adjustment' ? adjustmentRow(entry, t) : entryRow(entry, t);
@@ -252,16 +254,21 @@ function moveRow(entry: DayEntry, t: Translate) {
   };
 }
 
-/** Flow 5 F: "Buy NVDA · 10 × 180.00 · cash" (or the paying account); neutral cost. */
-function buyRow(entry: DayEntry, t: Translate) {
+/**
+ * Flow 5 F: "Buy NVDA · 10 × 180.00 · Wise" / "Sell NVDA · 4 × 200.00 · cash"; the other side is
+ * the payer or receiver (cash when it's the account's own). Neutral amount, like a move.
+ */
+function tradeRow(entry: DayEntry, t: Translate) {
   const trade = entry.trade!;
+  const sell = entry.kind === 'investment_sell';
+  const other = sell ? entry.toAccount : entry.account;
   const own = entry.account.id === entry.toAccount?.id;
-  const title = t('invest.buyTitle', { symbol: trade.symbol });
-  const route = `${formatQuantity(trade.quantity)} × ${formatDecimal(trade.price)} · ${own ? t('invest.cash') : entry.account.name}`;
+  const title = t(sell ? 'invest.sellTitle' : 'invest.buyTitle', { symbol: trade.symbol });
+  const route = `${formatQuantity(trade.quantity)} × ${formatDecimal(trade.price)} · ${own ? t('invest.cash') : (other?.name ?? '')}`;
   return {
     title,
     route,
-    leading: <CategoryIcon icon="shopping-cart" color="teal" />,
+    leading: <CategoryIcon icon={sell ? 'circle-dollar-sign' : 'shopping-cart'} color="teal" />,
     a11y: (amount: string) =>
       t('ledger.rowA11y', { type: title, details: route.replace(' × ', ' times '), amount }),
   };

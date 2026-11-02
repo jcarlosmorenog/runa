@@ -1,0 +1,83 @@
+appId: com.cmoreno-9930.runa
+name: Flow 5 F - Total value only, Add money and Withdraw
+---
+# Notion Flow 5 F: CETES (MXN, total value only) at 10,000 gets Add money 5,000 from BBVA and
+# Withdraw 2,000: transfers, never a gain, never in Net balance.
+- runFlow: ../subflows/launch.yaml
+- extendedWaitUntil:
+    visible:
+      id: home-mark
+    timeout: 60000
+- tapOn:
+    id: tab-accounts
+- tapOn:
+    id: account-new
+- waitForAnimationToEnd
+- tapOn:
+    text: New account
+    retryTapIfNoChange: true
+- waitForAnimationToEnd
+- tapOn:
+    id: new-investment
+- tapOn:
+    id: investment-name
+- inputText: CETES
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- tapOn:
+    id: investment-track-total
+- scrollUntilVisible:
+    element:
+      id: investment-cash
+    centerElement: true
+- tapOn:
+    id: investment-cash
+- inputText: '10000'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- tapOn:
+    id: investment-save
+- assertVisible: Account added
+- scrollUntilVisible:
+    element:
+      id: account-row-CETES
+    centerElement: true
+- tapOn:
+    id: account-row-CETES
+    retryTapIfNoChange: true
+- tapOn:
+    id: investment-add-money
+- waitForAnimationToEnd
+- assertVisible:
+    id: move-account
+    text: '.*BBVA Débito.*'
+- tapOn:
+    id: move-amount
+- inputText: '5000'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- tapOn:
+    id: move-confirm
+- assertVisible: Money added
+- assertVisible:
+    id: investment-value
+    text: '15,000.00.*'
+- assertNotVisible: Money added
+- tapOn:
+    id: investment-withdraw
+- waitForAnimationToEnd
+- tapOn:
+    id: move-amount
+- inputText: '2000'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- tapOn:
+    id: move-confirm
+- assertVisible: Money withdrawn
+- assertVisible:
+    id: investment-value
+    text: '13,000.00.*'
+- takeScreenshot: invest-4-cetes
+- tapOn:
+    id: tab-ledger
+    retryTapIfNoChange: true
+- assertVisible:
+    id: net-balance
+    text: 'Net balance from .*: 0.00 Mexican pesos'
+- takeScreenshot: invest-5-ledger

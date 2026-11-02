@@ -67,5 +67,8 @@ export {
   investmentSummary,
   parsePositiveDecimal,
   parseSymbol,
+  realizedGain,
   revaluationOf,
+  soldCost,
+  tradeRevaluation,
 } from './holdings';

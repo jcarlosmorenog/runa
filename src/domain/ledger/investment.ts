@@ -11,7 +11,10 @@ export type Trade = {
   readonly quantity: string;
   /** Price per unit in the account's currency; it also becomes the holding's last price. */
   readonly price: string;
-  /** Cost basis added in minor units (quantity × price on a buy; avg cost × quantity at opening). */
+  /**
+   * The trade amount in minor units: cost added on a buy (quantity × price; avg cost × quantity at
+   * opening), proceeds on a sell (the cost basis that leaves is folded at the average cost).
+   */
   readonly costMinor: number;
 };
 

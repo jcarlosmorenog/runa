@@ -57,10 +57,17 @@ export function AccountDetailScreen({ accountId, activity }: AccountDetailScreen
   function accountMenu() {
     return [
       ...(actions.canEdit ? [{ label: t('accounts.menuEdit'), run: actions.edit }] : []),
-      // An asset's value changes by revaluation (Flow 5 G), not a balance adjustment.
-      ...(account.type === 'asset'
+      // Assets and investments change value by revaluation (Data model invariant 9), not an
+      // adjustment; a holdings account moves its cash with Add money / Withdraw.
+      ...(account.type === 'asset' || account.type === 'investment'
         ? []
         : [{ label: t('accounts.menuAdjust'), run: actions.adjust }]),
+      ...(investment?.trackBy === 'holdings'
+        ? [
+            { label: t('invest.addMoney'), run: () => actions.moveMoney('add') },
+            { label: t('invest.withdraw'), run: () => actions.moveMoney('withdraw') },
+          ]
+        : []),
       actions.hasEntries
         ? { label: t('accounts.menuArchive'), run: actions.archive, destructive: true }
         : { label: t('accounts.menuDelete'), run: actions.remove, destructive: true },

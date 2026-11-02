@@ -31,11 +31,8 @@ export function holdingsOf(transactions: readonly InvestmentTx[]): Holding[] {
       const quantity = new Dec(now?.quantity ?? '0');
       const q = new Dec(trade.quantity);
       let costMinor = (now?.costMinor ?? 0) + (q.isPositive() ? trade.costMinor : 0);
-      if (q.isNegative() && !quantity.isZero()) {
-        // Average cost: the part sold takes its share of the cost basis.
-        const share = q.negated().div(quantity);
-        costMinor -= Math.round(share.times(now!.costMinor).toNumber());
-      }
+      // Average cost: the part sold takes its share of the cost basis.
+      if (q.isNegative() && now) costMinor -= soldCost(now, q.negated().toString());
       held.set(trade.symbol, {
         symbol: trade.symbol,
         quantity: quantity.plus(q).toString(),
@@ -50,6 +47,45 @@ export function holdingsOf(transactions: readonly InvestmentTx[]): Holding[] {
     }
   }
   return [...held.values()].filter((h) => new Dec(h.quantity).greaterThan(0));
+}
+
+/** The cost basis that leaves with `quantity` units sold, at the average cost (minor units). */
+export function soldCost(
+  holding: Pick<Holding, 'quantity' | 'costMinor'>,
+  quantity: string,
+): number {
+  const held = new Dec(holding.quantity);
+  if (held.isZero()) return 0;
+  return Math.round(new Dec(quantity).div(held).times(holding.costMinor).toNumber());
+}
+
+/** Flow 5 F · Sell: proceeds − the average cost of the units sold (fees are spending apart). */
+export function realizedGain(
+  holding: Pick<Holding, 'quantity' | 'costMinor'>,
+  quantity: string,
+  proceeds: Money,
+): Money {
+  return money(proceeds.amountMinor - soldCost(holding, quantity), proceeds.currency);
+}
+
+/**
+ * What a trade changes beyond the cash it moves: the holding's value after it (every unit at the
+ * trade price) − its value before − the trade amount (+cost on a buy, −proceeds on a sell).
+ * Posted as Account ±Δ · Unrealized G/L ∓Δ, so the balance stays cash + holdings at last price
+ * to the cent.
+ */
+export function tradeRevaluation(
+  holdings: readonly Holding[],
+  trade: { symbol: string; quantity: string; price: string; amountMinor: number },
+  currency: CurrencyCode,
+): Money {
+  const held = holdings.find((h) => h.symbol === trade.symbol);
+  const before = held ? holdingValue(held, currency).amountMinor : 0;
+  const quantity = new Dec(held?.quantity ?? '0').plus(trade.quantity);
+  const after = quantity.greaterThan(0)
+    ? holdingValue({ quantity: quantity.toString(), price: trade.price }, currency).amountMinor
+    : 0;
+  return money(after - before - trade.amountMinor, currency);
 }
 
 /** quantity × price, rounded once to minor units. */

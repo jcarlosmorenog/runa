@@ -45,7 +45,7 @@ export type DayEntry = {
   } | null;
   /** Asset purchases (Flow 6 H): the loan, when savings paid the rest ("BBVA + loan → car"). */
   readonly alsoFrom: NamedAccount | null;
-  /** Investment buys (Flow 5 F): what was bought, for "Buy NVDA · 10 × 180.00". */
+  /** Investment buys and sells (Flow 5 F): "Buy NVDA · 10 × 180.00" (quantity unsigned). */
   readonly trade: {
     readonly symbol: string;
     readonly quantity: string;
@@ -126,9 +126,38 @@ export function toDayEntry(transaction: Transaction, lookup: EntryLookup): DayEn
       toAccount: lookup.account(refId(into)) ?? UNKNOWN,
       category: null,
       fee: feeTotal > 0 ? { ...into.amount, amountMinor: feeTotal } : null,
-      sent: null,
+      // Paid in another currency: what left the payer (Flow 3 C You send).
+      sent:
+        payer.amount.currency !== into.amount.currency
+          ? { ...payer.amount, amountMinor: -payer.amount.amountMinor }
+          : null,
       split: null,
       trade: { symbol: trade.symbol, quantity: trade.quantity, price: trade.price },
+      accountAmounts: perAccount(),
+    };
+  }
+
+  if (transaction.kind === 'investment_sell' && transaction.investment) {
+    // The proceeds out of the investment (neutral, like a move); To = the receiver (or its cash).
+    const trade = transaction.investment.trades[0]!;
+    const [out, into] = accountLegs;
+    const feeTotal = postings
+      .filter((p) => p.role === 'fee')
+      .reduce((sum, p) => sum + p.amount.amountMinor, 0);
+    return {
+      ...base,
+      amount: { ...into!.amount, amountMinor: trade.costMinor },
+      account: lookup.account(refId(out)) ?? UNKNOWN,
+      toAccount: lookup.account(refId(into)) ?? UNKNOWN,
+      category: null,
+      fee: feeTotal > 0 ? { ...into!.amount, amountMinor: feeTotal } : null,
+      sent: null,
+      split: null,
+      trade: {
+        symbol: trade.symbol,
+        quantity: trade.quantity.replace('-', ''),
+        price: trade.price,
+      },
       accountAmounts: perAccount(),
     };
   }

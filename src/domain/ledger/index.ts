@@ -6,6 +6,7 @@ export type { ExpenseInput } from './builders/expense';
 export type { Fee } from './builders/fee';
 export type { IncomeInput } from './builders/income';
 export type { InvestmentBuyInput } from './builders/investment-buy';
+export type { InvestmentSellInput } from './builders/investment-sell';
 export type { RevaluationInput } from './builders/revaluation';
 export type { LoanPaymentInput } from './builders/loan-payment';
 export type { OpeningBalanceInput } from './builders/opening-balance';

@@ -76,9 +76,11 @@ import {
   type BuyInput,
   type InvestmentDraft,
   type RevalueInput,
+  type SellInput,
   buyHolding,
   createInvestment,
   revalueInvestment,
+  sellHolding,
 } from '@/application/investments';
 import { addManualRate, deleteManualRate } from '@/application/rates';
 import { finishSetup, leaveSetup, saveSetupProgress } from '@/application/setup';
@@ -138,6 +140,8 @@ export type Services = {
   createInvestment(draft: InvestmentDraft): Promise<void>;
   /** Flow 5 F · Buy (S5). Undo = deleteEntry. */
   buyHolding(input: BuyInput): Promise<Transaction>;
+  /** Flow 5 F · Sell, with the realized gain for the toast. Undo = deleteEntry. */
+  sellHolding(input: SellInput): Promise<{ transaction: Transaction; realizedGain: Money }>;
   /** Flow 5 F · Revalue; null when nothing changed. Undo = deleteEntry. */
   revalueInvestment(input: RevalueInput): Promise<Transaction | null>;
   /** Flow 9 C: a manual rate for a day; it beats Banxico's in conversions. Undo = delete it. */
@@ -231,6 +235,7 @@ export function bindServices(
     deletePurchase: (id) => deletePurchase({ ...repos, ids, calendar }, id),
     createInvestment: (draft) => createInvestment({ ...repos, calendar }, draft),
     buyHolding: (input) => buyHolding({ ...repos, calendar }, input),
+    sellHolding: (input) => sellHolding({ ...repos, calendar }, input),
     revalueInvestment: (input) => revalueInvestment({ ...repos, calendar }, input),
     addManualRate: (rate) => addManualRate({ ...repos, calendar }, rate),
     deleteManualRate: (key) => deleteManualRate({ ...repos, calendar }, key),

@@ -322,6 +322,68 @@ describe('buildTransaction: investments (S5, Flow 5 F)', () => {
     ]);
   });
 
+  test('paid from MXN: BBVA −33,000 · FX ±· Brokerage +1,800 · Fees +1; rate from both sides', () => {
+    const draft = buildTransaction('investment_buy', {
+      investmentAccountId: 'acc-gbm',
+      fromAccountId: ACCOUNTS.bbva,
+      cost: usd(1800),
+      fee: usd(1),
+      feesCategoryId: 'cat-fees',
+      revaluation: usd(0),
+      sent: mxn(33000),
+    });
+    expect(draft.postings).toEqual([
+      posting(accountRef(ACCOUNTS.bbva), mxn(-33000)),
+      posting(accountRef('acc-gbm'), usd(1800)),
+      posting(systemRef('fx_conversion'), mxn(33000)),
+      posting(systemRef('fx_conversion'), usd(-1801)),
+      posting(categoryRef('cat-fees'), usd(1), 'fee'),
+    ]);
+    expect(draft.fxRate).toMatchObject({ base: 'MXN', quote: 'USD' });
+  });
+
+  test('sell into another account: Brokerage −800 · Wise +800, the holding repriced, fee from Wise', () => {
+    const draft = buildTransaction('investment_sell', {
+      investmentAccountId: 'acc-gbm',
+      toAccountId: ACCOUNTS.wiseUsd,
+      proceeds: usd(800),
+      fee: usd(1),
+      feesCategoryId: 'cat-fees',
+      revaluation: usd(20),
+    });
+    expect(draft.kind).toBe('investment_sell');
+    expect(draft.postings).toEqual([
+      posting(accountRef('acc-gbm'), usd(-800)),
+      posting(accountRef(ACCOUNTS.wiseUsd), usd(800)),
+      posting(accountRef('acc-gbm'), usd(20)),
+      posting(systemRef('unrealized_gain_loss'), usd(-20)),
+      posting(categoryRef('cat-fees'), usd(1), 'fee'),
+      posting(accountRef(ACCOUNTS.wiseUsd), usd(-1)),
+    ]);
+  });
+
+  test('sell into the account’s cash: shares become cash; it never sells into itself by id', () => {
+    const draft = buildTransaction('investment_sell', {
+      investmentAccountId: 'acc-gbm',
+      toAccountId: null,
+      proceeds: usd(800),
+      fee: null,
+      feesCategoryId: null,
+      revaluation: usd(0),
+    });
+    expect(draft.postings.map((p) => p.amount)).toEqual([usd(-800), usd(800)]);
+    expect(() =>
+      buildTransaction('investment_sell', {
+        investmentAccountId: 'acc-gbm',
+        toAccountId: 'acc-gbm',
+        proceeds: usd(800),
+        fee: null,
+        feesCategoryId: null,
+        revaluation: usd(0),
+      }),
+    ).toThrow(DomainError);
+  });
+
   test('revaluation: Account +600 · Unrealized G/L −600', () => {
     expect(
       buildTransaction('revaluation', { accountId: 'acc-gbm', difference: usd(600) }).postings,

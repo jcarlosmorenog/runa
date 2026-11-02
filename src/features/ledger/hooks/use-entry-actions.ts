@@ -17,11 +17,12 @@ export const confirmsInOneTap = (entry: DayEntry) =>
  * Edit · Duplicate to today · Delete; delete has Undo. A balance adjustment can only be deleted.
  * A scheduled row opens the Confirm sheet; its menu is Confirm · Skip once · Edit · Delete (Flow 4 E).
  */
-/** Kinds without an edit form: adjustments, posted loan payments, investment buys, revaluations. */
+/** Kinds without an edit form: adjustments, posted loan payments, investment trades, revaluations. */
 const NO_FORM = new Set<DayEntry['kind']>([
   'adjustment',
   'loan_payment',
   'investment_buy',
+  'investment_sell',
   'revaluation',
 ]);
 
