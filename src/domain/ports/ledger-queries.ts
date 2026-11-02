@@ -5,6 +5,7 @@ import type { NetWorth } from '../finance/net-worth';
 import type { DayEntry } from '../ledger/day-entry';
 import type { Transaction } from '../ledger/transaction';
 import type { CurrencyCode, FxRate, Money } from '../money';
+import type { Schedule } from '../schedules/schedule';
 import type { LocalDate } from '../time/local-date';
 
 export type Unsubscribe = () => void;
@@ -56,6 +57,10 @@ export type AccountBalance = {
 export interface LedgerQueries {
   /** Expenses, income and moves between accounts on a day, newest first. */
   dayEntries(day: LocalDate): Query<DayEntry[]>;
+  /** Scheduled entries on or before `today`, oldest first: the To confirm banner and list (Flow 4 A). */
+  dueEntries(today: LocalDate): Query<DayEntry[]>;
+  /** A series with all its occurrences, skipped ones included, oldest first; null once deleted. */
+  series(scheduleId: string): Query<SeriesView | null>;
   monthToDate(day: LocalDate): Query<MonthToDate>;
   /** One transaction for the Edit sheet and when it was last edited; null once deleted. */
   transaction(id: string): Query<StoredTransaction | null>;
@@ -90,6 +95,8 @@ export interface LedgerQueries {
   /** Newest cached Banxico rate between two currencies, either direction; null offline-only. */
   referenceRate(base: CurrencyCode, quote: CurrencyCode): Query<ReferenceRate | null>;
 }
+
+export type SeriesView = { readonly schedule: Schedule; readonly entries: DayEntry[] };
 
 export type CategoryUsage = { readonly entries: number; readonly monthTotal: Money };
 

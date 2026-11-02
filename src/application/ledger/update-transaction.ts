@@ -32,7 +32,10 @@ export type UpdateTransactionInput = {
   description: string;
   day: LocalDate;
   time: TimeOfDay;
-  /** Pending or Cleared; a future day is scheduled whatever this says (R4). */
+  /**
+   * Pending or Cleared; a future day is scheduled whatever this says (R4), and a scheduled entry
+   * stays scheduled: only Confirm makes it real (Flow 4).
+   */
   status: 'pending' | 'cleared';
   /** MSI months on a card expense; null = paid at once; undefined = keep the plan as it is. */
   installments?: number | null;
@@ -56,7 +59,7 @@ export async function updateTransaction(
     occurredOn: day,
     occurredAt: deps.calendar.instantAt(day, time),
     timeZone: deps.calendar.timeZone(),
-    status: day > deps.calendar.today() ? 'scheduled' : status,
+    status: day > deps.calendar.today() || existing.status === 'scheduled' ? 'scheduled' : status,
     description: description.trim(),
     labelCategoryId,
     installments: plan,

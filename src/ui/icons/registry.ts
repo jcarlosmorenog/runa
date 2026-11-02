@@ -102,6 +102,7 @@ import Ship from 'lucide-react-native/icons/ship';
 import Shirt from 'lucide-react-native/icons/shirt';
 import ShoppingBag from 'lucide-react-native/icons/shopping-bag';
 import ShoppingCart from 'lucide-react-native/icons/shopping-cart';
+import SkipForward from 'lucide-react-native/icons/skip-forward';
 import SlidersHorizontal from 'lucide-react-native/icons/sliders-horizontal';
 import Smartphone from 'lucide-react-native/icons/smartphone';
 import Sofa from 'lucide-react-native/icons/sofa';
@@ -233,6 +234,7 @@ export const icons = {
   shirt: Shirt,
   'shopping-bag': ShoppingBag,
   'shopping-cart': ShoppingCart,
+  'skip-forward': SkipForward,
   'sliders-horizontal': SlidersHorizontal,
   smartphone: Smartphone,
   sofa: Sofa,

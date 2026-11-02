@@ -1,4 +1,4 @@
-import { type ReactNode, createContext, use, useEffect, useState } from 'react';
+import { type ReactNode, createContext, use, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -62,6 +62,13 @@ type ToastApi = {
 
 const ToastContext = createContext<ToastApi | null>(null);
 
+type Host = (toast: ToastOptions | null) => void;
+/**
+ * Mounted providers, newest last. A toast goes to the newest one: a sheet with its own provider
+ * (To confirm) shows toasts raised by screens closing over it, which the root's would hide behind.
+ */
+const hosts: Host[] = [];
+
 export function useToast(): ToastApi {
   const api = use(ToastContext);
   if (!api) throw new Error('useToast must be used inside <ToastProvider>');
@@ -80,17 +87,30 @@ type Current = ToastOptions & { id: number };
 export function ToastProvider({ children, bottomOffset = 64 }: ToastProviderProps) {
   const insets = useSafeAreaInsets();
   const [current, setCurrent] = useState<Current | null>(null);
+  const shown = useRef<ToastOptions | null>(null);
 
   useEffect(() => {
+    shown.current = current;
     if (!current) return;
     AccessibilityInfo.announceForAccessibility(current.message);
     const timer = setTimeout(() => setCurrent(null), TOAST_DURATION_MS);
     return () => clearTimeout(timer);
   }, [current]);
 
+  useEffect(() => {
+    const host: Host = (toast) =>
+      setCurrent((prev) => (toast ? { ...toast, id: (prev?.id ?? 0) + 1 } : null));
+    hosts.push(host);
+    return () => {
+      hosts.splice(hosts.indexOf(host), 1);
+      // A sheet closing hands its toast on, so Undo stays reachable.
+      if (shown.current) hosts.at(-1)?.(shown.current);
+    };
+  }, []);
+
   const api: ToastApi = {
-    show: (options) => setCurrent((prev) => ({ ...options, id: (prev?.id ?? 0) + 1 })),
-    hide: () => setCurrent(null),
+    show: (options) => hosts.at(-1)?.(options),
+    hide: () => hosts.at(-1)?.(null),
   };
 
   return (

@@ -34,6 +34,7 @@ import type {
   MonthToDate,
   Query,
   ReferenceRate,
+  SeriesView,
   StoredTransaction,
 } from '@/domain/ports';
 import { type LocalDate, firstOfMonth, localDate } from '@/domain/time';
@@ -85,6 +86,43 @@ export class SqliteLedgerQueries implements LedgerQueries {
     });
   }
 
+  dueEntries(today: LocalDate): Query<DayEntry[]> {
+    return this.live(`due:${today}`, () => {
+      const rows = this.db
+        .select()
+        .from(transactions)
+        .where(
+          and(
+            eq(transactions.status, 'scheduled'),
+            lte(transactions.occurredOn, today),
+            isNull(transactions.deletedAt),
+            inArray(transactions.kind, DAY_LIST_KINDS),
+          ),
+        )
+        .orderBy(asc(transactions.occurredOn), asc(transactions.occurredAt), asc(transactions.seq))
+        .all();
+      return this.toEntries(rows);
+    });
+  }
+
+  series(scheduleId: string): Query<SeriesView | null> {
+    return this.live(`series:${scheduleId}`, () => {
+      const row = this.db
+        .select()
+        .from(schedules)
+        .where(and(eq(schedules.id, scheduleId), isNull(schedules.deletedAt)))
+        .get();
+      if (!row) return null;
+      const rows = this.db
+        .select()
+        .from(transactions)
+        .where(and(eq(transactions.scheduleId, scheduleId), isNull(transactions.deletedAt)))
+        .orderBy(asc(transactions.occurredOn), asc(transactions.occurredAt), asc(transactions.seq))
+        .all();
+      return { schedule: toSchedule(row), entries: this.toEntries(rows) };
+    });
+  }
+
   /** Rows → day-list entries. A deleted category reads as Uncategorized (null). */
   private toEntries(rows: (typeof transactions.$inferSelect)[]): DayEntry[] {
     if (rows.length === 0) return [];
@@ -130,7 +168,10 @@ export class SqliteLedgerQueries implements LedgerQueries {
             .from(schedules)
             .where(inArray(schedules.id, scheduleIds))
             .all()
-            .map((s) => [s.id, toSchedule(s).recurrence]),
+            .map((s) => {
+              const { recurrence, amountVaries } = toSchedule(s);
+              return [s.id, { recurrence, amountVaries }];
+            }),
     );
     const lookup = {
       account: (id: string) => accountNames.get(id),

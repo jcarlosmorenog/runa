@@ -97,6 +97,12 @@ describe('updateTransaction (Flow 2 D)', () => {
     expect((await update({ day: localDate('2026-10-20') })).status).toBe('scheduled');
   });
 
+  test('a scheduled entry stays scheduled when edited to today: only Confirm posts it (Flow 4)', async () => {
+    const { update } = await setup();
+    await update({ day: localDate('2026-10-20') });
+    expect((await update({ day: TODAY })).status).toBe('scheduled');
+  });
+
   test('an unknown id fails', async () => {
     const { update } = await setup();
     await expect(update({ id: 'nope' })).rejects.toMatchObject({ code: 'unknown_transaction' });

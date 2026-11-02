@@ -39,12 +39,18 @@ export type DayEntry = {
   readonly installments: Installments | null;
   /** Occurrences of a series: its cadence, for the ↻ badge (Flow 4 E). */
   readonly repeat: Recurrence | null;
+  readonly scheduleId: string | null;
+  /** A series whose amount is typed at confirm: no 1-tap ✓ (Flow 4 A). */
+  readonly amountVaries: boolean;
 };
+
+/** What a row needs from its series. */
+export type SeriesLook = { readonly recurrence: Recurrence; readonly amountVaries: boolean };
 
 export type EntryLookup = {
   account(id: string): NamedAccount | undefined;
   category(id: string): CategoryLook | undefined;
-  schedule(id: string): Recurrence | undefined;
+  schedule(id: string): SeriesLook | undefined;
 };
 
 const UNKNOWN = { id: '', name: '' };
@@ -59,6 +65,7 @@ export function toDayEntry(transaction: Transaction, lookup: EntryLookup): DayEn
   const { postings } = transaction;
   const accountLegs = postings.filter((p) => p.ref.type === 'account');
   const fee = postings.find((p) => p.role === 'fee')?.amount ?? null;
+  const series = transaction.scheduleId ? lookup.schedule(transaction.scheduleId) : undefined;
   const base = {
     id: transaction.id,
     seq: transaction.seq ?? 0,
@@ -70,7 +77,9 @@ export function toDayEntry(transaction: Transaction, lookup: EntryLookup): DayEn
     fee,
     fxRate: transaction.fxRate,
     installments: transaction.installments,
-    repeat: (transaction.scheduleId && lookup.schedule(transaction.scheduleId)) || null,
+    repeat: series?.recurrence ?? null,
+    scheduleId: transaction.scheduleId,
+    amountVaries: series?.amountVaries ?? false,
   };
 
   if (accountLegs.length >= 2) {

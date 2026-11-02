@@ -3,11 +3,13 @@ import Swipeable, { type SwipeableMethods } from 'react-native-gesture-handler/R
 
 import { useServices } from '@/di';
 import { billedInstallments } from '@/domain/finance';
+import { dueState } from '@/domain/schedules';
 import type { DayEntry } from '@/domain/ports';
 import { displayRate } from '@/domain/money';
 import { formatAmount, spokenAmount } from '@/shared/format';
 import { useHideAmounts } from '@/shared/hide-amounts';
 import { useT } from '@/shared/i18n';
+import { DUE_TONE, dueBadge } from '@/shared/due-copy';
 import { repeatBadge } from '@/shared/repeat-copy';
 import {
   AmountText,
@@ -15,6 +17,7 @@ import {
   CategoryIcon,
   DirectionIcon,
   Icon,
+  type IconName,
   ListRow,
   spacing,
   useTheme,
@@ -47,12 +50,10 @@ export function EntryRow({
   const { t, language } = useT();
   const hidden = useHideAmounts((s) => s.hidden);
   const today = useServices().calendar.today();
-  const row = entry.toAccount
-    ? moveRow(entry, t)
-    : entry.kind === 'adjustment'
-      ? adjustmentRow(entry, t)
-      : entryRow(entry, t);
-  const scheduled = entry.status === 'scheduled';
+  const row = rowParts(entry, t);
+  // Scheduled rows read Scheduled, Due or Overdue by their day (Flow 4 E).
+  const due = entry.status === 'scheduled' ? dueState(entry.occurredOn, today) : null;
+  const scheduled = due !== null;
   const spoken = (money: DayEntry['amount']) =>
     hidden ? t('amount.hidden') : spokenAmount(money, language);
 
@@ -94,7 +95,13 @@ export function EntryRow({
                 })}
               />
             )}
-            {scheduled && <Badge label={t('ledger.scheduled')} icon="clock" />}
+            {due && (
+              <Badge
+                label={dueBadge(t, due)}
+                icon={due === 'overdue' ? 'circle-alert' : 'clock'}
+                tone={DUE_TONE[due]}
+              />
+            )}
           </>
         ) : undefined
       }
@@ -110,7 +117,7 @@ export function EntryRow({
       accessibilityLabel={[
         row.a11y(spoken(entry.amount)),
         entry.fee && t('ledger.feeA11y', { amount: spoken(entry.fee) }),
-        scheduled && t('ledger.scheduled'),
+        due && dueBadge(t, due).toLowerCase(),
         entry.repeat && t('repeat.a11y', { cadence: repeatBadge(t, entry.repeat).toLowerCase() }),
       ]
         .filter(Boolean)
@@ -142,8 +149,10 @@ export function EntryRow({
       rightThreshold={40}
       overshootRight={false}
       renderRightActions={(_progress, _translation, methods) => (
-        <DeleteAction
+        <SwipeAction
           label={t('ledger.delete')}
+          icon="trash"
+          tone="destructive"
           methods={methods}
           onPress={() => onDelete(entry)}
         />
@@ -153,6 +162,12 @@ export function EntryRow({
       <View style={{ backgroundColor: colors.surface }}>{content}</View>
     </Swipeable>
   );
+}
+
+/** Title, route, icon and spoken label of a row, whatever its kind (shared with the Review list). */
+export function rowParts(entry: DayEntry, t: Translate) {
+  if (entry.toAccount) return moveRow(entry, t);
+  return entry.kind === 'adjustment' ? adjustmentRow(entry, t) : entryRow(entry, t);
 }
 
 /** Expense / income: category icon (or direction arrow), Account → Category or the reverse. */
@@ -222,13 +237,17 @@ function moveRow(entry: DayEntry, t: Translate) {
   };
 }
 
-type DeleteActionProps = {
+type SwipeActionProps = {
   label: string;
+  icon: IconName;
+  /** Delete is red; Skip is gray (Flow 4 A). */
+  tone: 'destructive' | 'neutral';
   methods: SwipeableMethods;
   onPress: () => void;
 };
 
-function DeleteAction({ label, methods, onPress }: DeleteActionProps) {
+/** The action a row reveals when swiped left. */
+export function SwipeAction({ label, icon, tone, methods, onPress }: SwipeActionProps) {
   const { colors } = useTheme();
   return (
     <Pressable
@@ -238,9 +257,12 @@ function DeleteAction({ label, methods, onPress }: DeleteActionProps) {
         methods.close();
         onPress();
       }}
-      style={[styles.action, { backgroundColor: colors.expense }]}
+      style={[
+        styles.action,
+        { backgroundColor: tone === 'destructive' ? colors.expense : colors.textTertiary },
+      ]}
     >
-      <Icon name="trash" size={20} color={colors.onColor} />
+      <Icon name={icon} size={20} color={colors.onColor} />
       <Text style={[styles.actionLabel, { color: colors.onColor }]}>{label}</Text>
     </Pressable>
   );

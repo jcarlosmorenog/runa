@@ -1,3 +1,11 @@
+export {
+  type ConfirmInput,
+  type OccurrenceDeps,
+  type OccurrenceReceipt,
+  confirmOccurrence,
+  skipOccurrence,
+  undoOccurrence,
+} from './confirm-occurrence';
 export { type DeleteSeriesDeps, deleteSeries } from './delete-series';
 export {
   HORIZON_DAYS,

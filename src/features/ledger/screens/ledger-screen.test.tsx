@@ -5,7 +5,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { type Services, ServicesProvider } from '@/di';
 import { localDate } from '@/domain/time';
 import { FakeCalendar } from '@/testing/fakes/fake-calendar';
-import { CATEGORIES, MXN, mxn } from '@/testing/fixtures';
+import { ACCOUNTS, CATEGORIES, MXN, mxn } from '@/testing/fixtures';
 import { createTestServices } from '@/testing/test-services';
 import { ToastProvider } from '@/ui';
 
@@ -200,4 +200,43 @@ test('Flow 4 D: a monthly Rent, 12 times: today’s is added, 11 scheduled; Undo
 
   await user.press(screen.getByRole('button', { name: 'Undo' }));
   expect(await screen.findByTestId('first-use')).toBeOnTheScreen();
+});
+
+test('Flow 4 A, E: the To confirm banner turns red when overdue; rows read Due and Overdue', async () => {
+  const calendar = new FakeCalendar(localDate('2026-09-07'));
+  const services = await createTestServices({ calendar });
+  await services.recordSeries({
+    change: {
+      kind: 'expense',
+      accountId: ACCOUNTS.bbva,
+      categoryId: CATEGORIES.food,
+      amount: mxn(500),
+    },
+    description: 'Cleaning',
+    day: localDate('2026-09-07'),
+    repeat: { recurrence: { frequency: 'weekly' }, end: { kind: 'never' }, amountVaries: false },
+  });
+  calendar.setToday(localDate('2026-09-21'));
+  await renderLedger(services);
+
+  expect(await screen.findByTestId('to-confirm-banner')).toHaveTextContent(
+    /2 due · 1 overdue.*Review/,
+  );
+  expect(screen.getByText('1 entry · 1 scheduled')).toBeOnTheScreen();
+  expect(
+    screen.getByLabelText(
+      'Expense, Cleaning, Food, BBVA Débito, -500.00 Mexican pesos, due, repeats weekly',
+    ),
+  ).toBeOnTheScreen();
+
+  await act(() => useLedgerStore.getState().selectDay(localDate('2026-09-14')));
+  expect(
+    await screen.findByLabelText(
+      'Expense, Cleaning, Food, BBVA Débito, -500.00 Mexican pesos, overdue, repeats weekly',
+    ),
+  ).toBeOnTheScreen();
+
+  const [overdue] = await services.ledger.dueEntries(localDate('2026-09-21')).get();
+  await act(() => services.confirmOccurrence({ id: overdue!.id }));
+  expect(await screen.findByTestId('to-confirm-banner')).toHaveTextContent(/1 scheduled entry due/);
 });

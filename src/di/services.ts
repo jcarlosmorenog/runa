@@ -33,11 +33,16 @@ import {
   updateAccount,
 } from '@/application/accounts';
 import {
+  type ConfirmInput,
+  type OccurrenceReceipt,
   type RecordSeriesInput,
   type RecordedSeries,
+  confirmOccurrence,
   deleteSeries,
   extendSeries,
   recordSeries,
+  skipOccurrence,
+  undoOccurrence,
 } from '@/application/schedules';
 import { finishSetup, leaveSetup, saveSetupProgress } from '@/application/setup';
 import type { AccountDraft } from '@/domain/accounts';
@@ -94,6 +99,11 @@ export type Services = {
   extendSeries(): Promise<number>;
   /** Undo of recordSeries: the series and all its occurrences. */
   deleteSeries(scheduleId: string): Promise<void>;
+  /** Flow 4 B: a scheduled entry becomes real. Undo = undoOccurrence. */
+  confirmOccurrence(input: ConfirmInput): Promise<OccurrenceReceipt>;
+  /** Skip once: never posted; the series carries on. */
+  skipOccurrence(id: string): Promise<OccurrenceReceipt>;
+  undoOccurrence(receipt: OccurrenceReceipt): Promise<void>;
   updateTransaction(input: UpdateTransactionInput): Promise<Transaction>;
   duplicateTransaction(id: string): Promise<Transaction>;
   createCategory(input: CategoryInput): Promise<Category>;
@@ -146,6 +156,9 @@ export function bindServices(
     recordSeries: (input) => recordSeries({ ...repos, ids, calendar }, input),
     extendSeries: () => extendSeries({ ...repos, ids, calendar }),
     deleteSeries: (scheduleId) => deleteSeries(repos, scheduleId),
+    confirmOccurrence: (input) => confirmOccurrence({ ...repos, calendar }, input),
+    skipOccurrence: (id) => skipOccurrence({ ...repos, calendar }, id),
+    undoOccurrence: (receipt) => undoOccurrence({ ...repos, calendar }, receipt),
     updateTransaction: (input) => updateTransaction({ ...repos, calendar }, input),
     duplicateTransaction: (id) => duplicateTransaction({ ...repos, ids, calendar }, id),
     createCategory: (input) => createCategory({ ...repos, ids }, input),

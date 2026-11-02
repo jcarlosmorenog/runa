@@ -12,6 +12,7 @@ export type {
   MonthToDate,
   Query,
   ReferenceRate,
+  SeriesView,
   StoredTransaction,
   Unsubscribe,
 } from './ledger-queries';

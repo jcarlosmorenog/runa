@@ -13,6 +13,10 @@ type HeroAmountInputProps = {
   tone: 'expense' | 'income' | 'move';
   /** `medium` for the two sides of an exchange. */
   size?: 'large' | 'medium';
+  /** Gray hint while empty: the last amount when it changes each time (Flow 4 B). */
+  placeholder?: string;
+  /** Keypad up on open (an amount that must be typed). */
+  autoFocus?: boolean;
   accessibilityLabel: string;
   testID?: string;
 };
@@ -24,6 +28,8 @@ export function HeroAmountInput({
   currency,
   tone,
   size = 'large',
+  placeholder = '0.00',
+  autoFocus = false,
   accessibilityLabel,
   testID,
 }: HeroAmountInputProps) {
@@ -41,7 +47,8 @@ export function HeroAmountInput({
         keyboardType="decimal-pad"
         // Tapping selects the amount, so typing replaces it.
         selectTextOnFocus
-        placeholder="0.00"
+        placeholder={placeholder}
+        autoFocus={autoFocus}
         placeholderTextColor={colors.textTertiary}
         accessibilityLabel={accessibilityLabel}
         testID={testID}

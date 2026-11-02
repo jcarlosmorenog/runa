@@ -24,7 +24,8 @@ export type DomainErrorCode =
   | 'currency_locked'
   | 'invalid_installments'
   | 'installments_locked'
-  | 'invalid_repeat';
+  | 'invalid_repeat'
+  | 'not_scheduled';
 
 export class DomainError extends Error {
   constructor(

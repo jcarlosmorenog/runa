@@ -1,4 +1,6 @@
 import type { Money } from '../money';
+import type { Posting } from './posting';
+import type { Transaction } from './transaction';
 
 /** An expense or income: one account, one category (Flow 2 B). */
 export type EntryFields = {
@@ -25,3 +27,51 @@ export type MoveFields = {
 };
 
 export type LedgerChange = EntryFields | MoveFields;
+
+const abs = (value: Money): Money =>
+  value.amountMinor < 0 ? { ...value, amountMinor: -value.amountMinor } : value;
+
+/**
+ * Reads back what a saved expense, income or move was typed as, so it can be rebuilt with a new
+ * amount (confirming a scheduled entry, Flow 4 B). Other kinds have no form: null.
+ */
+export function changeOf(transaction: Transaction): LedgerChange | null {
+  const { postings } = transaction;
+  const accountLegs = postings.filter((p) => p.ref.type === 'account');
+  const idOf = (leg: Posting | undefined) =>
+    leg && (leg.ref.type === 'account' || leg.ref.type === 'category') ? leg.ref.id : null;
+
+  if (transaction.kind === 'expense' || transaction.kind === 'income') {
+    const account = accountLegs[0];
+    const category = postings.find((p) => p.ref.type === 'category' && p.role !== 'fee');
+    const accountId = idOf(account);
+    const categoryId = idOf(category);
+    if (!account || !accountId || !categoryId) return null;
+    return { kind: transaction.kind, accountId, categoryId, amount: abs(account.amount) };
+  }
+  if (
+    transaction.kind !== 'transfer' &&
+    transaction.kind !== 'card_payment' &&
+    transaction.kind !== 'exchange'
+  ) {
+    return null;
+  }
+  const from = accountLegs.find((p) => p.amount.amountMinor < 0);
+  const to = accountLegs.find((p) => p.amount.amountMinor > 0);
+  const fromAccountId = idOf(from);
+  const toAccountId = idOf(to);
+  if (!to || !fromAccountId || !toAccountId) return null;
+  const fee = postings.find((p) => p.role === 'fee')?.amount;
+  const sent = postings.find(
+    (p) => p.ref.type === 'system' && p.ref.account === 'fx_conversion' && p.amount.amountMinor > 0,
+  )?.amount;
+  return {
+    kind: 'transfer',
+    fromAccountId,
+    toAccountId,
+    amount: sent ?? to.amount,
+    ...(sent && { received: to.amount }),
+    ...(fee && { fee }),
+    labelCategoryId: transaction.labelCategoryId,
+  };
+}

@@ -9,8 +9,8 @@ type ButtonProps = {
   onPress: () => void;
   icon?: IconName;
   disabled?: boolean;
-  /** `danger`: red text on a red tint (Delete transaction). */
-  variant?: 'primary' | 'danger';
+  /** `danger`: red text on a red tint (Delete transaction). `secondary`: on a card (Skip once · Edit). */
+  variant?: 'primary' | 'secondary' | 'danger';
   testID?: string;
 };
 
@@ -24,9 +24,13 @@ export function Button({
   testID,
 }: ButtonProps) {
   const { colors } = useTheme();
-  const danger = variant === 'danger';
-  const foreground = disabled ? colors.textTertiary : danger ? colors.expense : colors.onColor;
-  const background = disabled ? colors.fieldBg : danger ? colors.expenseSoft : colors.accent;
+  const look = {
+    primary: { foreground: colors.onColor, background: colors.accent },
+    secondary: { foreground: colors.textPrimary, background: colors.surface },
+    danger: { foreground: colors.expense, background: colors.expenseSoft },
+  }[variant];
+  const foreground = disabled ? colors.textTertiary : look.foreground;
+  const background = disabled ? colors.fieldBg : look.background;
   return (
     <Pressable
       accessibilityRole="button"

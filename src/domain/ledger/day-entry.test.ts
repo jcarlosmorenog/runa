@@ -15,7 +15,10 @@ const LOOKS = {
 const lookup = {
   account: (id: string) => (NAMES[id] ? { id, name: NAMES[id] } : undefined),
   category: (id: string) => LOOKS[id as keyof typeof LOOKS],
-  schedule: (id: string) => (id === 'sch-rent' ? { frequency: 'monthly' as const } : undefined),
+  schedule: (id: string) =>
+    id === 'sch-rent'
+      ? { recurrence: { frequency: 'monthly' as const }, amountVaries: false }
+      : undefined,
 };
 
 describe('toDayEntry', () => {

@@ -1,0 +1,112 @@
+appId: com.cmoreno-9930.runa
+name: Flow 4 A-B - To confirm, Review list, Confirm sheet, Skip once
+---
+# Notion page 7, Flow 4 A + B: a weekly entry started 3 weeks ago and never confirmed. Two are
+# overdue (grouped), one is due today. Skip one, ✓ one, confirm today's from the sheet.
+- runFlow: ../subflows/launch.yaml
+- extendedWaitUntil:
+    visible:
+      id: home-mark
+    timeout: 60000
+- repeat:
+    times: 21
+    commands:
+      - tapOn:
+          id: previous-day
+- tapOn:
+    id: amount
+- inputText: '500'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- tapOn:
+    id: pick-category
+- tapOn:
+    id: category-Food
+- tapOn:
+    id: description
+- inputText: Cleaning
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- scrollUntilVisible:
+    element:
+      id: repeat-chip
+    centerElement: true
+- tapOn:
+    id: repeat-chip
+- waitForAnimationToEnd
+- tapOn:
+    id: repeat-weekly
+    retryTapIfNoChange: true
+- tapOn:
+    id: repeat-done
+- scrollUntilVisible:
+    element:
+      id: add-entry
+    centerElement: true
+- tapOn:
+    id: add-entry
+- assertVisible: 'Cleaning added · .* scheduled'
+- scrollUntilVisible:
+    element:
+      id: back-to-today
+    direction: UP
+- tapOn:
+    id: back-to-today
+
+# A: the banner is red with something overdue.
+- assertVisible:
+    id: to-confirm-banner
+    text: '3 due · 2 overdue, Review'
+- takeScreenshot: banner-overdue
+# The add toast sits over the banner until it goes.
+- extendedWaitUntil:
+    notVisible: 'Cleaning added.*'
+    timeout: 8000
+- tapOn:
+    id: to-confirm-banner
+- extendedWaitUntil:
+    visible: 'Cleaning · 2 due.*'
+    timeout: 10000
+- assertVisible: 'Confirm all 2'
+- takeScreenshot: review-list
+- tapOn: 'Cleaning · 2 due.*'
+- tapOn: 'Expense, Cleaning, Food, BBVA Débito, -500.00 Mexican pesos, overdue · 14 days.*'
+
+# B: Skip once from the Confirm sheet (it replaced the list; closing it lands on the Ledger).
+- waitForAnimationToEnd
+- assertVisible: 'Overdue · 14 days · .*'
+- assertVisible: 'Keep repeating weekly'
+- takeScreenshot: confirm-overdue
+- tapOn:
+    id: confirm-skip
+- assertVisible: 'Skipped · next on .*'
+- extendedWaitUntil:
+    notVisible: 'Skipped · next on .*'
+    timeout: 8000
+- assertVisible:
+    id: to-confirm-banner
+    text: '2 due · 1 overdue, Review'
+
+# A: ✓ confirms the other overdue one in one tap, inside the list.
+- tapOn:
+    id: to-confirm-banner
+- extendedWaitUntil:
+    visible:
+      id: review-sheet
+    timeout: 8000
+- waitForAnimationToEnd
+- tapOn:
+    id: 'review-confirm-.*'
+    index: 0
+# Last month's says so: its totals changed (depends on today's date).
+- assertVisible: '(Cleaning confirmed|Confirmed on .* \(last month\))'
+
+# B: today's, from the sheet.
+- tapOn: 'Expense, Cleaning, Food, BBVA Débito, -500.00 Mexican pesos, due today'
+- waitForAnimationToEnd
+- assertVisible: 'Due today · .*'
+- takeScreenshot: confirm-due-today
+- tapOn:
+    id: confirm-button
+- assertVisible: 'Expense confirmed'
+- assertNotVisible:
+    id: to-confirm-banner
+- takeScreenshot: all-confirmed

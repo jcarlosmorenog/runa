@@ -23,6 +23,7 @@ export function DayList() {
   if (!entries) return null;
 
   const firstUse = lastUsed === null && entries.length === 0;
+  const scheduled = entries.filter((e) => e.status === 'scheduled').length;
 
   return (
     <Surface padded={false} testID="day-list">
@@ -31,7 +32,14 @@ export function DayList() {
           {isToday ? t('ledger.today') : formatShortDay(day, language)}
         </Text>
         <Text style={[typography.subhead, { color: colors.textSecondary }]}>
-          {firstUse ? t('ledger.noEntriesYet') : t('ledger.entries', { count: entries.length })}
+          {firstUse
+            ? t('ledger.noEntriesYet')
+            : scheduled > 0
+              ? t('ledger.entriesScheduled', {
+                  entries: t('ledger.entries', { count: entries.length }),
+                  count: scheduled,
+                })
+              : t('ledger.entries', { count: entries.length })}
         </Text>
       </View>
       {entries.length === 0 ? (

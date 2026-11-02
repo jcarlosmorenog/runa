@@ -13,6 +13,8 @@ type CardPaymentChipsProps = {
   /** The amount field's text and setter (quick add or the Pay sheet). */
   amountText: string;
   setAmountText: (text: string) => void;
+  /** Confirming a scheduled payment: its amount is the first chip and Total balance goes (Flow 4 B). */
+  scheduled?: Money;
 };
 
 /**
@@ -24,6 +26,7 @@ export function CardPaymentChips({
   cardName,
   amountText,
   setAmountText,
+  scheduled,
 }: CardPaymentChipsProps) {
   const { colors } = useTheme();
   const { t, language } = useT();
@@ -51,6 +54,15 @@ export function CardPaymentChips({
         <Text style={[typography.subhead, { color: colors.textSecondary }]}>{dueLine}</Text>
       )}
       <View style={styles.chips}>
+        {scheduled && (
+          <Chip
+            label={t('confirm.scheduledChip')}
+            tag={money(scheduled)}
+            opensChoice={false}
+            onPress={() => fill(scheduled)}
+            testID="pay-chip-scheduled"
+          />
+        )}
         {status.toPay.amountMinor > 0 ? (
           <Chip
             label={t('cards.chipAvoid')}
@@ -64,7 +76,7 @@ export function CardPaymentChips({
             <Chip label={t('cards.paidToast')} tag="✓" opensChoice={false} onPress={() => {}} />
           )
         )}
-        {status.owed.amountMinor > 0 && (
+        {!scheduled && status.owed.amountMinor > 0 && (
           <Chip
             label={t('cards.chipTotal')}
             tag={money(status.owed)}

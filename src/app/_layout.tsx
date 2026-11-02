@@ -86,6 +86,14 @@ export default function RootLayout() {
                   }}
                 />
                 <Stack.Screen
+                  name="confirm"
+                  options={{
+                    presentation: 'modal',
+                    contentStyle: { backgroundColor: colors.screenBg },
+                  }}
+                />
+                <Stack.Screen name="review" options={{ ...sheet, title: t('review.title') }} />
+                <Stack.Screen
                   name="repeat"
                   options={{
                     presentation: 'modal',

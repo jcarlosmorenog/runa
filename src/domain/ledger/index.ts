@@ -11,6 +11,7 @@ export {
   type DayEntry,
   type EntryLookup,
   type NamedAccount,
+  type SeriesLook,
   toDayEntry,
 } from './day-entry';
 export { assertBalanced } from './invariants';
@@ -38,4 +39,4 @@ export {
   TRANSACTION_STATUSES,
 } from './transaction';
 export { DEFAULT_LABEL_SEED, type TransferShape, transferShape } from './transfer-shape';
-export type { EntryFields, LedgerChange, MoveFields } from './ledger-change';
+export { type EntryFields, type LedgerChange, type MoveFields, changeOf } from './ledger-change';
