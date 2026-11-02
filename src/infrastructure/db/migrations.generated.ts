@@ -23,6 +23,10 @@ export const MIGRATIONS: MigrationBundle = {
       {
         "idx": 4,
         "tag": "0004_transaction_installments"
+      },
+      {
+        "idx": 5,
+        "tag": "0005_schedule_series"
       }
     ]
   },
@@ -31,6 +35,7 @@ export const MIGRATIONS: MigrationBundle = {
     "m0001": "ALTER TABLE `categories` ADD `seed_key` text;",
     "m0002": "CREATE TABLE `app_settings` (\n\t`key` text PRIMARY KEY NOT NULL,\n\t`value` text NOT NULL,\n\t`updated_at` integer NOT NULL\n);\n--> statement-breakpoint\nCREATE TABLE `credit_card_terms` (\n\t`account_id` text PRIMARY KEY NOT NULL,\n\t`credit_limit_minor` integer,\n\t`statement_day` integer NOT NULL,\n\t`due_day` integer NOT NULL,\n\t`last4` text,\n\t`statement_override_minor` integer,\n\tFOREIGN KEY (`account_id`) REFERENCES `accounts`(`id`) ON UPDATE no action ON DELETE cascade,\n\tCONSTRAINT \"credit_card_terms_statement_day\" CHECK(\"credit_card_terms\".\"statement_day\" BETWEEN 1 AND 31),\n\tCONSTRAINT \"credit_card_terms_due_day\" CHECK(\"credit_card_terms\".\"due_day\" BETWEEN 1 AND 31)\n);\n--> statement-breakpoint\nALTER TABLE `accounts` ADD `institution` text;",
     "m0003": "ALTER TABLE `credit_card_terms` ADD `statement_override_for` text;",
-    "m0004": "ALTER TABLE `transactions` ADD `installment_months` integer;--> statement-breakpoint\nALTER TABLE `transactions` ADD `installment_first_statement` text;"
+    "m0004": "ALTER TABLE `transactions` ADD `installment_months` integer;--> statement-breakpoint\nALTER TABLE `transactions` ADD `installment_first_statement` text;",
+    "m0005": "ALTER TABLE `schedules` ADD `start_on` text;--> statement-breakpoint\nALTER TABLE `schedules` ADD `next_index` integer;"
   }
 };

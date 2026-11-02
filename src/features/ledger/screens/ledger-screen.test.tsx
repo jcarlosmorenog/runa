@@ -154,6 +154,8 @@ test('S3: a card expense in 12 MSI counts in full this month and shows MSI 0/12'
     '12 × MXN 1,000.00 · first on the Oct statement',
   );
   expect(screen.getByText('Counts as MXN 12,000.00 spent this month.')).toBeOnTheScreen();
+  // Repeat and MSI don't mix (Flow 4 D).
+  expect(screen.getByRole('button', { name: 'Repeat · Not with installments' })).toBeDisabled();
   await user.press(screen.getByTestId('installments-6'));
   expect(screen.getByTestId('installments-preview')).toHaveTextContent(/^6 × MXN 2,000.00/);
 
@@ -162,4 +164,40 @@ test('S3: a card expense in 12 MSI counts in full this month and shows MSI 0/12'
   expect(screen.getByTestId('net-balance-value')).toHaveTextContent('−12,000.00MXN');
   const status = await services.ledger.cardStatus('acc-oro', services.calendar.today()).get();
   expect(status?.plans[0]).toMatchObject({ months: 6, monthly: mxn(2000), billed: 0 });
+});
+
+test('Flow 4 D: a monthly Rent, 12 times: today’s is added, 11 scheduled; Undo removes the series', async () => {
+  const services = await createTestServices();
+  await renderLedger(services);
+  const user = userEvent.setup();
+  expect(await screen.findByRole('button', { name: 'Repeat · Never' })).toBeOnTheScreen();
+  await user.type(screen.getByLabelText('Amount'), '18000');
+  await chooseFood();
+  await user.type(screen.getByPlaceholderText('Description (optional)'), 'Rent');
+  // What Done on the Repeat sheet does.
+  await act(() =>
+    useLedgerStore.getState().setRepeat({
+      recurrence: { frequency: 'monthly' },
+      end: { kind: 'after', times: 12 },
+      amountVaries: false,
+    }),
+  );
+  expect(
+    screen.getByRole('button', { name: 'Repeat · Monthly on the 14th · 12 times' }),
+  ).toBeOnTheScreen();
+  expect(screen.getByText("Adds today's now · schedules 11 more")).toBeOnTheScreen();
+
+  await user.press(screen.getByRole('button', { name: 'Add expense' }));
+  expect(await screen.findByText('Rent added · 11 scheduled')).toBeOnTheScreen();
+  expect(
+    await screen.findByLabelText(
+      'Expense, Rent, Food, BBVA Débito, -18,000.00 Mexican pesos, repeats monthly',
+    ),
+  ).toBeOnTheScreen();
+  expect(screen.getByTestId('net-balance-value')).toHaveTextContent('−18,000.00MXN');
+  // The form forgets the repeat after adding.
+  expect(screen.getByRole('button', { name: 'Repeat · Never' })).toBeOnTheScreen();
+
+  await user.press(screen.getByRole('button', { name: 'Undo' }));
+  expect(await screen.findByTestId('first-use')).toBeOnTheScreen();
 });

@@ -43,7 +43,8 @@ import type { RunaDatabase } from './database';
 import { withCardTerms } from './repositories/sqlite-account-repository';
 import { toCategory } from './repositories/sqlite-category-repository';
 import { toTransaction } from './repositories/sqlite-transaction-repository';
-import { accounts, categories, fxRates, postings, transactions } from './schema';
+import { toSchedule } from './repositories/sqlite-schedule-repository';
+import { accounts, categories, fxRates, postings, schedules, transactions } from './schema';
 
 /** Statuses that count toward balances (Data model · Invariants 5). */
 const COUNTED = ['cleared', 'pending'] as const;
@@ -119,9 +120,22 @@ export class SqliteLedgerQueries implements LedgerQueries {
         .all()
         .map((c) => [c.id, c]),
     );
+    // Deleted series too: their past occurrences keep the badge.
+    const scheduleIds = [...new Set(rows.flatMap((r) => (r.scheduleId ? [r.scheduleId] : [])))];
+    const cadences = new Map(
+      scheduleIds.length === 0
+        ? []
+        : this.db
+            .select()
+            .from(schedules)
+            .where(inArray(schedules.id, scheduleIds))
+            .all()
+            .map((s) => [s.id, toSchedule(s).recurrence]),
+    );
     const lookup = {
       account: (id: string) => accountNames.get(id),
       category: (id: string) => looks.get(id),
+      schedule: (id: string) => cadences.get(id),
     };
     return rows.map((row) =>
       toDayEntry(

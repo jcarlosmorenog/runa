@@ -1,6 +1,7 @@
 import type { Account } from '../accounts/account';
 import type { Category } from '../categories/category';
 import type { FxRate, Money } from '../money';
+import type { Recurrence } from '../schedules/recurrence';
 import type { LocalDate } from '../time/local-date';
 import type { Posting } from './posting';
 import type { Installments, Transaction, TransactionKind, TransactionStatus } from './transaction';
@@ -36,11 +37,14 @@ export type DayEntry = {
   readonly fxRate: FxRate | null;
   /** MSI card purchases (S3). */
   readonly installments: Installments | null;
+  /** Occurrences of a series: its cadence, for the ↻ badge (Flow 4 E). */
+  readonly repeat: Recurrence | null;
 };
 
 export type EntryLookup = {
   account(id: string): NamedAccount | undefined;
   category(id: string): CategoryLook | undefined;
+  schedule(id: string): Recurrence | undefined;
 };
 
 const UNKNOWN = { id: '', name: '' };
@@ -66,6 +70,7 @@ export function toDayEntry(transaction: Transaction, lookup: EntryLookup): DayEn
     fee,
     fxRate: transaction.fxRate,
     installments: transaction.installments,
+    repeat: (transaction.scheduleId && lookup.schedule(transaction.scheduleId)) || null,
   };
 
   if (accountLegs.length >= 2) {

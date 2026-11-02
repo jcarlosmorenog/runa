@@ -1,0 +1,56 @@
+appId: com.cmoreno-9930.runa
+name: Flow 4 D - A monthly Rent, 12 times
+---
+# Notion page 7, Flow 4 D: Repeat from quick add. Today's is added now, the other 11 are scheduled.
+- runFlow: ../subflows/launch.yaml
+- extendedWaitUntil:
+    visible:
+      id: home-mark
+    timeout: 60000
+- tapOn:
+    id: amount
+- inputText: '18000'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- tapOn:
+    id: pick-category
+- tapOn:
+    id: category-Food
+- tapOn:
+    id: description
+- inputText: Rent
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- scrollUntilVisible:
+    element:
+      id: repeat-chip
+    centerElement: true
+- tapOn:
+    id: repeat-chip
+- waitForAnimationToEnd
+- takeScreenshot: repeat-sheet-open
+- tapOn:
+    id: repeat-monthly
+    retryTapIfNoChange: true
+- tapOn:
+    id: ends-after
+- scrollUntilVisible:
+    element:
+      id: repeat-preview
+    centerElement: true
+- assertVisible: 'Next: .*'
+- assertVisible: 'Monthly on the .* · 12 times · last on .*'
+- takeScreenshot: repeat-sheet
+- tapOn:
+    id: repeat-done
+- assertVisible: 'Repeat · Monthly on the .* · 12 times'
+- assertVisible: "Adds today's now · schedules 11 more"
+- scrollUntilVisible:
+    element:
+      id: add-entry
+    centerElement: true
+- tapOn:
+    id: add-entry
+- assertVisible: 'Rent added · 11 scheduled'
+- assertVisible:
+    id: entry-1
+    text: 'Expense, Rent, Food, BBVA Débito, -18,000.00 Mexican pesos, repeats monthly'
+- takeScreenshot: series-added

@@ -1,3 +1,4 @@
+import type { Repeat } from '@/application/schedules';
 import type { Category } from '@/domain/categories';
 
 export type EntryKind = 'expense' | 'income' | 'transfer';
@@ -22,6 +23,8 @@ export type DraftFields = {
   label: ChosenCategory | null;
   /** MSI months on a card expense (S3); null = paid at once. */
   installments: number | null;
+  /** Flow 4 D: repeat this entry; null = once. Not with installments. */
+  repeat: Repeat | null;
 };
 
 export type DraftActions = {
@@ -38,6 +41,7 @@ export type DraftActions = {
   setReceivedText(text: string): void;
   setLabel(label: ChosenCategory): void;
   setInstallments(months: number | null): void;
+  setRepeat(repeat: Repeat | null): void;
 };
 
 export type Draft = DraftFields & DraftActions;
@@ -54,6 +58,7 @@ export const EMPTY_DRAFT: DraftFields = {
   receivedText: '',
   label: null,
   installments: null,
+  repeat: null,
 };
 
 type Set = (partial: Partial<DraftFields> | ((s: DraftFields) => Partial<DraftFields>)) => void;
@@ -84,5 +89,6 @@ export function draftActions(set: Set): DraftActions {
     setReceivedText: (receivedText) => set({ receivedText }),
     setLabel: (label) => set({ label }),
     setInstallments: (installments) => set({ installments }),
+    setRepeat: (repeat) => set({ repeat }),
   };
 }

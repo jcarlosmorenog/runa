@@ -9,6 +9,7 @@ import {
   AmountInput,
   Button,
   CategoryIcon,
+  Chip,
   PickerField,
   SegmentedControl,
   Surface,
@@ -18,7 +19,9 @@ import {
   useTheme,
 } from '@/ui';
 
+import { useLedgerDay } from '../hooks/use-ledger-day';
 import { useQuickAdd } from '../hooks/use-quick-add';
+import { useSeriesAdd } from '../hooks/use-series-add';
 import { useTransferForm } from '../hooks/use-transfer-form';
 import type { EntryKind } from '../state/ledger-store';
 import { InstallmentsField } from './installments-field';
@@ -32,6 +35,8 @@ export function QuickAddCard() {
   const { t } = useT();
   const entry = useQuickAdd();
   const transfer = useTransferForm();
+  const series = useSeriesAdd();
+  const { day } = useLedgerDay();
   const { draft } = entry;
   const isTransfer = draft.kind === 'transfer';
   const form = isTransfer ? transfer : entry;
@@ -67,6 +72,23 @@ export function QuickAddCard() {
         maxLength={DESCRIPTION_MAX}
         testID="description"
       />
+      {/* Repeat and MSI don't mix (Flow 4 D). */}
+      {!isTransfer && entry.msi?.months ? (
+        <Chip
+          label={t('repeat.chip', { summary: t('repeat.notWithInstallments') })}
+          icon="repeat"
+          disabled
+          onPress={() => {}}
+          testID="repeat-chip"
+        />
+      ) : (
+        <Chip
+          label={series.chip}
+          icon="repeat"
+          onPress={() => router.push({ pathname: '/repeat', params: { start: day } })}
+          testID="repeat-chip"
+        />
+      )}
       {form.scheduleNote && (
         <Text style={[typography.subhead, { color: colors.textSecondary }]}>
           {form.scheduleNote}

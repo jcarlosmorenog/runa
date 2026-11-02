@@ -18,6 +18,8 @@ export function createAppServices(): Services {
   const repos = createSqliteRepositories(openDatabase(), { clock, ids });
   void adoptExistingData({ ...repos, calendar });
   const services = bindServices(repos, { ids, calendar });
+  // Open-ended series stay a year ahead (Flow 4 E).
+  void services.extendSeries();
   if (!__DEV__) return services;
   return {
     ...services,

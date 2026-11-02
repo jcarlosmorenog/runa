@@ -1,4 +1,5 @@
 import { useServices } from '@/di';
+import type { EntryFields } from '@/domain/ledger';
 import { formatDayMonth, parseAmountInput } from '@/shared/format';
 import { useT } from '@/shared/i18n';
 
@@ -6,6 +7,7 @@ import { useLedgerStore } from '../state/ledger-store';
 import { useEntryFeedback } from './use-entry-feedback';
 import { useLedgerDay } from './use-ledger-day';
 import { useQuickAddAccounts } from './use-quick-add-accounts';
+import { useSeriesAdd } from './use-series-add';
 import {
   MAX_INSTALLMENTS,
   MIN_INSTALLMENTS,
@@ -21,11 +23,15 @@ export function useQuickAdd() {
   const { day, isFuture } = useLedgerDay();
   const draft = useLedgerStore();
   const { account } = useQuickAddAccounts();
+  const series = useSeriesAdd();
   const kind = draft.kind === 'income' ? 'income' : 'expense';
 
   const amount = account ? parseAmountInput(draft.amountText, account.currency) : null;
-  // MSI (S3): only a card expense, on a card with a cut day.
-  const terms = kind === 'expense' && account?.type === 'credit_card' ? account.cardTerms : null;
+  // MSI (S3): only a card expense, on a card with a cut day; never on a repeating one.
+  const terms =
+    kind === 'expense' && account?.type === 'credit_card' && !series.repeat
+      ? account.cardTerms
+      : null;
   const months = terms ? draft.installments : null;
   const monthsValid = months === null || (months >= MIN_INSTALLMENTS && months <= MAX_INSTALLMENTS);
   const msi = terms
@@ -58,6 +64,17 @@ export function useQuickAdd() {
 
   async function add() {
     if (!canAdd || !account || !draft.category || !amount) return;
+    if (series.repeat) {
+      const change: EntryFields = {
+        kind,
+        accountId: account.id,
+        categoryId: draft.category.id,
+        amount,
+      };
+      const title = draft.description.trim() || draft.category.name;
+      if (await series.add(change, draft.description, title)) draft.resetAfterAdd(account.id);
+      return;
+    }
     try {
       const saved = await services.recordEntry({
         kind,
@@ -81,9 +98,9 @@ export function useQuickAdd() {
     canAdd,
     msi,
     buttonLabel,
-    scheduleNote: isFuture
-      ? t('quickAdd.willBeScheduled', { date: formatDayMonth(day, language) })
-      : null,
+    scheduleNote:
+      series.note ??
+      (isFuture ? t('quickAdd.willBeScheduled', { date: formatDayMonth(day, language) }) : null),
     add,
   };
 }

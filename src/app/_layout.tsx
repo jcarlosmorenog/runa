@@ -86,6 +86,13 @@ export default function RootLayout() {
                   }}
                 />
                 <Stack.Screen
+                  name="repeat"
+                  options={{
+                    presentation: 'modal',
+                    contentStyle: { backgroundColor: colors.screenBg },
+                  }}
+                />
+                <Stack.Screen
                   name="pay-card"
                   options={{
                     ...sheet,

@@ -8,6 +8,7 @@ import { displayRate } from '@/domain/money';
 import { formatAmount, spokenAmount } from '@/shared/format';
 import { useHideAmounts } from '@/shared/hide-amounts';
 import { useT } from '@/shared/i18n';
+import { repeatBadge } from '@/shared/repeat-copy';
 import {
   AmountText,
   Badge,
@@ -74,8 +75,9 @@ export function EntryRow({
         )
       }
       badges={
-        scheduled || entry.fee || entry.installments ? (
+        scheduled || entry.fee || entry.installments || entry.repeat ? (
           <>
+            {entry.repeat && <Badge label={repeatBadge(t, entry.repeat)} icon="repeat" />}
             {entry.installments && (
               <Badge
                 label={t('ledger.msiBadge', {
@@ -109,6 +111,7 @@ export function EntryRow({
         row.a11y(spoken(entry.amount)),
         entry.fee && t('ledger.feeA11y', { amount: spoken(entry.fee) }),
         scheduled && t('ledger.scheduled'),
+        entry.repeat && t('repeat.a11y', { cadence: repeatBadge(t, entry.repeat).toLowerCase() }),
       ]
         .filter(Boolean)
         .join(', ')}

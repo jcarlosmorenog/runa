@@ -4,6 +4,7 @@ import { ChangeFeed } from './change-feed';
 import type { RunaDatabase } from './database';
 import { SqliteAccountRepository } from './repositories/sqlite-account-repository';
 import { SqliteCategoryRepository } from './repositories/sqlite-category-repository';
+import { SqliteScheduleRepository } from './repositories/sqlite-schedule-repository';
 import { SqliteSettingsRepository } from './repositories/sqlite-settings-repository';
 import { SqliteTransactionRepository } from './repositories/sqlite-transaction-repository';
 import { SqliteLedgerQueries } from './sqlite-ledger-queries';
@@ -24,6 +25,7 @@ export function createSqliteRepositories(
   return {
     accounts: new SqliteAccountRepository(db, clock, changes),
     categories: new SqliteCategoryRepository(db, clock, changes),
+    schedules: new SqliteScheduleRepository(db, clock, changes),
     settings: new SqliteSettingsRepository(db, clock, changes),
     transactions: new SqliteTransactionRepository(db, clock, ids, changes),
     ledger: new SqliteLedgerQueries(db, changes),

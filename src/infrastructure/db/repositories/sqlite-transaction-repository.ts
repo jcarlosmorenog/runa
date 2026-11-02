@@ -130,6 +130,20 @@ export class SqliteTransactionRepository implements TransactionReader, Transacti
       .orderBy(asc(transactions.occurredAt), asc(transactions.seq))
       .all()
       .map((row) => row.transaction);
+    return this.withPostings(rows);
+  }
+
+  async seriesTransactions(scheduleId: string): Promise<Transaction[]> {
+    const rows = this.db
+      .select()
+      .from(transactions)
+      .where(and(eq(transactions.scheduleId, scheduleId), isNull(transactions.deletedAt)))
+      .orderBy(asc(transactions.occurredAt), asc(transactions.seq))
+      .all();
+    return this.withPostings(rows);
+  }
+
+  private withPostings(rows: TransactionRow[]): Transaction[] {
     if (rows.length === 0) return [];
     const legs = this.db
       .select()

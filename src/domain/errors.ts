@@ -23,7 +23,8 @@ export type DomainErrorCode =
   | 'has_entries'
   | 'currency_locked'
   | 'invalid_installments'
-  | 'installments_locked';
+  | 'installments_locked'
+  | 'invalid_repeat';
 
 export class DomainError extends Error {
   constructor(

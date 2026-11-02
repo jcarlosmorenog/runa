@@ -1,4 +1,5 @@
 import type { Account } from '@/domain/accounts';
+import type { Schedule } from '@/domain/schedules';
 import {
   type BuiltInCategory,
   type Category,
@@ -14,6 +15,8 @@ import type {
   CategoryReader,
   CategoryWriter,
   Query,
+  ScheduleReader,
+  ScheduleWriter,
   SettingKey,
   Settings,
   SettingsReader,
@@ -129,6 +132,12 @@ export class InMemoryTransactionRepository implements TransactionReader, Transac
       .sort((a, b) => a.occurredAt - b.occurredAt || (a.seq ?? 0) - (b.seq ?? 0));
   }
 
+  async seriesTransactions(scheduleId: string) {
+    return [...this.rows.values()]
+      .filter((t) => !this.deleted.has(t.id) && t.scheduleId === scheduleId)
+      .sort((a, b) => a.occurredAt - b.occurredAt || (a.seq ?? 0) - (b.seq ?? 0));
+  }
+
   async reassignCategories(fromIds: readonly string[], toId: string): Promise<CategoryMoves> {
     const ids = new Set(fromIds);
     const moves: {
@@ -215,8 +224,30 @@ export class InMemorySettingsRepository implements SettingsReader, SettingsWrite
   }
 }
 
+export class InMemoryScheduleRepository implements ScheduleReader, ScheduleWriter {
+  private readonly rows = new Map<string, Schedule>();
+
+  async getSchedule(id: string) {
+    return this.rows.get(id) ?? null;
+  }
+
+  async listSchedules() {
+    return [...this.rows.values()];
+  }
+
+  async saveSchedule(schedule: Schedule) {
+    // A JSON round trip, like the SQLite row.
+    this.rows.set(schedule.id, JSON.parse(JSON.stringify(schedule)) as Schedule);
+  }
+
+  async deleteSchedule(id: string) {
+    this.rows.delete(id);
+  }
+}
+
 export function createInMemoryRepositories() {
   return {
+    schedules: new InMemoryScheduleRepository(),
     settings: new InMemorySettingsRepository(),
     accounts: new InMemoryAccountRepository(),
     categories: new InMemoryCategoryRepository(),

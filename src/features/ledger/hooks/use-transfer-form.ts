@@ -18,6 +18,7 @@ import { useLedgerStore } from '../state/ledger-store';
 import { useEntryFeedback } from './use-entry-feedback';
 import { useLedgerDay } from './use-ledger-day';
 import { useQuickAddAccounts } from './use-quick-add-accounts';
+import { useSeriesAdd } from './use-series-add';
 
 /** Flow 3 C: warn when the typed rate is this far from Banxico (not blocking). */
 const RATE_WARNING_PERCENT = 5;
@@ -31,6 +32,7 @@ export function useTransferForm() {
   const draft = useLedgerStore();
   const { accounts, account: from } = useQuickAddAccounts();
   const labels = useMovementLabels();
+  const series = useSeriesAdd();
 
   const lastTargetId = useObservable(services.ledger.lastTransferTargetId(from?.id ?? ''));
   const toId = draft.toAccountId ?? lastTargetId;
@@ -103,17 +105,23 @@ export function useTransferForm() {
 
   async function add() {
     if (!canAdd || !from || !to || !amount) return;
+    const move = {
+      fromAccountId: from.id,
+      toAccountId: to.id,
+      amount,
+      received: exchange ? (received ?? undefined) : undefined,
+      fee: fee ?? undefined,
+      labelCategoryId: draft.label?.id,
+    };
+    if (series.repeat) {
+      const title = draft.description.trim() || label?.name || to.name;
+      if (await series.add({ kind: 'transfer', ...move }, draft.description, title)) {
+        draft.resetAfterAdd(from.id);
+      }
+      return;
+    }
     try {
-      const saved = await services.recordTransfer({
-        fromAccountId: from.id,
-        toAccountId: to.id,
-        amount,
-        received: exchange ? (received ?? undefined) : undefined,
-        fee: fee ?? undefined,
-        labelCategoryId: draft.label?.id,
-        description: draft.description,
-        day,
-      });
+      const saved = await services.recordTransfer({ ...move, description: draft.description, day });
       draft.resetAfterAdd(from.id);
       feedback.saved(savedMessage, saved.id);
     } catch {
@@ -157,9 +165,9 @@ export function useTransferForm() {
           ? t('quickAdd.rateWarning', { percent: apart })
           : null,
     },
-    scheduleNote: isFuture
-      ? t('quickAdd.willBeScheduled', { date: formatDayMonth(day, language) })
-      : null,
+    scheduleNote:
+      series.note ??
+      (isFuture ? t('quickAdd.willBeScheduled', { date: formatDayMonth(day, language) }) : null),
   };
 }
 

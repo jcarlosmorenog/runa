@@ -38,3 +38,4 @@ export {
   TRANSACTION_STATUSES,
 } from './transaction';
 export { DEFAULT_LABEL_SEED, type TransferShape, transferShape } from './transfer-shape';
+export type { EntryFields, LedgerChange, MoveFields } from './ledger-change';

@@ -32,6 +32,13 @@ import {
   unarchiveAccount,
   updateAccount,
 } from '@/application/accounts';
+import {
+  type RecordSeriesInput,
+  type RecordedSeries,
+  deleteSeries,
+  extendSeries,
+  recordSeries,
+} from '@/application/schedules';
 import { finishSetup, leaveSetup, saveSetupProgress } from '@/application/setup';
 import type { AccountDraft } from '@/domain/accounts';
 import type { Category, SeedLanguage } from '@/domain/categories';
@@ -45,6 +52,8 @@ import type {
   IdGenerator,
   LedgerQueries,
   LocalCalendar,
+  ScheduleReader,
+  ScheduleWriter,
   SettingsReader,
   SettingsWriter,
   TransactionReader,
@@ -79,6 +88,12 @@ export type Services = {
   loadSampleData?: () => Promise<void>;
   recordEntry(input: RecordEntryInput): Promise<Transaction>;
   recordTransfer(input: RecordTransferInput): Promise<Transaction>;
+  /** Flow 4 D: a repeating entry or move. */
+  recordSeries(input: RecordSeriesInput): Promise<RecordedSeries>;
+  /** Creates open-ended series' occurrences up to a year ahead. */
+  extendSeries(): Promise<number>;
+  /** Undo of recordSeries: the series and all its occurrences. */
+  deleteSeries(scheduleId: string): Promise<void>;
   updateTransaction(input: UpdateTransactionInput): Promise<Transaction>;
   duplicateTransaction(id: string): Promise<Transaction>;
   createCategory(input: CategoryInput): Promise<Category>;
@@ -94,6 +109,7 @@ export type Services = {
 };
 
 export type Repositories = {
+  schedules: ScheduleReader & ScheduleWriter;
   settings: SettingsReader & SettingsWriter;
   accounts: AccountReader & AccountWriter;
   categories: CategoryReader & CategoryWriter;
@@ -127,6 +143,9 @@ export function bindServices(
     leaveSetup: () => leaveSetup({ ...repos, calendar }),
     recordEntry: (input) => recordEntry({ ...repos, ids, calendar }, input),
     recordTransfer: (input) => recordTransfer({ ...repos, ids, calendar }, input),
+    recordSeries: (input) => recordSeries({ ...repos, ids, calendar }, input),
+    extendSeries: () => extendSeries({ ...repos, ids, calendar }),
+    deleteSeries: (scheduleId) => deleteSeries(repos, scheduleId),
     updateTransaction: (input) => updateTransaction({ ...repos, calendar }, input),
     duplicateTransaction: (id) => duplicateTransaction({ ...repos, ids, calendar }, id),
     createCategory: (input) => createCategory({ ...repos, ids }, input),

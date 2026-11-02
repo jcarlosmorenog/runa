@@ -96,15 +96,22 @@ export const schedules = sqliteTable('schedules', {
   frequency: text('frequency', {
     enum: ['weekly', 'biweekly', 'semimonthly', 'monthly', 'yearly', 'custom'],
   }).notNull(),
-  /** RFC 5545 rule, only for `custom`. */
+  /** Custom only, RFC 5545 style: `FREQ=MONTHLY;INTERVAL=2`. */
   rrule: text('rrule'),
   amountVaries: integer('amount_varies', { mode: 'boolean' }).notNull().default(false),
   loanAccountId: text('loan_account_id').references(() => accounts.id),
+  /** Ends after this many occurrences (counting the first); null = no count. */
   occurrencesLeft: integer('occurrences_left'),
+  /** Ends on this day; null = no end date. */
   endDate: text('end_date'),
   keepRepeating: integer('keep_repeating', { mode: 'boolean' }).notNull().default(false),
-  /** JSON: the transaction to create on each occurrence. */
+  /** JSON: the change and description each occurrence records. */
   template: text('template').notNull(),
+  /** The first occurrence; monthly series keep its day. Always set (nullable only for the v6 migration). */
+  startOn: text('start_on'),
+  /** Index of the first occurrence not created yet; null when all exist. */
+  nextIndex: integer('next_index'),
+  /** That occurrence's day, or the last one's once all exist. */
   nextDate: text('next_date').notNull(),
   ...synced,
 });

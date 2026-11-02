@@ -3,12 +3,15 @@ import type {
   AccountWriter,
   CategoryReader,
   CategoryWriter,
+  ScheduleReader,
+  ScheduleWriter,
   SettingsReader,
   SettingsWriter,
   TransactionReader,
   TransactionWriter,
 } from '@/domain/ports';
 import { buildTransaction } from '@/domain/ledger';
+import { localDate } from '@/domain/time';
 
 import {
   ACCOUNTS,
@@ -25,6 +28,7 @@ import {
 } from '../fixtures';
 
 export type Repositories = {
+  schedules: ScheduleReader & ScheduleWriter;
   settings: SettingsReader & SettingsWriter;
   accounts: AccountReader & AccountWriter;
   categories: CategoryReader & CategoryWriter;
@@ -100,6 +104,52 @@ export function describeRepositoryContracts(name: string, create: () => Reposito
 
       await repos.accounts.saveAccount({ ...card, cardTerms: null });
       expect((await repos.accounts.getAccount('acc-card'))?.cardTerms).toBeNull();
+    });
+  });
+
+  describe(`${name} · ScheduleReader/ScheduleWriter`, () => {
+    const rent = {
+      id: 'sch-rent',
+      recurrence: { frequency: 'monthly' as const },
+      startOn: '2026-10-15' as never,
+      end: { kind: 'after' as const, times: 12 },
+      amountVaries: false,
+      template: {
+        change: {
+          kind: 'expense' as const,
+          accountId: ACCOUNTS.bbva,
+          categoryId: CATEGORIES.food,
+          amount: mxn(18000),
+        },
+        description: 'Rent',
+      },
+      nextIndex: 12,
+      loanAccountId: null,
+    };
+
+    test('saves and reads back a series; updates it in place', async () => {
+      await repos.accounts.saveAccount(anAccount());
+      await repos.schedules.saveSchedule(rent);
+      expect(await repos.schedules.getSchedule('sch-rent')).toEqual(rent);
+      const custom = {
+        ...rent,
+        recurrence: { frequency: 'custom' as const, every: 2, unit: 'months' as const },
+        end: { kind: 'on' as const, date: '2027-12-31' as never },
+        amountVaries: true,
+        nextIndex: null,
+      };
+      await repos.schedules.saveSchedule(custom);
+      expect(await repos.schedules.getSchedule('sch-rent')).toEqual(custom);
+      expect(await repos.schedules.listSchedules()).toHaveLength(1);
+      expect(await repos.schedules.getSchedule('nope')).toBeNull();
+    });
+
+    test('a deleted series is gone', async () => {
+      await repos.accounts.saveAccount(anAccount());
+      await repos.schedules.saveSchedule(rent);
+      await repos.schedules.deleteSchedule('sch-rent');
+      expect(await repos.schedules.getSchedule('sch-rent')).toBeNull();
+      expect(await repos.schedules.listSchedules()).toEqual([]);
     });
   });
 
@@ -232,6 +282,42 @@ export function describeRepositoryContracts(name: string, create: () => Reposito
         (await repos.transactions.accountTransactions(ACCOUNTS.cash)).map((t) => t.id),
       ).toEqual(['t-1', 't-2']);
       expect(await repos.transactions.accountTransactions(ACCOUNTS.wiseUsd)).toEqual([]);
+    });
+
+    test('lists a series’ live occurrences, oldest first', async () => {
+      await repos.schedules.saveSchedule({
+        id: 'sch-1',
+        recurrence: { frequency: 'monthly' },
+        startOn: localDate('2026-10-05'),
+        end: { kind: 'never' },
+        amountVaries: false,
+        template: {
+          change: {
+            kind: 'expense',
+            accountId: ACCOUNTS.cash,
+            categoryId: CATEGORIES.fees,
+            amount: mxn(100),
+          },
+          description: '',
+        },
+        nextIndex: null,
+        loanAccountId: null,
+      });
+      const first = await repos.transactions.saveTransaction(
+        aTransaction(s6(), { id: 't-2', scheduleId: 'sch-1', occurredAt: Date.UTC(2026, 10, 5) }),
+      );
+      await repos.transactions.saveTransaction(
+        aTransaction(s6(), { id: 't-1', scheduleId: 'sch-1' }),
+      );
+      await repos.transactions.saveTransaction(
+        aTransaction(s6(), { id: 't-3', scheduleId: 'sch-1' }),
+      );
+      await repos.transactions.saveTransaction(aTransaction(s6(), { id: 't-4' }));
+      await repos.transactions.deleteTransaction('t-3');
+      expect((await repos.transactions.seriesTransactions('sch-1')).map((t) => t.id)).toEqual([
+        't-1',
+        first.id,
+      ]);
     });
 
     test('saves and reads back S6 with postings in order', async () => {

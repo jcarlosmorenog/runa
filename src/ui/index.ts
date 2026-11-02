@@ -31,6 +31,7 @@ export { ReorderableList } from './components/reorderable-list';
 export { RoundIconButton } from './components/round-icon-button';
 export { SectionLabel } from './components/section-label';
 export { SegmentedControl } from './components/segmented-control';
+export { Stepper } from './components/stepper';
 export { SummaryCard } from './components/summary-card';
 export { TextField } from './components/text-field';
 export { TypePill } from './components/type-pill';

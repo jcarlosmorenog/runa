@@ -15,6 +15,7 @@ const LOOKS = {
 const lookup = {
   account: (id: string) => (NAMES[id] ? { id, name: NAMES[id] } : undefined),
   category: (id: string) => LOOKS[id as keyof typeof LOOKS],
+  schedule: (id: string) => (id === 'sch-rent' ? { frequency: 'monthly' as const } : undefined),
 };
 
 describe('toDayEntry', () => {
@@ -73,6 +74,18 @@ describe('toDayEntry', () => {
       toAccount: { name: 'BBVA Débito' },
       fxRate: { rate: '18.42' },
       category: null,
+    });
+  });
+
+  test('an occurrence of a series carries its cadence', () => {
+    const draft = buildTransaction('expense', {
+      accountId: ACCOUNTS.bbva,
+      categoryId: CATEGORIES.food,
+      amount: mxn(18000),
+    });
+    expect(toDayEntry(aTransaction(draft), lookup).repeat).toBeNull();
+    expect(toDayEntry(aTransaction(draft, { scheduleId: 'sch-rent' }), lookup).repeat).toEqual({
+      frequency: 'monthly',
     });
   });
 });
