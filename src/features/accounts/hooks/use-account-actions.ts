@@ -7,7 +7,10 @@ import { useQuickAddRequest, type QuickAddRequest } from '@/shared/quick-add-req
 import { useT } from '@/shared/i18n';
 import { useToast } from '@/ui';
 
-/** Flow 5 C, H: the detail's quick-add buttons and its ⋯ menu (Edit · Adjust balance · Archive / Delete). */
+/**
+ * Flow 5 C, E, H: the detail's quick-add buttons and its ⋯ menu (Edit · Adjust balance · Archive /
+ * Delete; loans: Edit terms · Archive at 0 / Delete before any payment).
+ */
 export function useAccountActions(detail: AccountDetail | null | undefined) {
   const services = useServices();
   const { t } = useT();
@@ -58,10 +61,38 @@ export function useAccountActions(detail: AccountDetail | null | undefined) {
     ]);
   }
 
+  const editTerms = () => router.push({ pathname: '/account/loan-terms', params: { id } });
+
+  /** A loan with no payments made yet goes with its scheduled payments. */
+  function removeLoan() {
+    Alert.alert(t('accounts.deleteTitle', { name }), t('loans.deleteMessage'), [
+      { text: t('edit.cancel'), style: 'cancel' },
+      {
+        text: t('accounts.deleteConfirm'),
+        style: 'destructive',
+        onPress: async () => {
+          await services.deleteLoan(id);
+          router.back();
+          toast.show({ message: t('accounts.deletedToast', { name }), icon: 'trash' });
+        },
+      },
+    ]);
+  }
+
   /** Accounts with entries are archived; never-used ones are deleted instead. */
   const canEdit =
     detail?.account.type === 'cash' ||
     detail?.account.type === 'bank' ||
     detail?.account.type === 'credit_card';
-  return { quickAdd, edit, adjust, archive, remove, canEdit, hasEntries: !!detail?.hasEntries };
+  return {
+    quickAdd,
+    edit,
+    adjust,
+    archive,
+    remove,
+    editTerms,
+    removeLoan,
+    canEdit,
+    hasEntries: !!detail?.hasEntries,
+  };
 }

@@ -52,7 +52,18 @@ import {
   undoOccurrence,
   updateSeries,
 } from '@/application/schedules';
-import { type LoanDraft, createLoan, replanAfter } from '@/application/loans';
+import {
+  type ExtraPaymentInput,
+  type ExtraPaymentReceipt,
+  type LoanDraft,
+  type LoanTermsEdit,
+  createLoan,
+  deleteLoan,
+  recordExtraPayment,
+  replanAfter,
+  undoExtraPayment,
+  updateLoanTerms,
+} from '@/application/loans';
 import { finishSetup, leaveSetup, saveSetupProgress } from '@/application/setup';
 import type { AccountDraft } from '@/domain/accounts';
 import type { Category, SeedLanguage } from '@/domain/categories';
@@ -88,6 +99,13 @@ export type Services = {
   createAccount(draft: AccountDraft): Promise<void>;
   /** Flow 5 B · Loan: the loan, its terms and its scheduled payments. */
   createLoan(draft: LoanDraft): Promise<void>;
+  /** S11: all of it to principal; the scheduled payments re-plan. Undo = undoExtraPayment. */
+  recordExtraPayment(input: ExtraPaymentInput): Promise<ExtraPaymentReceipt>;
+  undoExtraPayment(receipt: ExtraPaymentReceipt): Promise<void>;
+  /** Flow 5 E · Edit terms: future payments recalculate; paid ones never change. */
+  updateLoanTerms(id: string, edit: LoanTermsEdit): Promise<void>;
+  /** A loan with no payments made yet, with its series. */
+  deleteLoan(id: string): Promise<void>;
   updateAccount(id: string, edit: AccountEdit): Promise<void>;
   /** The adjustment recorded, or null when nothing changed. Undo = deleteEntry. */
   adjustBalance(id: string, realBalance: Money): Promise<Transaction | null>;
@@ -165,6 +183,10 @@ export function bindServices(
     newId: () => ids.next(),
     createAccount: (draft) => createAccount({ ...repos, calendar }, draft),
     createLoan: (draft) => createLoan({ ...repos, ids, calendar }, draft),
+    recordExtraPayment: (input) => recordExtraPayment({ ...repos, ids, calendar }, input),
+    undoExtraPayment: (receipt) => undoExtraPayment({ ...repos, ids, calendar }, receipt),
+    updateLoanTerms: (id, edit) => updateLoanTerms({ ...repos, ids, calendar }, id, edit),
+    deleteLoan: (id) => deleteLoan({ ...repos, ids, calendar }, id),
     updateAccount: (id, edit) => updateAccount({ ...repos, ids, calendar }, id, edit),
     adjustBalance: (id, real) => adjustBalance({ ...repos, ids, calendar }, id, real),
     archiveAccount: (id) => archiveAccount({ ...repos, ids, calendar }, id),

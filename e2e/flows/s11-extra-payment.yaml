@@ -1,0 +1,136 @@
+appId: com.cmoreno-9930.runa
+name: S11 - Loan detail, amortization table, extra payment to principal
+---
+# Notion page 6, S11 + Flow 5 E: Crédito Auto (274,000 left, 12.5 % + VAT, 36 of 60 left). An
+# extra 20,000 goes all to principal (not an expense); Reduce term ends the plan sooner.
+- runFlow: ../subflows/launch.yaml
+- extendedWaitUntil:
+    visible:
+      id: home-mark
+    timeout: 60000
+- tapOn:
+    id: tab-accounts
+- tapOn:
+    id: account-new
+- waitForAnimationToEnd
+- tapOn:
+    id: new-loan
+- tapOn:
+    id: loan-name
+- inputText: Crédito Auto
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- scrollUntilVisible:
+    element:
+      id: loan-owed
+    centerElement: true
+- tapOn:
+    id: loan-owed
+- inputText: '274000'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- scrollUntilVisible:
+    element:
+      id: loan-rate
+    centerElement: true
+- tapOn:
+    id: loan-rate
+- inputText: '12.5'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- scrollUntilVisible:
+    element:
+      id: loan-left
+    centerElement: true
+- tapOn:
+    id: loan-left
+- inputText: '36'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- scrollUntilVisible:
+    element:
+      id: loan-total
+    centerElement: true
+- tapOn:
+    id: loan-total
+- inputText: '60'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- scrollUntilVisible:
+    element:
+      id: loan-preview
+    centerElement: true
+- tapOn:
+    id: loan-add
+- assertVisible: Account added
+
+# E: the detail answers how much is left and when the next payment is.
+- scrollUntilVisible:
+    element:
+      id: account-row-Crédito Auto
+    centerElement: true
+- tapOn:
+    id: account-row-Crédito Auto
+    retryTapIfNoChange: true
+- assertVisible:
+    id: loan-remaining
+    text: '274,000.00.*'
+- assertVisible:
+    id: loan-progress
+    text: '24 of 60 paid · ends .*'
+- assertVisible:
+    id: loan-next
+- takeScreenshot: loan-detail
+
+# The amortization table opens on payment 25.
+- scrollUntilVisible:
+    element:
+      id: loan-table-link
+    centerElement: true
+- tapOn:
+    id: loan-table-link
+- waitForAnimationToEnd
+- assertVisible:
+    id: loan-row-25
+- takeScreenshot: loan-table
+- tapOn:
+    id: tab-accounts
+- scrollUntilVisible:
+    element:
+      id: account-row-Crédito Auto
+    centerElement: true
+- tapOn:
+    id: account-row-Crédito Auto
+    retryTapIfNoChange: true
+
+# S11: 20,000 extra, Reduce term.
+- tapOn:
+    id: loan-extra
+- waitForAnimationToEnd
+- tapOn:
+    id: extra-amount
+- inputText: '20000'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- assertVisible:
+    id: extra-term
+    text: 'Reduce term.*saves.*'
+- assertVisible: All of it goes to principal. Not an expense.
+- takeScreenshot: extra-payment
+- tapOn:
+    id: extra-pay
+- assertVisible: Extra payment added · schedule updated
+- assertVisible:
+    id: loan-remaining
+    text: '254,000.00.*'
+- assertVisible:
+    id: loan-progress
+    text: '24 paid · .* left · ends .*'
+- takeScreenshot: schedule-updated
+
+# Not an expense: Net balance on the Ledger is unchanged; the row reads "n left".
+- tapOn:
+    id: tab-accounts
+- assertVisible:
+    id: account-row-Crédito Auto
+    text: 'Crédito Auto, \d+ left · next .*'
+- takeScreenshot: accounts-after-extra
+- tapOn:
+    id: tab-ledger
+- assertVisible:
+    id: net-balance
+    text: 'Net balance from .*: 0.00 Mexican pesos'

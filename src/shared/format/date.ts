@@ -1,4 +1,4 @@
-import { type LocalDate, dateParts } from '@/domain/time';
+import { type LocalDate, dateParts, localDate } from '@/domain/time';
 
 import type { AppLanguage } from '../i18n/locale';
 
@@ -50,4 +50,16 @@ export function formatMonth(day: LocalDate, language: AppLanguage): string {
 /** Sep 2026 / sep 2026: a card statement's name (Flow 5 D). */
 export function formatMonthYear(day: LocalDate, language: AppLanguage): string {
   return noDots(format(day, language, { month: 'short', year: 'numeric' }));
+}
+
+/** A day as a native picker's Date: noon in the phone's time zone, so it never shifts a day. */
+export function dateOfDay(day: LocalDate): Date {
+  const { year, month, day: date } = dateParts(day);
+  return new Date(year, month - 1, date, 12);
+}
+
+/** A native picker's Date (phone time zone) as the day it shows. */
+export function dayOfDate(value: Date): LocalDate {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return localDate(`${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}`);
 }

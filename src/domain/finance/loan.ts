@@ -165,3 +165,60 @@ export function assertLoanTerms(terms: LoanTerms): void {
     throw new DomainError('invalid_loan', 'The monthly payment must be more than 0');
   }
 }
+
+/** Where a loan is headed from a balance: the payment, how many are left, the last date, interest. */
+export type LoanOutlook = {
+  readonly payment: Money;
+  readonly count: number;
+  /** null when nothing is owed. */
+  readonly lastDueOn: LocalDate | null;
+  /** Interest still to pay (VAT not included). */
+  readonly interest: Money;
+};
+
+export function loanOutlook(
+  balance: Money,
+  terms: Pick<LoanTerms, 'annualRate' | 'vatRate' | 'payment'>,
+  firstDueOn: LocalDate,
+): LoanOutlook {
+  const rows = amortization(balance, terms, firstDueOn);
+  return {
+    payment: terms.payment,
+    count: rows.length,
+    lastDueOn: rows.at(-1)?.dueOn ?? null,
+    interest: money(
+      rows.reduce((sum, r) => sum + r.interest.amountMinor, 0),
+      balance.currency,
+    ),
+  };
+}
+
+/**
+ * S11: an extra payment goes 100 % to principal. Reduce term keeps the payment (it ends sooner);
+ * reduce payment keeps the number of payments (each one is smaller).
+ */
+export function extraPaymentOptions(
+  balance: Money,
+  terms: Pick<LoanTerms, 'annualRate' | 'vatRate' | 'payment'>,
+  extra: Money,
+  firstDueOn: LocalDate,
+): { before: LoanOutlook; reduceTerm: LoanOutlook; reducePayment: LoanOutlook } {
+  if (extra.amountMinor <= 0 || extra.amountMinor > balance.amountMinor) {
+    throw new DomainError('invalid_amount', 'An extra payment is more than 0, up to what is owed');
+  }
+  const before = loanOutlook(balance, terms, firstDueOn);
+  const rest = subtract(balance, extra);
+  const reduceTerm = loanOutlook(rest, terms, firstDueOn);
+  const reducePayment =
+    rest.amountMinor === 0
+      ? reduceTerm
+      : loanOutlook(
+          rest,
+          {
+            ...terms,
+            payment: fixedPayment(rest, terms.annualRate, terms.vatRate, before.count),
+          },
+          firstDueOn,
+        );
+  return { before, reduceTerm, reducePayment };
+}

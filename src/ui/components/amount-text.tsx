@@ -23,6 +23,8 @@ type AmountTextProps = {
   colored?: boolean;
   /** Where the currency code goes: beside the amount (Net balance) or under it (day list rows). */
   code?: 'none' | 'after' | 'below';
+  /** Overrides the sign color: a loan's remaining principal is red though shown positive. */
+  tone?: 'income' | 'expense';
   testID?: string;
 };
 
@@ -36,19 +38,22 @@ export function AmountText({
   sign = 'exceptZero',
   colored = true,
   code = 'none',
+  tone,
   testID,
 }: AmountTextProps) {
   const { colors } = useTheme();
   const { t, language } = useT();
   const hidden = useHideAmounts((s) => s.hidden);
 
-  const color = !colored
-    ? colors.textPrimary
-    : value.amountMinor > 0
-      ? colors.income
-      : value.amountMinor < 0
-        ? colors.expense
-        : colors.textPrimary;
+  const color = tone
+    ? colors[tone]
+    : !colored
+      ? colors.textPrimary
+      : value.amountMinor > 0
+        ? colors.income
+        : value.amountMinor < 0
+          ? colors.expense
+          : colors.textPrimary;
   const codeColor = size === 'hero' ? colors.textSecondary : colors.textTertiary;
 
   return (

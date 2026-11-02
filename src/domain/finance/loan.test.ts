@@ -1,7 +1,13 @@
 import { mxn } from '@/testing/fixtures';
 
 import { localDate } from '../time';
-import { amortization, fixedPayment, paymentSplit, paymentsNeeded } from './loan';
+import {
+  amortization,
+  extraPaymentOptions,
+  fixedPayment,
+  paymentSplit,
+  paymentsNeeded,
+} from './loan';
 
 // Golden numbers (CLAUDE.md, Notion Build plan): 300,000 · 12.5 % + 16 % VAT · 60 months.
 const terms = { annualRate: '0.125', vatRate: '0.16', payment: mxn('7058.48') };
@@ -45,6 +51,27 @@ describe('loan math (French method, VAT on interest)', () => {
   test('a payment that does not cover the interest is refused', () => {
     expect(() => paymentSplit(mxn(300000), { ...terms, payment: mxn(3000) })).toThrow(
       expect.objectContaining({ code: 'invalid_loan' }),
+    );
+  });
+
+  test('S11: 20,000 extra on 300,000 · reduce term ends sooner, reduce payment pays less', () => {
+    const options = extraPaymentOptions(mxn(300000), terms, mxn(20000), localDate('2026-11-15'));
+    expect(options.before).toMatchObject({ count: 60, lastDueOn: '2031-10-15' });
+    expect(options.reduceTerm).toMatchObject({ payment: mxn('7058.48'), count: 55 });
+    expect(options.reducePayment.count).toBe(60);
+    expect(options.reducePayment.payment).toEqual(fixedPayment(mxn(280000), '0.125', '0.16', 60));
+    // Both save interest; ending sooner saves more.
+    const saved = (o: { interest: { amountMinor: number } }) =>
+      options.before.interest.amountMinor - o.interest.amountMinor;
+    expect(saved(options.reducePayment)).toBeGreaterThan(0);
+    expect(saved(options.reduceTerm)).toBeGreaterThan(saved(options.reducePayment));
+  });
+
+  test('S11: paying everything left ends the loan; more than that is refused', () => {
+    const options = extraPaymentOptions(mxn(5000), terms, mxn(5000), localDate('2026-11-15'));
+    expect(options.reduceTerm).toMatchObject({ count: 0, lastDueOn: null, interest: mxn(0) });
+    expect(() => extraPaymentOptions(mxn(5000), terms, mxn(5001), localDate('2026-11-15'))).toThrow(
+      expect.objectContaining({ code: 'invalid_amount' }),
     );
   });
 });

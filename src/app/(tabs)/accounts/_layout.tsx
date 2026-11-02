@@ -20,6 +20,7 @@ export default function AccountsLayout() {
       <Stack.Screen name="[id]" options={{ title: '' }} />
       <Stack.Screen name="statement" options={{ title: '' }} />
       <Stack.Screen name="msi" options={{ title: '' }} />
+      <Stack.Screen name="amortization" options={{ title: '' }} />
     </Stack>
   );
 }

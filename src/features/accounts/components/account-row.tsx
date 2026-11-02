@@ -49,7 +49,8 @@ export function AccountRow({ row, onPress, onMove }: AccountRowProps) {
     ? loan.owed.amountMinor <= 0
       ? t('loans.paidOff')
       : loan.next
-        ? loan.terms.totalPayments
+        ? // "of 60" only while the plan still adds up to the total (an extra payment shortens it).
+          loan.terms.totalPayments && loan.paid + loan.left === loan.terms.totalPayments
           ? t('loans.row', {
               left: loan.left,
               total: loan.terms.totalPayments,

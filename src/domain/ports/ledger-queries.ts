@@ -109,6 +109,8 @@ export type LoanView = {
   readonly owed: Money;
   /** Its payments in Runa (posted, skipped and scheduled), oldest first. */
   readonly payments: DayEntry[];
+  /** Extra payments to principal (S11), outside the series, oldest first. */
+  readonly extras: DayEntry[];
   /** Payments still scheduled. */
   readonly left: number;
   /** Payments made: before Runa plus posted in Runa. */

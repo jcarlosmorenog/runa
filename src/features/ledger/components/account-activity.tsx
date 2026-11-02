@@ -35,7 +35,7 @@ function matches(entry: DayEntry, needle: string) {
 }
 
 /**
- * Flow 5 C: an account's Upcoming (scheduled) entries, then its activity by day with search and
+ * Flow 5 C: an account's Upcoming (the next of each series and one-off scheduled entries), then its activity by day with search and
  * an All · In · Out filter. Rows behave as on the Ledger (tap to edit, long press, swipe to delete).
  */
 export function AccountActivity({ accountId }: { accountId: string }) {
@@ -49,7 +49,15 @@ export function AccountActivity({ accountId }: { accountId: string }) {
   if (!entries) return null;
 
   const today = services.calendar.today();
-  const upcoming = entries.filter((e) => e.status === 'scheduled').reverse();
+  const scheduled = entries.filter((e) => e.status === 'scheduled').reverse();
+  // Only the next one of each series (a loan has dozens); the count says how many in all.
+  const series = new Set<string>();
+  const upcoming = scheduled.filter((e) => {
+    if (!e.scheduleId) return true;
+    if (series.has(e.scheduleId)) return false;
+    series.add(e.scheduleId);
+    return true;
+  });
   const needle = query.trim().toLocaleLowerCase();
   const searching = needle.length > 0 || direction !== 'all';
   const shown = entries.filter(
@@ -95,7 +103,7 @@ export function AccountActivity({ accountId }: { accountId: string }) {
         <Surface padded={false}>
           <Header
             title={t('accounts.upcoming')}
-            count={t('accounts.scheduled', { count: upcoming.length })}
+            count={t('accounts.scheduled', { count: scheduled.length })}
           />
           {rows(upcoming)}
         </Surface>

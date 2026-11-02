@@ -1,8 +1,7 @@
 import { ActionSheetIOS, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
-import { type LocalDate, dateParts, localDate } from '@/domain/time';
 import { ACCOUNT_FORM_CURRENCIES } from '@/shared/account-form';
-import { formatAmount, formatDay, formatDayMonth } from '@/shared/format';
+import { dateOfDay, dayOfDate, formatAmount, formatDay, formatDayMonth } from '@/shared/format';
 import { useT } from '@/shared/i18n';
 import {
   AmountInput,
@@ -187,9 +186,9 @@ export function LoanFormSheet({ nameError, onCancel, onSubmit }: LoanFormSheetPr
           <DetailRow icon="calendar-range" label={t('loans.nextPayment')}>
             <DateTimeField
               mode="date"
-              value={toDate(form.nextPaymentOn)}
+              value={dateOfDay(form.nextPaymentOn)}
               label={t('loans.nextPayment')}
-              onChange={(value) => set.nextPaymentOn(localDateOf(value))}
+              onChange={(value) => set.nextPaymentOn(dayOfDate(value))}
               testID="loan-next"
             />
           </DetailRow>
@@ -243,17 +242,6 @@ export function LoanFormSheet({ nameError, onCancel, onSubmit }: LoanFormSheetPr
       <KeyboardDoneBar label={t('pickers.done')} />
     </>
   );
-}
-
-function toDate(day: LocalDate): Date {
-  const { year, month, day: date } = dateParts(day);
-  return new Date(year, month - 1, date, 12);
-}
-
-/** A native picker's Date (phone time zone) as the day it shows. */
-function localDateOf(value: Date): LocalDate {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return localDate(`${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}`);
 }
 
 const styles = StyleSheet.create({

@@ -32,12 +32,15 @@ export {
 } from './net-worth';
 export {
   type AmortizationRow,
+  type LoanOutlook,
   type LoanSplit,
   type LoanTerms,
   INTEREST_VAT_RATE,
   amortization,
   assertLoanTerms,
+  extraPaymentOptions,
   fixedPayment,
+  loanOutlook,
   paymentSplit,
   paymentsNeeded,
 } from './loan';

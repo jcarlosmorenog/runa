@@ -218,7 +218,10 @@ function adjustmentRow(entry: DayEntry, t: Translate) {
 
 function moveRow(entry: DayEntry, t: Translate) {
   const loan = entry.kind === 'loan_payment';
-  const labelName = entry.category?.name ?? t(loan ? 'loans.payment' : 'ledger.transfer');
+  // A loan payment outside the series is an extra payment to principal (S11).
+  const labelName =
+    entry.category?.name ??
+    t(loan ? (entry.scheduleId ? 'loans.payment' : 'loans.extraPayment') : 'ledger.transfer');
   const to = entry.toAccount?.name ?? '';
   const exchange =
     entry.sent && entry.fxRate

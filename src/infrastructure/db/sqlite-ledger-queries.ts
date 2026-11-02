@@ -157,11 +157,38 @@ export class SqliteLedgerQueries implements LedgerQueries {
           )
         : [];
       const scheduled = payments.filter((p) => p.status === 'scheduled');
+      // Extra payments (S11): loan payments outside the series, all to principal.
+      const extraIds = this.db
+        .selectDistinct({ id: postings.transactionId })
+        .from(postings)
+        .where(eq(postings.accountId, accountId))
+        .all()
+        .map((r) => r.id);
+      const extras =
+        extraIds.length === 0
+          ? []
+          : this.toEntries(
+              this.db
+                .select()
+                .from(transactions)
+                .where(
+                  and(
+                    inArray(transactions.id, extraIds),
+                    eq(transactions.kind, 'loan_payment'),
+                    isNull(transactions.scheduleId),
+                    isNull(transactions.deletedAt),
+                    inArray(transactions.status, COUNTED),
+                  ),
+                )
+                .orderBy(asc(transactions.occurredOn), asc(transactions.occurredAt))
+                .all(),
+            );
       return {
         account,
         terms: account.loanTerms,
         owed,
         payments,
+        extras,
         left: scheduled.length,
         paid:
           account.loanTerms.paymentsBefore +

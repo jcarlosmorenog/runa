@@ -110,6 +110,7 @@ import Sparkles from 'lucide-react-native/icons/sparkles';
 import Star from 'lucide-react-native/icons/star';
 import Stethoscope from 'lucide-react-native/icons/stethoscope';
 import Store from 'lucide-react-native/icons/store';
+import Table from 'lucide-react-native/icons/table';
 import Tag from 'lucide-react-native/icons/tag';
 import TagX from 'lucide-react-native/icons/tag-x';
 import TextAlignStart from 'lucide-react-native/icons/text-align-start';
@@ -242,6 +243,7 @@ export const icons = {
   star: Star,
   stethoscope: Stethoscope,
   store: Store,
+  table: Table,
   tag: Tag,
   'tag-x': TagX,
   'text-align-start': TextAlignStart,

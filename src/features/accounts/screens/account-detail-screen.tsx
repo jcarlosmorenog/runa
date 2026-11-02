@@ -20,6 +20,7 @@ import {
 } from '@/ui';
 
 import { CardSummary } from '../components/card-summary';
+import { LoanSummary } from '../components/loan-summary';
 import { useAccountActions } from '../hooks/use-account-actions';
 
 type AccountDetailScreenProps = {
@@ -40,6 +41,7 @@ export function AccountDetailScreen({ accountId, activity }: AccountDetailScreen
   const rate = useObservable(services.ledger.referenceRate(code, BASE_CURRENCY));
   const actions = useAccountActions(detail);
   const card = useObservable(services.ledger.cardStatus(accountId, today));
+  const loan = useObservable(services.ledger.loan(accountId));
   if (!detail) return <View style={{ flex: 1, backgroundColor: colors.screenBg }} />;
 
   const { account, balance } = detail;
@@ -47,20 +49,36 @@ export function AccountDetailScreen({ accountId, activity }: AccountDetailScreen
   const oriented = foreign && rate ? orientRate(rate, account.currency) : null;
   const subtitle = `${t(`pickers.accountType.${account.type}`)} · ${account.currency}`;
 
-  const menuItems = [
-    ...(actions.canEdit ? [{ label: t('accounts.menuEdit'), run: actions.edit }] : []),
-    { label: t('accounts.menuAdjust'), run: actions.adjust },
-    actions.hasEntries
-      ? { label: t('accounts.menuArchive'), run: actions.archive, destructive: true }
-      : { label: t('accounts.menuDelete'), run: actions.remove, destructive: true },
-  ];
+  const menuItems = loan ? loanMenu() : accountMenu();
+  function accountMenu() {
+    return [
+      ...(actions.canEdit ? [{ label: t('accounts.menuEdit'), run: actions.edit }] : []),
+      { label: t('accounts.menuAdjust'), run: actions.adjust },
+      actions.hasEntries
+        ? { label: t('accounts.menuArchive'), run: actions.archive, destructive: true }
+        : { label: t('accounts.menuDelete'), run: actions.remove, destructive: true },
+    ];
+  }
+  // Flow 5 E: Edit terms while something is owed; Archive only at 0; Delete before any payment.
+  function loanMenu() {
+    const paidOff = loan!.owed.amountMinor <= 0;
+    const paymentsMade = loan!.paid > loan!.terms.paymentsBefore || loan!.extras.length > 0;
+    return [
+      ...(paidOff ? [] : [{ label: t('loans.menuEditTerms'), run: actions.editTerms }]),
+      ...(paidOff
+        ? [{ label: t('accounts.menuArchive'), run: actions.archive, destructive: true }]
+        : paymentsMade
+          ? []
+          : [{ label: t('loans.menuDelete'), run: actions.removeLoan, destructive: true }]),
+    ];
+  }
   const showMenu = () => {
     const options = [...menuItems.map((m) => m.label), t('edit.cancel')];
     ActionSheetIOS.showActionSheetWithOptions(
       {
         options,
         cancelButtonIndex: options.length - 1,
-        destructiveButtonIndex: menuItems.length - 1,
+        destructiveButtonIndex: menuItems.at(-1)?.destructive ? menuItems.length - 1 : undefined,
       },
       (index) => menuItems[index]?.run(),
     );
@@ -89,7 +107,9 @@ export function AccountDetailScreen({ accountId, activity }: AccountDetailScreen
         keyboardDismissMode="on-drag"
         testID="account-detail"
       >
-        {card ? (
+        {loan ? (
+          <LoanSummary view={loan} today={today} onArchive={actions.archive} />
+        ) : card ? (
           <CardSummary account={account} status={card} />
         ) : (
           <>

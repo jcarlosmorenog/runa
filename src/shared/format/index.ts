@@ -1,5 +1,7 @@
 export { amountInputText, parseAmountInput, sanitizeAmountInput } from './amount-input';
 export {
+  dateOfDay,
+  dayOfDate,
   formatDay,
   formatDayMonth,
   formatDayRange,
@@ -9,3 +11,4 @@ export {
   formatWeekday,
 } from './date';
 export { type AmountSign, MINUS, formatAmount, formatWholeAmount, spokenAmount } from './money';
+export { formatRatePercent } from './percent';

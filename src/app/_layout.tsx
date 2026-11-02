@@ -77,6 +77,24 @@ export default function RootLayout() {
                   }}
                 />
                 <Stack.Screen
+                  name="account/extra-payment"
+                  options={{
+                    ...sheet,
+                    headerShown: false,
+                    sheetAllowedDetents: [0.75, 1],
+                    contentStyle: { backgroundColor: colors.surface },
+                  }}
+                />
+                <Stack.Screen
+                  name="account/loan-terms"
+                  options={{
+                    ...sheet,
+                    headerShown: false,
+                    sheetAllowedDetents: [0.6, 1],
+                    contentStyle: { backgroundColor: colors.surface },
+                  }}
+                />
+                <Stack.Screen
                   name="account/statement-amount"
                   options={{
                     ...sheet,
