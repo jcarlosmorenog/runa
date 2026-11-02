@@ -26,6 +26,12 @@ export function useAccountActions(detail: AccountDetail | null | undefined) {
 
   const edit = () => router.push({ pathname: '/account/edit', params: { id } });
   const adjust = () => router.push({ pathname: '/account/adjust', params: { id } });
+  /** Flow 5 G: the sale goes and the asset is open again. */
+  async function undoSale(saleId: string) {
+    await services.undoAssetSale({ id: saleId, accountId: id });
+    toast.show({ message: t('assets.saleUndone', { name }), icon: 'rotate-ccw' });
+  }
+
   /** Flow 5 F: Add money / Withdraw on an investment. */
   const moveMoney = (mode: 'add' | 'withdraw') =>
     router.push({ pathname: '/account/move', params: { id, mode } });
@@ -92,6 +98,7 @@ export function useAccountActions(detail: AccountDetail | null | undefined) {
     edit,
     adjust,
     moveMoney,
+    undoSale,
     archive,
     remove,
     editTerms,

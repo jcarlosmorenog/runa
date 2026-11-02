@@ -4,6 +4,7 @@ import type { Category, CategoryType } from '../categories/category';
 import type { CardStatus } from '../finance/card-statement';
 import type { NetWorth } from '../finance/net-worth';
 import type { DatedRate } from '../finance/rates';
+import type { ValueChange } from '../finance/value-history';
 import type { DayEntry } from '../ledger/day-entry';
 import type { Holding } from '../ledger/investment';
 import type { Transaction } from '../ledger/transaction';
@@ -68,6 +69,8 @@ export interface LedgerQueries {
   loan(accountId: string): Query<LoanView | null>;
   /** An investment's value, holdings, cash, gain since cost and revaluations (Flow 5 F). */
   investment(accountId: string): Query<InvestmentView | null>;
+  /** Flow 5 G: an asset's value, history and sale, archived or not; null for other accounts. */
+  asset(accountId: string): Query<AssetView | null>;
   /** Every live series with its occurrences, oldest first (Settings → Recurring, Flow 4 F). */
   allSeries(): Query<SeriesView[]>;
   monthToDate(day: LocalDate): Query<MonthToDate>;
@@ -145,6 +148,23 @@ export type InvestmentView = {
     valueAfter: Money;
     difference: Money;
   }[];
+};
+
+/** Flow 5 G · What is it worth (my estimate)? */
+export type AssetView = {
+  readonly account: Account;
+  readonly value: Money;
+  readonly lastRevaluedOn: LocalDate | null;
+  /** Newest first: how it started (opening or purchase), its revaluations and its sale. */
+  readonly history: ValueChange[];
+  /** Sold / closed: the day, what came in and where (null when nothing did), the difference. */
+  readonly sale: {
+    readonly id: string;
+    readonly occurredOn: LocalDate;
+    readonly received: Money;
+    readonly into: Pick<Account, 'id' | 'name'> | null;
+    readonly difference: Money;
+  } | null;
 };
 
 export type SeriesView = { readonly schedule: Schedule; readonly entries: DayEntry[] };

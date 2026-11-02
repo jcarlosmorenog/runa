@@ -2,6 +2,7 @@ import { assertBalanced } from '../invariants';
 import type { TransactionDraft, TransactionKind } from '../transaction';
 import { buildAdjustment } from './adjustment';
 import { buildAssetPurchase } from './asset-purchase';
+import { buildAssetSale } from './asset-sale';
 import { buildCardPayment } from './card-payment';
 import { buildExchange } from './exchange';
 import { buildExpense } from './expense';
@@ -24,6 +25,7 @@ const BUILDERS = {
   adjustment: buildAdjustment,
   loan_payment: buildLoanPayment,
   asset_purchase: buildAssetPurchase,
+  asset_sale: buildAssetSale,
   investment_buy: buildInvestmentBuy,
   investment_sell: buildInvestmentSell,
   revaluation: buildRevaluation,

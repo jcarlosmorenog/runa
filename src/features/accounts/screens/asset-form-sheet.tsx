@@ -1,0 +1,182 @@
+import { router } from 'expo-router';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+
+import { ASSET_KIND_ICON, type AssetDraft } from '@/application/assets';
+import { ACCOUNT_FORM_CURRENCIES } from '@/shared/account-form';
+import { dateOfDay, dayOfDate } from '@/shared/format';
+import { useT } from '@/shared/i18n';
+import {
+  AmountInput,
+  Button,
+  CategoryIcon,
+  ColorSwatches,
+  DateTimeField,
+  DetailRow,
+  FieldError,
+  FormField,
+  HeaderButton,
+  KeyboardDoneBar,
+  LinkButton,
+  SegmentedControl,
+  TextField,
+  radius,
+  spacing,
+  typography,
+  useTheme,
+} from '@/ui';
+
+import { type AssetFormKind, useAssetForm } from '../hooks/use-asset-form';
+
+type AssetFormSheetProps = {
+  nameError: string | null;
+  onCancel: () => void;
+  onSubmit: (draft: AssetDraft) => void;
+};
+
+const KINDS: readonly AssetFormKind[] = ['vehicle', 'real_estate', 'other'];
+
+/** Flow 5 B · Asset: kind, your estimate, and what it cost (optional). */
+export function AssetFormSheet({ nameError, onCancel, onSubmit }: AssetFormSheetProps) {
+  const { colors } = useTheme();
+  const { t } = useT();
+  const form = useAssetForm();
+  const { values: v, set } = form;
+
+  function save() {
+    const draft = form.draft();
+    if (draft) onSubmit(draft);
+  }
+
+  return (
+    <>
+      <View style={[styles.header, { backgroundColor: colors.surface }]}>
+        <HeaderButton label={t('edit.cancel')} onPress={onCancel} testID="asset-cancel" />
+        <Text
+          accessibilityRole="header"
+          style={[typography.headline, { color: colors.textPrimary }]}
+        >
+          {t('assets.title')}
+        </Text>
+        <HeaderButton
+          label={t('accountForm.add')}
+          bold
+          disabled={!form.canAdd}
+          onPress={save}
+          testID="asset-save"
+        />
+      </View>
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        style={{ backgroundColor: colors.surface }}
+        contentContainerStyle={styles.content}
+        testID="asset-form"
+      >
+        <FormField label={t('accountForm.name')} flex={0}>
+          <TextField
+            value={v.name}
+            onChangeText={set.name}
+            placeholder="Mazda CX-5"
+            maxLength={40}
+            testID="asset-name"
+          />
+        </FormField>
+        {nameError && <FieldError text={nameError} testID="asset-name-error" />}
+        <FormField label={t('assets.kind')} flex={0}>
+          <SegmentedControl
+            options={KINDS.map((kind) => ({ value: kind, label: t(`assets.kind_${kind}`) }))}
+            value={v.kind}
+            onChange={set.kind}
+            testID="asset-kind"
+          />
+        </FormField>
+        <FormField label={t('accountForm.currency')} flex={0}>
+          <SegmentedControl
+            options={ACCOUNT_FORM_CURRENCIES.map((code) => ({ value: code, label: code }))}
+            value={v.currency}
+            onChange={set.currency}
+            testID="asset-currency"
+          />
+        </FormField>
+        <FormField label={t('assets.currentValue')} hint={t('assets.yourEstimate')} flex={0}>
+          <AmountInput
+            value={v.valueText}
+            onChangeText={set.valueText}
+            currency={v.currency}
+            accessibilityLabel={t('assets.currentValue')}
+            testID="asset-value-input"
+          />
+          <Text style={[typography.subhead, { color: colors.textSecondary }]}>
+            {t('accountForm.notIncome')}
+          </Text>
+        </FormField>
+        {form.errors.value && <FieldError text={t('assets.valueRequired')} />}
+        <FormField label={t('assets.purchasePrice')} hint={t('accountForm.optional')} flex={0}>
+          <AmountInput
+            value={v.priceText}
+            onChangeText={set.priceText}
+            currency={v.currency}
+            compact
+            accessibilityLabel={t('assets.purchasePrice')}
+            testID="asset-price"
+          />
+        </FormField>
+        {form.hasPrice && (
+          <View style={[styles.card, { backgroundColor: colors.fieldBg }]}>
+            <DetailRow icon="calendar-range" label={t('assets.acquiredOn')}>
+              <DateTimeField
+                mode="date"
+                value={dateOfDay(v.acquiredOn)}
+                label={t('assets.acquiredOn')}
+                onChange={(value) => set.acquiredOn(dayOfDate(value))}
+                testID="asset-acquired"
+              />
+            </DetailRow>
+          </View>
+        )}
+        <FormField label={t('accountForm.iconColor')} flex={0}>
+          <View style={styles.look}>
+            <CategoryIcon icon={ASSET_KIND_ICON[v.kind]} color={v.color} />
+            <View style={styles.flex}>
+              <ColorSwatches value={v.color} onChange={set.color} />
+            </View>
+          </View>
+        </FormField>
+        <LinkButton
+          icon="arrow-right"
+          label={t('assets.boughtNow')}
+          onPress={() => router.replace('/asset-purchase')}
+          testID="asset-purchase-link"
+        />
+        <Button label={t('assets.add')} icon="plus" onPress={save} testID="asset-add" />
+      </ScrollView>
+      <KeyboardDoneBar label={t('pickers.done')} testID="keyboard-done-sheet" />
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    minHeight: 56,
+    paddingHorizontal: spacing.gutter,
+  },
+  content: {
+    gap: spacing.xl + 4,
+    padding: spacing.gutter + 4,
+    paddingBottom: 48,
+  },
+  card: {
+    borderRadius: radius.field,
+  },
+  look: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.lg,
+  },
+  flex: {
+    flex: 1,
+  },
+});

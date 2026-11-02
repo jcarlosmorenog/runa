@@ -175,6 +175,7 @@ export function EntryRow({
 /** Title, route, icon and spoken label of a row, whatever its kind (shared with the Review list). */
 export function rowParts(entry: DayEntry, t: Translate) {
   if (entry.kind === 'asset_purchase') return purchaseRow(entry, t);
+  if (entry.kind === 'asset_sale') return saleRow(entry, t);
   if (entry.kind === 'investment_buy' || entry.kind === 'investment_sell') {
     return tradeRow(entry, t);
   }
@@ -296,6 +297,21 @@ function purchaseRow(entry: DayEntry, t: Translate) {
     leading: <CategoryIcon icon={asset?.icon ?? 'gem'} color={asset?.color ?? 'gray'} />,
     a11y: (amount: string) =>
       t('ledger.moveA11y', { type: t('purchase.title'), from, to: asset?.name ?? '', amount }),
+  };
+}
+
+/** Flow 5 G: "Sold Mazda CX-5 · Mazda CX-5 → BBVA Débito", or closed with nothing back. */
+function saleRow(entry: DayEntry, t: Translate) {
+  const asset = entry.account;
+  const title = entry.description || t('assets.soldTitle', { name: asset.name });
+  const route = entry.toAccount
+    ? `${asset.name} → ${entry.toAccount.name}`
+    : t('ledger.notInNetBalance');
+  return {
+    title,
+    route,
+    leading: <CategoryIcon icon={asset.icon ?? 'gem'} color={asset.color ?? 'gray'} />,
+    a11y: (amount: string) => t('ledger.rowA11y', { type: title, details: route, amount }),
   };
 }
 

@@ -72,3 +72,4 @@ export {
   soldCost,
   tradeRevaluation,
 } from './holdings';
+export { type ValueChange, valueHistory } from './value-history';

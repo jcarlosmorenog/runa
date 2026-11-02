@@ -28,9 +28,10 @@ import {
   monthTotals,
   netWorth,
   ratesOn,
+  valueHistory,
 } from '@/domain/finance';
 import { type CurrencyCode, currency, money } from '@/domain/money';
-import { type DayEntry, toDayEntry } from '@/domain/ledger';
+import { type DayEntry, type Transaction, toDayEntry } from '@/domain/ledger';
 import type {
   AccountBalance,
   AccountDetail,
@@ -39,6 +40,7 @@ import type {
   LedgerQueries,
   MonthToDate,
   Query,
+  AssetView,
   InvestmentView,
   LoanView,
   ReferenceRate,
@@ -69,11 +71,19 @@ const DAY_LIST_KINDS = [
   'asset_purchase',
   'investment_buy',
   'investment_sell',
+  'asset_sale',
 ] as const;
 /** An account's activity (Flow 5 C): the day-list kinds plus balance adjustments. */
 const ACCOUNT_LIST_KINDS = [...DAY_LIST_KINDS, 'adjustment', 'revaluation'] as const;
 /** Real money in and out of an account; opening balances and adjustments aren't flows. */
 const ACCOUNT_FLOW_KINDS = DAY_LIST_KINDS;
+/** An asset's value history (Flow 5 G): how it started, its revaluations, its sale. */
+const ASSET_HISTORY_KINDS = new Set([
+  'opening_balance',
+  'asset_purchase',
+  'revaluation',
+  'asset_sale',
+]);
 const localDateOrNull = (day: string | undefined) => (day ? localDate(day) : null);
 /** Kinds quick add records: the last used account comes from these. */
 const QUICK_ADD_KINDS = ['expense', 'income'] as const;
@@ -209,6 +219,56 @@ export class SqliteLedgerQueries implements LedgerQueries {
     });
   }
 
+  /** The account's posted (cleared or pending) transactions in date order, with their legs. */
+  private postedTransactions(accountId: string): Transaction[] {
+    const ids = this.db
+      .selectDistinct({ id: postings.transactionId })
+      .from(postings)
+      .where(eq(postings.accountId, accountId))
+      .all()
+      .map((r) => r.id);
+    const rows =
+      ids.length === 0
+        ? []
+        : this.db
+            .select()
+            .from(transactions)
+            .where(
+              and(
+                inArray(transactions.id, ids),
+                isNull(transactions.deletedAt),
+                inArray(transactions.status, COUNTED),
+              ),
+            )
+            .orderBy(
+              asc(transactions.occurredOn),
+              asc(transactions.occurredAt),
+              asc(transactions.seq),
+            )
+            .all();
+    const legs =
+      rows.length === 0
+        ? []
+        : this.db
+            .select()
+            .from(postings)
+            .where(
+              inArray(
+                postings.transactionId,
+                rows.map((r) => r.id),
+              ),
+            )
+            .orderBy(asc(postings.line))
+            .all();
+    const txs = rows.map((r) =>
+      toTransaction(
+        r,
+        legs.filter((l) => l.transactionId === r.id),
+      ),
+    );
+    return txs;
+  }
+
   investment(accountId: string): Query<InvestmentView | null> {
     return this.live(`investment:${accountId}`, () => {
       const row = this.db
@@ -219,75 +279,22 @@ export class SqliteLedgerQueries implements LedgerQueries {
       const account = row ? withCardTerms(this.db, [row])[0]! : null;
       if (!account?.investmentTerms) return null;
       const code = account.currency;
-      const ids = this.db
-        .selectDistinct({ id: postings.transactionId })
-        .from(postings)
-        .where(eq(postings.accountId, accountId))
-        .all()
-        .map((r) => r.id);
-      const rows =
-        ids.length === 0
-          ? []
-          : this.db
-              .select()
-              .from(transactions)
-              .where(
-                and(
-                  inArray(transactions.id, ids),
-                  isNull(transactions.deletedAt),
-                  inArray(transactions.status, COUNTED),
-                ),
-              )
-              .orderBy(
-                asc(transactions.occurredOn),
-                asc(transactions.occurredAt),
-                asc(transactions.seq),
-              )
-              .all();
-      const legs =
-        rows.length === 0
-          ? []
-          : this.db
-              .select()
-              .from(postings)
-              .where(
-                inArray(
-                  postings.transactionId,
-                  rows.map((r) => r.id),
-                ),
-              )
-              .orderBy(asc(postings.line))
-              .all();
-      const txs = rows.map((r) =>
-        toTransaction(
-          r,
-          legs.filter((l) => l.transactionId === r.id),
-        ),
-      );
+      const txs = this.postedTransactions(accountId);
       const value = money(this.accountTotals(accountId).get(accountId) ?? 0, code);
       const held = holdingsOf(txs);
       const summary = investmentSummary(value, held);
 
-      // Revaluations: the account's unrealized legs; each with the balance after it.
-      let running = 0;
-      let revalued = 0;
-      const revaluations: InvestmentView['revaluations'] = [];
-      for (const t of txs) {
-        const mine = t.postings.filter((p) => p.ref.type === 'account' && p.ref.id === accountId);
-        running += mine.reduce((sum, p) => sum + p.amount.amountMinor, 0);
-        const unrealized = t.postings
-          .filter((p) => p.ref.type === 'system' && p.ref.account === 'unrealized_gain_loss')
-          .reduce((sum, p) => sum - p.amount.amountMinor, 0);
-        revalued += unrealized;
-        if (t.kind === 'revaluation') {
-          revaluations.unshift({
-            id: t.id,
-            occurredOn: t.occurredOn,
-            valueAfter: money(running, code),
-            difference: money(unrealized, code),
-          });
-        }
-      }
+      // Revaluations: each with the value after it; `revalued` = all their Unrealized G/L legs.
+      const history = valueHistory(txs, accountId, code);
+      const revalued = history.revalued.amountMinor;
+      const revaluations: InvestmentView['revaluations'] = history.changes
+        .filter((c) => c.kind === 'revaluation')
+        .map(({ id, occurredOn, valueAfter, difference }) => ({
+          id,
+          occurredOn,
+          valueAfter,
+          difference,
+        }));
       const holdingsMode = account.investmentTerms.trackBy === 'holdings';
       const gain = holdingsMode ? summary.gain : money(revalued, code);
       const cost = holdingsMode ? summary.costMinor : value.amountMinor - revalued;
@@ -304,6 +311,53 @@ export class SqliteLedgerQueries implements LedgerQueries {
         gainShare: cost > 0 ? gain.amountMinor / cost : null,
         lastRevaluedOn: revaluations[0]?.occurredOn ?? null,
         revaluations,
+      };
+    });
+  }
+
+  asset(accountId: string): Query<AssetView | null> {
+    return this.live(`asset:${accountId}`, () => {
+      const row = this.db
+        .select()
+        .from(accounts)
+        .where(and(eq(accounts.id, accountId), isNull(accounts.deletedAt)))
+        .get();
+      const account = row ? withCardTerms(this.db, [row])[0]! : null;
+      if (!account?.assetTerms) return null;
+      const code = account.currency;
+      const txs = this.postedTransactions(accountId);
+      const { changes } = valueHistory(txs, accountId, code);
+      const history = changes.filter((c) => ASSET_HISTORY_KINDS.has(c.kind));
+      const sold = txs.findLast((t) => t.kind === 'asset_sale');
+      const intoLeg = sold?.postings.find(
+        (p) => p.ref.type === 'account' && p.ref.id !== accountId,
+      );
+      const intoId = intoLeg?.ref.type === 'account' ? intoLeg.ref.id : null;
+      const into = intoId
+        ? (this.db
+            .select({ id: accounts.id, name: accounts.name })
+            .from(accounts)
+            .where(eq(accounts.id, intoId))
+            .get() ?? null)
+        : null;
+      return {
+        account,
+        value: money(this.accountTotals(accountId).get(accountId) ?? 0, code),
+        lastRevaluedOn: history.find((c) => c.kind === 'revaluation')?.occurredOn ?? null,
+        history,
+        sale: sold
+          ? {
+              id: sold.id,
+              occurredOn: sold.occurredOn,
+              received: intoLeg?.amount ?? money(0, code),
+              into,
+              difference: money(
+                (intoLeg?.amount.amountMinor ?? 0) +
+                  (changes.find((c) => c.id === sold.id)?.difference.amountMinor ?? 0),
+                code,
+              ),
+            }
+          : null,
       };
     });
   }

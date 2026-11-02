@@ -27,6 +27,7 @@ export { Notice } from './components/notice';
 export { PickerField } from './components/picker-field';
 export { PlaceholderScreen } from './components/placeholder-screen';
 export { RatePill } from './components/rate-pill';
+export { StepChart } from './components/step-chart';
 export { ReorderableList } from './components/reorderable-list';
 export { RoundIconButton } from './components/round-icon-button';
 export { SectionLabel } from './components/section-label';

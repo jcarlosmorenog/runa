@@ -5,6 +5,7 @@ export type { ExchangeInput } from './builders/exchange';
 export type { ExpenseInput } from './builders/expense';
 export type { Fee } from './builders/fee';
 export type { IncomeInput } from './builders/income';
+export type { AssetSaleInput } from './builders/asset-sale';
 export type { InvestmentBuyInput } from './builders/investment-buy';
 export type { InvestmentSellInput } from './builders/investment-sell';
 export type { RevaluationInput } from './builders/revaluation';

@@ -67,8 +67,15 @@ import {
 import {
   type AssetPurchaseDraft,
   type AssetPurchaseReceipt,
+  type AssetDraft,
+  type RevalueAssetInput,
+  type SellAssetInput,
+  createAsset,
   deletePurchase,
   recordAssetPurchase,
+  revalueAsset,
+  sellAsset,
+  undoAssetSale,
   undoAssetPurchase,
   updatePurchase,
 } from '@/application/assets';
@@ -136,6 +143,13 @@ export type Services = {
   updatePurchase(id: string, edit: { occurredOn: LocalDate; description: string }): Promise<void>;
   /** Flow 6 H: the purchase with its asset and loan, while nothing happened on them. */
   deletePurchase(id: string): Promise<void>;
+  /** Flow 5 B · Asset at your estimate. */
+  createAsset(draft: AssetDraft): Promise<void>;
+  /** Flow 5 G · Revalue; null when nothing changed. Undo = deleteEntry. */
+  revalueAsset(input: RevalueAssetInput): Promise<Transaction | null>;
+  /** Flow 5 G · Sell / close: the sale, the asset archived. Undo = undoAssetSale. */
+  sellAsset(input: SellAssetInput): Promise<Transaction>;
+  undoAssetSale(sale: { id: string; accountId: string }): Promise<void>;
   /** Flow 5 B · Investment: holdings (+ cash) or one total value. */
   createInvestment(draft: InvestmentDraft): Promise<void>;
   /** Flow 5 F · Buy (S5). Undo = deleteEntry. */
@@ -233,6 +247,10 @@ export function bindServices(
     undoAssetPurchase: (receipt) => undoAssetPurchase({ ...repos, ids, calendar }, receipt),
     updatePurchase: (id, edit) => updatePurchase({ ...repos, ids, calendar }, id, edit),
     deletePurchase: (id) => deletePurchase({ ...repos, ids, calendar }, id),
+    createAsset: (draft) => createAsset({ ...repos, calendar }, draft),
+    revalueAsset: (input) => revalueAsset({ ...repos, calendar }, input),
+    sellAsset: (input) => sellAsset({ ...repos, calendar }, input),
+    undoAssetSale: (sale) => undoAssetSale({ ...repos, calendar }, sale),
     createInvestment: (draft) => createInvestment({ ...repos, calendar }, draft),
     buyHolding: (input) => buyHolding({ ...repos, calendar }, input),
     sellHolding: (input) => sellHolding({ ...repos, calendar }, input),

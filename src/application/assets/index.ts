@@ -12,3 +12,13 @@ export {
   undoAssetPurchase,
   updatePurchase,
 } from './record-asset-purchase';
+export {
+  type AssetDeps,
+  type AssetDraft,
+  type RevalueAssetInput,
+  type SellAssetInput,
+  createAsset,
+  revalueAsset,
+  sellAsset,
+  undoAssetSale,
+} from './manage-assets';

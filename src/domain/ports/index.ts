@@ -10,6 +10,7 @@ export type {
   CategoryUsage,
   DayEntry,
   InvestmentHolding,
+  AssetView,
   InvestmentView,
   LedgerQueries,
   LoanView,

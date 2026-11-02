@@ -6,6 +6,7 @@ import { useServices } from '@/di';
 import { type AccountDraftKind, accountDraftIcon } from '@/domain/accounts';
 import { DomainError } from '@/domain/errors';
 import { useT } from '@/shared/i18n';
+import { AssetFormSheet } from './asset-form-sheet';
 import { InvestmentFormSheet } from './investment-form-sheet';
 import { LoanFormSheet } from './loan-form-sheet';
 import {
@@ -25,33 +26,36 @@ const KINDS: readonly { kind: AccountDraftKind; color: string }[] = [
   { kind: 'credit_card', color: 'purple' },
 ];
 
-/** Flow 5 B: pick a type, fill one sheet. Assets come from Asset purchase (Flow 6). */
+/** Flow 5 B: pick a type, fill one sheet. A new purchase goes through Asset purchase (Flow 6). */
 export function NewAccountSheet() {
   const { colors } = useTheme();
   const { t } = useT();
   const toast = useToast();
   const services = useServices();
-  const [kind, setKind] = useState<AccountDraftKind | 'loan' | 'investment' | null>(null);
+  const [kind, setKind] = useState<AccountDraftKind | 'loan' | 'investment' | 'asset' | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
+
+  /** Saves one account form; a taken name shows under the field (Flow 5 B validation). */
+  async function submit(name: string, create: () => Promise<void>) {
+    try {
+      await create();
+      router.back();
+      toast.show({ message: t('accounts.added') });
+    } catch (error) {
+      if (error instanceof DomainError && error.code === 'duplicate_name') {
+        setNameError(t('accountForm.nameTaken', { name }));
+        return;
+      }
+      toast.show({ message: t('quickAdd.saveFailed'), icon: 'circle-alert' });
+    }
+  }
 
   if (kind === 'loan') {
     return (
       <LoanFormSheet
         nameError={nameError}
         onCancel={() => router.back()}
-        onSubmit={async (draft) => {
-          try {
-            await services.createLoan(draft);
-            router.back();
-            toast.show({ message: t('accounts.added') });
-          } catch (error) {
-            if (error instanceof DomainError && error.code === 'duplicate_name') {
-              setNameError(t('accountForm.nameTaken', { name: draft.name }));
-              return;
-            }
-            toast.show({ message: t('quickAdd.saveFailed'), icon: 'circle-alert' });
-          }
-        }}
+        onSubmit={(draft) => submit(draft.name, () => services.createLoan(draft))}
       />
     );
   }
@@ -61,19 +65,17 @@ export function NewAccountSheet() {
       <InvestmentFormSheet
         nameError={nameError}
         onCancel={() => router.back()}
-        onSubmit={async (draft) => {
-          try {
-            await services.createInvestment(draft);
-            router.back();
-            toast.show({ message: t('accounts.added') });
-          } catch (error) {
-            if (error instanceof DomainError && error.code === 'duplicate_name') {
-              setNameError(t('accountForm.nameTaken', { name: draft.name }));
-              return;
-            }
-            toast.show({ message: t('quickAdd.saveFailed'), icon: 'circle-alert' });
-          }
-        }}
+        onSubmit={(draft) => submit(draft.name, () => services.createInvestment(draft))}
+      />
+    );
+  }
+
+  if (kind === 'asset') {
+    return (
+      <AssetFormSheet
+        nameError={nameError}
+        onCancel={() => router.back()}
+        onSubmit={(draft) => submit(draft.name, () => services.createAsset(draft))}
       />
     );
   }
@@ -84,23 +86,15 @@ export function NewAccountSheet() {
         kind={kind}
         nameError={nameError}
         onCancel={() => router.back()}
-        onSubmit={async (fields) => {
-          try {
+        onSubmit={(fields) =>
+          submit(fields.name, async () => {
             await services.createAccount({
               ...fields,
               id: services.newId(),
               openingId: services.newId(),
             });
-            router.back();
-            toast.show({ message: t('accounts.added') });
-          } catch (error) {
-            if (error instanceof DomainError && error.code === 'duplicate_name') {
-              setNameError(t('accountForm.nameTaken', { name: fields.name }));
-              return;
-            }
-            toast.show({ message: t('quickAdd.saveFailed'), icon: 'circle-alert' });
-          }
-        }}
+          })
+        }
       />
     );
   }
@@ -195,6 +189,28 @@ export function NewAccountSheet() {
             </Text>
             <Text style={[typography.subhead, { color: colors.textSecondary }]}>
               {t('invest.hint')}
+            </Text>
+          </View>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${t('assets.title')}. ${t('assets.hint')}`}
+          onPress={() => setKind('asset')}
+          testID="new-asset"
+          style={({ pressed }) => [
+            styles.tile,
+            styles.wide,
+            { borderColor: colors.border },
+            pressed && styles.pressed,
+          ]}
+        >
+          <CategoryIcon icon="gem" color="orange" />
+          <View style={styles.flex}>
+            <Text style={[typography.body, { color: colors.textPrimary }]}>
+              {t('assets.title')}
+            </Text>
+            <Text style={[typography.subhead, { color: colors.textSecondary }]}>
+              {t('assets.hint')}
             </Text>
           </View>
         </Pressable>

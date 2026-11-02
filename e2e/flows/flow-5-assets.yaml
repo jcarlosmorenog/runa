@@ -1,0 +1,107 @@
+appId: com.cmoreno-9930.runa
+name: Flow 5 G - Asset, revalue, sell and archive
+---
+# Notion Flow 5 B + G: a Mazda CX-5 added at 312,540 (bought for 400,000), revalued to 300,000
+# (−12,540, never in Net balance), then sold for 300,000 into BBVA Débito and archived.
+- runFlow: ../subflows/launch.yaml
+- extendedWaitUntil:
+    visible:
+      id: home-mark
+    timeout: 60000
+- tapOn:
+    id: tab-accounts
+- tapOn:
+    id: account-new
+- waitForAnimationToEnd
+- tapOn: New account
+- waitForAnimationToEnd
+- tapOn:
+    id: new-asset
+- tapOn:
+    id: asset-name
+- inputText: Mazda CX-5
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- tapOn:
+    id: asset-value-input
+- inputText: '312540'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- tapOn:
+    id: asset-price
+- inputText: '400000'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- assertVisible: Bought on
+- takeScreenshot: assets-1-form
+- tapOn:
+    id: asset-save
+- assertVisible: Account added
+- scrollUntilVisible:
+    element:
+      id: account-row-Mazda CX-5
+    centerElement: true
+- tapOn:
+    id: account-row-Mazda CX-5
+    retryTapIfNoChange: true
+- assertVisible:
+    id: asset-value
+    text: '312,540.00.*'
+- assertVisible: 'Bought for 400,000 · −22 %'
+
+# Revalue to 300,000 with a note.
+- tapOn:
+    id: asset-revalue
+- waitForAnimationToEnd
+- tapOn:
+    id: asset-revalue-value
+- inputText: '300000'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- tapOn:
+    id: asset-revalue-note
+- inputText: Libro Azul
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- assertVisible: 'Value 312,540.00 → 300,000.00'
+- tapOn:
+    id: asset-revalue-save
+- assertVisible: Revalued
+- assertVisible:
+    id: asset-value
+    text: '300,000.00.*'
+- assertVisible: 'your estimate · revalued .*'
+- scrollUntilVisible:
+    element:
+      id: asset-history
+    centerElement: true
+- assertVisible:
+    id: asset-chart
+- takeScreenshot: assets-2-history
+- assertNotVisible: Revalued
+
+# Sell for 300,000 into BBVA Débito: archived, no difference.
+- scrollUntilVisible:
+    element:
+      id: asset-sell
+    direction: UP
+    centerElement: true
+- tapOn:
+    id: asset-sell
+- waitForAnimationToEnd
+- tapOn:
+    id: asset-sale-received
+- inputText: '300000'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- assertVisible:
+    id: asset-sale-into
+    text: '.*BBVA Débito.*'
+- assertVisible: 'Value 300,000.00 → sold for 300,000.00'
+- takeScreenshot: assets-3-sell
+- tapOn:
+    id: asset-sale-confirm
+- assertVisible: 'Mazda CX-5 sold · archived'
+- assertVisible:
+    id: asset-sold
+- takeScreenshot: assets-4-sold
+- tapOn:
+    id: tab-ledger
+    retryTapIfNoChange: true
+- assertVisible:
+    id: net-balance
+    text: 'Net balance from .*: 0.00 Mexican pesos'

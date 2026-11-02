@@ -133,6 +133,20 @@ export default function RootLayout() {
                   }}
                 />
                 <Stack.Screen
+                  name="account/revalue-asset"
+                  options={{
+                    presentation: 'modal',
+                    contentStyle: { backgroundColor: colors.surface },
+                  }}
+                />
+                <Stack.Screen
+                  name="account/sell-asset"
+                  options={{
+                    presentation: 'modal',
+                    contentStyle: { backgroundColor: colors.surface },
+                  }}
+                />
+                <Stack.Screen
                   name="account/statement-amount"
                   options={{
                     ...sheet,

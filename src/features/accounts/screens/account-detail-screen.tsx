@@ -46,6 +46,7 @@ export function AccountDetailScreen({ accountId, activity }: AccountDetailScreen
   const card = useObservable(services.ledger.cardStatus(accountId, today));
   const loan = useObservable(services.ledger.loan(accountId));
   const investment = useObservable(services.ledger.investment(accountId));
+  const asset = useObservable(services.ledger.asset(accountId));
   if (!detail) return <View style={{ flex: 1, backgroundColor: colors.screenBg }} />;
 
   const { account, balance } = detail;
@@ -53,7 +54,12 @@ export function AccountDetailScreen({ accountId, activity }: AccountDetailScreen
   const oriented = foreign && rate ? orientRate(rate, account.currency) : null;
   const subtitle = `${t(`pickers.accountType.${account.type}`)} · ${account.currency}`;
 
-  const menuItems = loan ? loanMenu() : accountMenu();
+  const menuItems = loan
+    ? loanMenu()
+    : asset?.sale
+      ? // Flow 5 G: a sold asset is archived; undoing the sale reopens it at its value.
+        [{ label: t('assets.undoSale'), run: () => actions.undoSale(asset.sale!.id) }]
+      : accountMenu();
   function accountMenu() {
     return [
       ...(actions.canEdit ? [{ label: t('accounts.menuEdit'), run: actions.edit }] : []),
@@ -136,8 +142,8 @@ export function AccountDetailScreen({ accountId, activity }: AccountDetailScreen
             }
             onMore={showMenu}
           />
-        ) : account.type === 'asset' ? (
-          <AssetSummary account={account} value={balance} />
+        ) : asset ? (
+          <AssetSummary view={asset} onMore={showMenu} />
         ) : card ? (
           <CardSummary account={account} status={card} />
         ) : (

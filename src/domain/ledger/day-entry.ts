@@ -162,6 +162,22 @@ export function toDayEntry(transaction: Transaction, lookup: EntryLookup): DayEn
     };
   }
 
+  if (transaction.kind === 'asset_sale') {
+    // What came in for the asset (neutral, like a move): From = the asset, To = the account.
+    const asset = accountLegs.find((p) => p.amount.amountMinor < 0)!;
+    const into = accountLegs.find((p) => p.amount.amountMinor > 0);
+    return {
+      ...base,
+      amount: into?.amount ?? { ...asset.amount, amountMinor: 0 },
+      account: lookup.account(refId(asset)) ?? UNKNOWN,
+      toAccount: into ? (lookup.account(refId(into)) ?? UNKNOWN) : null,
+      category: null,
+      sent: null,
+      split: null,
+      accountAmounts: perAccount(),
+    };
+  }
+
   if (transaction.kind === 'asset_purchase') {
     // Price into the asset (neutral, like a move); From = savings account, else the loan.
     const asset = accountLegs.find((p) => p.amount.amountMinor > 0 && p.role === null);

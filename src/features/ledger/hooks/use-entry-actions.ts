@@ -17,13 +17,15 @@ export const confirmsInOneTap = (entry: DayEntry) =>
  * Edit · Duplicate to today · Delete; delete has Undo. A balance adjustment can only be deleted.
  * A scheduled row opens the Confirm sheet; its menu is Confirm · Skip once · Edit · Delete (Flow 4 E).
  */
-/** Kinds without an edit form: adjustments, posted loan payments, investment trades, revaluations. */
+/** Kinds without an edit form: adjustments, posted loan payments, investment trades, revaluations,
+ * asset sales. */
 const NO_FORM = new Set<DayEntry['kind']>([
   'adjustment',
   'loan_payment',
   'investment_buy',
   'investment_sell',
   'revaluation',
+  'asset_sale',
 ]);
 
 export function useEntryActions() {
@@ -70,11 +72,29 @@ export function useEntryActions() {
       return removeLoanPayment(entry);
     }
     if (entry.status === 'scheduled' && entry.scheduleId) return removeOccurrence(entry);
+    if (entry.kind === 'asset_sale') return removeSale(entry);
     await services.deleteEntry(entry.id);
     toast.show({
       message: t('ledger.deleted'),
       icon: 'trash',
       action: { label: t('quickAdd.undo'), onPress: () => void services.restoreEntry(entry.id) },
+    });
+  };
+
+  /** Flow 5 G: deleting a sale reopens the asset at its value; Undo sells it again. */
+  const removeSale = async (entry: DayEntry) => {
+    const sale = { id: entry.id, accountId: entry.account.id };
+    await services.undoAssetSale(sale);
+    toast.show({
+      message: t('assets.saleDeleted', { name: entry.account.name }),
+      icon: 'trash',
+      action: {
+        label: t('quickAdd.undo'),
+        onPress: async () => {
+          await services.restoreEntry(sale.id);
+          await services.archiveAccount(sale.accountId);
+        },
+      },
     });
   };
 

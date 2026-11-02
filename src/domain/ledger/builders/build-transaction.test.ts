@@ -393,3 +393,42 @@ describe('buildTransaction: investments (S5, Flow 5 F)', () => {
     ]);
   });
 });
+
+describe('buildTransaction: asset sale (Flow 5 G)', () => {
+  test('sold for less: BBVA +300,000 · Car −312,540 · Unrealized G/L +12,540', () => {
+    expect(
+      buildTransaction('asset_sale', {
+        assetAccountId: 'acc-car',
+        intoAccountId: ACCOUNTS.bbva,
+        value: mxn(312540),
+        received: mxn(300000),
+      }).postings,
+    ).toEqual([
+      posting(accountRef(ACCOUNTS.bbva), mxn(300000)),
+      posting(accountRef('acc-car'), mxn(-312540)),
+      posting(systemRef('unrealized_gain_loss'), mxn(12540)),
+    ]);
+  });
+
+  test('closed with nothing back: Car −value · Unrealized G/L +value; money needs an account', () => {
+    expect(
+      buildTransaction('asset_sale', {
+        assetAccountId: 'acc-car',
+        intoAccountId: null,
+        value: mxn(5000),
+        received: mxn(0),
+      }).postings,
+    ).toEqual([
+      posting(accountRef('acc-car'), mxn(-5000)),
+      posting(systemRef('unrealized_gain_loss'), mxn(5000)),
+    ]);
+    expect(() =>
+      buildTransaction('asset_sale', {
+        assetAccountId: 'acc-car',
+        intoAccountId: null,
+        value: mxn(5000),
+        received: mxn(100),
+      }),
+    ).toThrow(DomainError);
+  });
+});

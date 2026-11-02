@@ -12,7 +12,13 @@ const MOVABLE = new Set<Account['type']>(['cash', 'bank', 'investment']);
  * Buy · Sell · Add money · Withdraw (Flow 5 F): the other open cash, bank or investment account
  * money moves with, picked from a native sheet. Same-currency accounts come first.
  */
-export function useOtherAccount(account: Account, { sameCurrency }: { sameCurrency: boolean }) {
+export function useOtherAccount(
+  account: Account,
+  {
+    sameCurrency,
+    types = MOVABLE,
+  }: { sameCurrency: boolean; types?: ReadonlySet<Account['type']> },
+) {
   const services = useServices();
   const { t } = useT();
   const balances = useObservable(services.ledger.accountBalances()) ?? [];
@@ -22,7 +28,7 @@ export function useOtherAccount(account: Account, { sameCurrency }: { sameCurren
     .filter(
       (a) =>
         a.id !== account.id &&
-        MOVABLE.has(a.type) &&
+        types.has(a.type) &&
         (!sameCurrency || a.currency === account.currency),
     )
     .sort(

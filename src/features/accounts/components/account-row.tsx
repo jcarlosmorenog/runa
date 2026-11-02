@@ -65,16 +65,20 @@ export function AccountRow({ row, onPress, onMove }: AccountRowProps) {
         : t('loans.rowNoPlan', { currency: account.currency })
     : null;
 
-  // Assets (Flow 5 A): Vehicle · bought 19 Oct (revalued … once revaluations exist).
+  // Assets (Flow 5 A): Vehicle · revalued 3 Oct (bought 19 Oct until the first revaluation).
   const asset = account.assetTerms;
-  const assetLine = asset
-    ? asset.acquiredOn
-      ? t('assets.row', {
-          kind: t(`assets.kind_${asset.kind}`),
-          date: formatDayMonth(asset.acquiredOn, language),
+  const assetView = useObservable(services.ledger.asset(account.id));
+  const assetKind = asset ? t(`assets.kind_${asset.kind}`) : '';
+  const assetLine = !asset
+    ? null
+    : assetView?.lastRevaluedOn
+      ? t('assets.rowRevalued', {
+          kind: assetKind,
+          date: formatDayMonth(assetView.lastRevaluedOn, language),
         })
-      : t('assets.rowNoDate', { kind: t(`assets.kind_${asset.kind}`), currency: account.currency })
-    : null;
+      : asset.acquiredOn
+        ? t('assets.row', { kind: assetKind, date: formatDayMonth(asset.acquiredOn, language) })
+        : t('assets.rowNoDate', { kind: assetKind, currency: account.currency });
 
   // Investments (Flow 5 A): Revalued 3 Oct · +4.2 %.
   const investment = useObservable(services.ledger.investment(account.id));
