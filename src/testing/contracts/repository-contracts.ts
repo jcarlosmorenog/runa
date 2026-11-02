@@ -145,6 +145,17 @@ export function describeRepositoryContracts(name: string, create: () => Reposito
       await repos.accounts.saveAccount(car);
       expect(await repos.accounts.getAccount('acc-car')).toEqual(car);
     });
+
+    test('keeps how an investment is tracked', async () => {
+      const gbm = anAccount({
+        id: 'acc-gbm',
+        name: 'GBM',
+        type: 'investment',
+        investmentTerms: { trackBy: 'total' },
+      });
+      await repos.accounts.saveAccount(gbm);
+      expect(await repos.accounts.getAccount('acc-gbm')).toEqual(gbm);
+    });
   });
 
   describe(`${name} · ScheduleReader/ScheduleWriter`, () => {
@@ -323,6 +334,23 @@ export function describeRepositoryContracts(name: string, create: () => Reposito
         (await repos.transactions.accountTransactions(ACCOUNTS.cash)).map((t) => t.id),
       ).toEqual(['t-1', 't-2']);
       expect(await repos.transactions.accountTransactions(ACCOUNTS.wiseUsd)).toEqual([]);
+    });
+
+    test('keeps an investment’s trades and prices with the transaction', async () => {
+      const buy = buildTransaction('investment_buy', {
+        investmentAccountId: ACCOUNTS.wiseUsd,
+        fromAccountId: null,
+        cost: usd(1800),
+        fee: null,
+        feesCategoryId: null,
+        revaluation: usd(0),
+      });
+      const investment = {
+        trades: [{ symbol: 'NVDA', quantity: '10', price: '180', costMinor: 180000 }],
+        prices: [{ symbol: 'VOO', price: '512.25' }],
+      };
+      await repos.transactions.saveTransaction(aTransaction(buy, { id: 't-buy', investment }));
+      expect((await repos.transactions.getTransaction('t-buy'))?.investment).toEqual(investment);
     });
 
     test('lists a series’ live occurrences, oldest first', async () => {

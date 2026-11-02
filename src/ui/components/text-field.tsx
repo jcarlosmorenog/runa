@@ -16,6 +16,8 @@ type TextFieldProps = {
   background?: 'field' | 'surface';
   /** `number-pad` for digits only (a card's last 4); `decimal-pad` for a rate. */
   keyboardType?: 'default' | 'number-pad' | 'decimal-pad';
+  /** `characters` for tickers (NVDA): the keyboard capitalizes, the text isn't rewritten. */
+  autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters';
   testID?: string;
 };
 
@@ -29,6 +31,7 @@ export function TextField({
   multiline = false,
   background = 'field',
   keyboardType = 'default',
+  autoCapitalize,
   testID,
 }: TextFieldProps) {
   const { colors } = useTheme();
@@ -49,6 +52,7 @@ export function TextField({
         maxLength={maxLength}
         multiline={multiline}
         keyboardType={keyboardType}
+        autoCapitalize={autoCapitalize}
         returnKeyType={multiline ? 'default' : 'done'}
         testID={testID}
         style={[typography.field, styles.input, { color: colors.textPrimary }]}

@@ -179,6 +179,7 @@ export async function recordAssetPurchase(
       institution: loan.lender?.trim() || null,
       cardTerms: null,
       loanTerms: terms,
+      investmentTerms: null,
       assetTerms: null,
       icon: 'hand-coins',
       color: loan.color,
@@ -194,6 +195,7 @@ export async function recordAssetPurchase(
     institution: null,
     cardTerms: null,
     loanTerms: null,
+    investmentTerms: null,
     assetTerms: {
       kind: draft.kind,
       purchasePrice: draft.price,

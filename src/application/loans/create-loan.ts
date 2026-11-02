@@ -79,6 +79,7 @@ export async function createLoan(deps: CreateLoanDeps, draft: LoanDraft): Promis
     institution: draft.institution?.trim() || null,
     cardTerms: null,
     loanTerms: terms,
+    investmentTerms: null,
     assetTerms: null,
     icon: 'hand-coins',
     color: draft.color,

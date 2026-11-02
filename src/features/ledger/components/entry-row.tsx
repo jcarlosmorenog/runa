@@ -6,7 +6,7 @@ import { billedInstallments } from '@/domain/finance';
 import { dueState } from '@/domain/schedules';
 import type { DayEntry } from '@/domain/ports';
 import { displayRate } from '@/domain/money';
-import { formatAmount, spokenAmount } from '@/shared/format';
+import { formatAmount, formatDecimal, formatQuantity, spokenAmount } from '@/shared/format';
 import { useHideAmounts } from '@/shared/hide-amounts';
 import { useT } from '@/shared/i18n';
 import { DUE_TONE, dueBadge } from '@/shared/due-copy';
@@ -175,6 +175,8 @@ export function EntryRow({
 /** Title, route, icon and spoken label of a row, whatever its kind (shared with the Review list). */
 export function rowParts(entry: DayEntry, t: Translate) {
   if (entry.kind === 'asset_purchase') return purchaseRow(entry, t);
+  if (entry.kind === 'investment_buy') return buyRow(entry, t);
+  if (entry.kind === 'revaluation') return revaluationRow(entry, t);
   if (entry.toAccount) return moveRow(entry, t);
   return entry.kind === 'adjustment' ? adjustmentRow(entry, t) : entryRow(entry, t);
 }
@@ -247,6 +249,33 @@ function moveRow(entry: DayEntry, t: Translate) {
     ),
     a11y: (amount: string) =>
       t('ledger.moveA11y', { type: labelName, from: entry.account.name, to, amount }),
+  };
+}
+
+/** Flow 5 F: "Buy NVDA · 10 × 180.00 · cash" (or the paying account); neutral cost. */
+function buyRow(entry: DayEntry, t: Translate) {
+  const trade = entry.trade!;
+  const own = entry.account.id === entry.toAccount?.id;
+  const title = t('invest.buyTitle', { symbol: trade.symbol });
+  const route = `${formatQuantity(trade.quantity)} × ${formatDecimal(trade.price)} · ${own ? t('invest.cash') : entry.account.name}`;
+  return {
+    title,
+    route,
+    leading: <CategoryIcon icon="shopping-cart" color="teal" />,
+    a11y: (amount: string) =>
+      t('ledger.rowA11y', { type: title, details: route.replace(' × ', ' times '), amount }),
+  };
+}
+
+/** Flow 5 F: Revalued · not in Net balance; the change in value. */
+function revaluationRow(entry: DayEntry, t: Translate) {
+  const label = t('invest.revalued');
+  return {
+    title: entry.description || label,
+    route: t('ledger.notInNetBalance'),
+    leading: <CategoryIcon icon="refresh-cw" color="teal" />,
+    a11y: (amount: string) =>
+      t('ledger.rowA11y', { type: label, details: t('ledger.notInNetBalance'), amount }),
   };
 }
 

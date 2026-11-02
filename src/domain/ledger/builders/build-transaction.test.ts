@@ -286,3 +286,48 @@ describe('buildTransaction: asset purchase (S4, Flow 6)', () => {
     ).toThrow(expect.objectContaining({ code: 'invalid_amount' }));
   });
 });
+
+describe('buildTransaction: investments (S5, Flow 5 F)', () => {
+  test('S5: Wise USD −1,800 · Brokerage +1,800', () => {
+    const draft = buildTransaction('investment_buy', {
+      investmentAccountId: 'acc-gbm',
+      fromAccountId: ACCOUNTS.wiseUsd,
+      cost: usd(1800),
+      fee: null,
+      feesCategoryId: null,
+      revaluation: usd(0),
+    });
+    expect(draft.postings).toEqual([
+      posting(accountRef(ACCOUNTS.wiseUsd), usd(-1800)),
+      posting(accountRef('acc-gbm'), usd(1800)),
+    ]);
+  });
+
+  test('from the account’s cash, with a fee and the held shares repriced', () => {
+    const draft = buildTransaction('investment_buy', {
+      investmentAccountId: 'acc-gbm',
+      fromAccountId: null,
+      cost: usd(1800),
+      fee: usd(1),
+      feesCategoryId: 'cat-fees',
+      revaluation: usd(50),
+    });
+    expect(draft.postings).toEqual([
+      posting(accountRef('acc-gbm'), usd(-1800)),
+      posting(accountRef('acc-gbm'), usd(1800)),
+      posting(categoryRef('cat-fees'), usd(1), 'fee'),
+      posting(accountRef('acc-gbm'), usd(-1)),
+      posting(accountRef('acc-gbm'), usd(50)),
+      posting(systemRef('unrealized_gain_loss'), usd(-50)),
+    ]);
+  });
+
+  test('revaluation: Account +600 · Unrealized G/L −600', () => {
+    expect(
+      buildTransaction('revaluation', { accountId: 'acc-gbm', difference: usd(600) }).postings,
+    ).toEqual([
+      posting(accountRef('acc-gbm'), usd(600)),
+      posting(systemRef('unrealized_gain_loss'), usd(-600)),
+    ]);
+  });
+});

@@ -8,12 +8,13 @@ import { localDate } from '@/domain/time';
 import type { ChangeFeed } from '../change-feed';
 import { recordChange } from '../change-log';
 import type { RunaDatabase } from '../database';
-import { accounts, assetTerms, creditCardTerms, loanTerms } from '../schema';
+import { accounts, assetTerms, creditCardTerms, investmentTerms, loanTerms } from '../schema';
 
 type AccountRow = typeof accounts.$inferSelect;
 type TermsRow = typeof creditCardTerms.$inferSelect;
 type LoanRow = typeof loanTerms.$inferSelect;
 type AssetRow = typeof assetTerms.$inferSelect;
+type InvestmentRow = typeof investmentTerms.$inferSelect;
 
 function toTerms(row: TermsRow, code: CurrencyCode): CreditCardTerms {
   const amount = (minor: number | null) => (minor === null ? null : money(minor, code));
@@ -52,6 +53,7 @@ function toAccount(
   terms: TermsRow | undefined,
   loan: LoanRow | undefined,
   asset: AssetRow | undefined,
+  investment: InvestmentRow | undefined,
 ): Account {
   const code = currency(row.currency);
   return {
@@ -63,6 +65,7 @@ function toAccount(
     cardTerms: terms ? toTerms(terms, code) : null,
     loanTerms: loan ? toLoanTerms(loan, code) : null,
     assetTerms: asset ? toAssetTerms(asset, code) : null,
+    investmentTerms: investment ? { trackBy: investment.trackBy } : null,
     icon: row.icon,
     color: row.color,
     archived: row.archived,
@@ -105,8 +108,25 @@ export function withCardTerms(db: RunaDatabase, rows: readonly AccountRow[]): Ac
           .all()
           .map((row) => [row.accountId, row]),
   );
+  const investmentIds = rows.filter((row) => row.type === 'investment').map((row) => row.id);
+  const investments = new Map(
+    investmentIds.length === 0
+      ? []
+      : db
+          .select()
+          .from(investmentTerms)
+          .where(inArray(investmentTerms.accountId, investmentIds))
+          .all()
+          .map((row) => [row.accountId, row]),
+  );
   return rows.map((row) =>
-    toAccount(row, terms.get(row.id), loans.get(row.id), assets.get(row.id)),
+    toAccount(
+      row,
+      terms.get(row.id),
+      loans.get(row.id),
+      assets.get(row.id),
+      investments.get(row.id),
+    ),
   );
 }
 
@@ -143,6 +163,7 @@ export class SqliteAccountRepository implements AccountReader, AccountWriter {
     cardTerms,
     loanTerms: loan,
     assetTerms: asset,
+    investmentTerms: investment,
     ...fields
   }: Account): Promise<void> {
     const now = this.clock.now();
@@ -190,6 +211,10 @@ export class SqliteAccountRepository implements AccountReader, AccountWriter {
             linkedLoanId: asset.linkedLoanId,
           })
           .run();
+      }
+      tx.delete(investmentTerms).where(eq(investmentTerms.accountId, id)).run();
+      if (investment) {
+        tx.insert(investmentTerms).values({ accountId: id, trackBy: investment.trackBy }).run();
       }
       recordChange(tx, 'account', id, 'upsert', now);
     });

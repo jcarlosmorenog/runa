@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray, isNull, max, or } from 'drizzle-orm';
 
 import {
+  type InvestmentDetail,
   type LedgerRef,
   type Posting,
   type Transaction,
@@ -74,6 +75,8 @@ export function toTransaction(row: TransactionRow, postingRows: PostingRow[]): T
             firstStatement: localDate(row.installmentFirstStatement),
           }
         : null,
+    // Only investment entries carry it (the field is optional on Transaction).
+    ...(row.investment ? { investment: JSON.parse(row.investment) as InvestmentDetail } : {}),
   };
 }
 
@@ -236,7 +239,15 @@ export class SqliteTransactionRepository implements TransactionReader, Transacti
   async saveTransaction(transaction: Transaction): Promise<Transaction> {
     assertBalanced(transaction.postings);
     const now = this.clock.now();
-    const { id, postings: legs, fxRate, seq: _seq, installments, ...fields } = transaction;
+    const {
+      id,
+      postings: legs,
+      fxRate,
+      seq: _seq,
+      installments,
+      investment,
+      ...fields
+    } = transaction;
 
     const seq = this.db.transaction((tx) => {
       const existing = tx
@@ -258,6 +269,7 @@ export class SqliteTransactionRepository implements TransactionReader, Transacti
         fxRate: fxRate?.rate ?? null,
         installmentMonths: installments?.months ?? null,
         installmentFirstStatement: installments?.firstStatement ?? null,
+        investment: investment ? JSON.stringify(investment) : null,
       };
       tx.insert(transactions)
         .values({ id, ...values, createdAt: now, updatedAt: now })

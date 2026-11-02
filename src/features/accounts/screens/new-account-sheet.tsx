@@ -6,6 +6,7 @@ import { useServices } from '@/di';
 import { type AccountDraftKind, accountDraftIcon } from '@/domain/accounts';
 import { DomainError } from '@/domain/errors';
 import { useT } from '@/shared/i18n';
+import { InvestmentFormSheet } from './investment-form-sheet';
 import { LoanFormSheet } from './loan-form-sheet';
 import {
   AccountFormSheet,
@@ -24,13 +25,13 @@ const KINDS: readonly { kind: AccountDraftKind; color: string }[] = [
   { kind: 'credit_card', color: 'purple' },
 ];
 
-/** Flow 5 B: pick a type, fill one sheet. Investments and assets join with their cards. */
+/** Flow 5 B: pick a type, fill one sheet. Assets come from Asset purchase (Flow 6). */
 export function NewAccountSheet() {
   const { colors } = useTheme();
   const { t } = useT();
   const toast = useToast();
   const services = useServices();
-  const [kind, setKind] = useState<AccountDraftKind | 'loan' | null>(null);
+  const [kind, setKind] = useState<AccountDraftKind | 'loan' | 'investment' | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
 
   if (kind === 'loan') {
@@ -41,6 +42,28 @@ export function NewAccountSheet() {
         onSubmit={async (draft) => {
           try {
             await services.createLoan(draft);
+            router.back();
+            toast.show({ message: t('accounts.added') });
+          } catch (error) {
+            if (error instanceof DomainError && error.code === 'duplicate_name') {
+              setNameError(t('accountForm.nameTaken', { name: draft.name }));
+              return;
+            }
+            toast.show({ message: t('quickAdd.saveFailed'), icon: 'circle-alert' });
+          }
+        }}
+      />
+    );
+  }
+
+  if (kind === 'investment') {
+    return (
+      <InvestmentFormSheet
+        nameError={nameError}
+        onCancel={() => router.back()}
+        onSubmit={async (draft) => {
+          try {
+            await services.createInvestment(draft);
             router.back();
             toast.show({ message: t('accounts.added') });
           } catch (error) {
@@ -150,6 +173,28 @@ export function NewAccountSheet() {
             <Text style={[typography.body, { color: colors.textPrimary }]}>{t('loans.title')}</Text>
             <Text style={[typography.subhead, { color: colors.textSecondary }]}>
               {t('loans.hint')}
+            </Text>
+          </View>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${t('invest.title')}. ${t('invest.hint')}`}
+          onPress={() => setKind('investment')}
+          testID="new-investment"
+          style={({ pressed }) => [
+            styles.tile,
+            styles.wide,
+            { borderColor: colors.border },
+            pressed && styles.pressed,
+          ]}
+        >
+          <CategoryIcon icon="chart-line" color="teal" />
+          <View style={styles.flex}>
+            <Text style={[typography.body, { color: colors.textPrimary }]}>
+              {t('invest.title')}
+            </Text>
+            <Text style={[typography.subhead, { color: colors.textSecondary }]}>
+              {t('invest.hint')}
             </Text>
           </View>
         </Pressable>

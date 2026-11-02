@@ -45,7 +45,13 @@ export type DayEntry = {
   } | null;
   /** Asset purchases (Flow 6 H): the loan, when savings paid the rest ("BBVA + loan → car"). */
   readonly alsoFrom: NamedAccount | null;
-  /** Asset purchases: what each account gained or lost, so its own activity shows its side. */
+  /** Investment buys (Flow 5 F): what was bought, for "Buy NVDA · 10 × 180.00". */
+  readonly trade: {
+    readonly symbol: string;
+    readonly quantity: string;
+    readonly price: string;
+  } | null;
+  /** Purchases and buys: what each account gained or lost, so its own activity shows its side. */
   readonly accountAmounts: Readonly<Record<string, Money>> | null;
   /** Occurrences of a series: its cadence, for the ↻ badge (Flow 4 E). */
   readonly repeat: Recurrence | null;
@@ -92,7 +98,40 @@ export function toDayEntry(transaction: Transaction, lookup: EntryLookup): DayEn
     amountVaries: series?.amountVaries ?? false,
     alsoFrom: null,
     accountAmounts: null,
+    trade: null,
   };
+  const perAccount = () => {
+    const sums: Record<string, Money> = {};
+    for (const leg of accountLegs) {
+      const id = refId(leg);
+      sums[id] = {
+        ...leg.amount,
+        amountMinor: (sums[id]?.amountMinor ?? 0) + leg.amount.amountMinor,
+      };
+    }
+    return sums;
+  };
+
+  if (transaction.kind === 'investment_buy' && transaction.investment) {
+    // The cost into the investment (neutral, like a move); From = the payer (or its own cash).
+    const trade = transaction.investment.trades[0]!;
+    const into = accountLegs.find((p) => p.amount.amountMinor > 0 && p.role === null)!;
+    const payer = accountLegs.find((p) => p.amount.amountMinor < 0)!;
+    const fees = postings.filter((p) => p.role === 'fee');
+    const feeTotal = fees.reduce((sum, p) => sum + p.amount.amountMinor, 0);
+    return {
+      ...base,
+      amount: { ...into.amount, amountMinor: trade.costMinor },
+      account: lookup.account(refId(payer)) ?? UNKNOWN,
+      toAccount: lookup.account(refId(into)) ?? UNKNOWN,
+      category: null,
+      fee: feeTotal > 0 ? { ...into.amount, amountMinor: feeTotal } : null,
+      sent: null,
+      split: null,
+      trade: { symbol: trade.symbol, quantity: trade.quantity, price: trade.price },
+      accountAmounts: perAccount(),
+    };
+  }
 
   if (transaction.kind === 'asset_purchase') {
     // Price into the asset (neutral, like a move); From = savings account, else the loan.
@@ -102,12 +141,7 @@ export function toDayEntry(transaction: Transaction, lookup: EntryLookup): DayEn
     const fees = postings.filter((p) => p.role === 'fee');
     const feeTotal = fees.reduce((sum, p) => sum + p.amount.amountMinor, 0);
     const first = savings ?? loan;
-    const accountAmounts: Record<string, Money> = {};
-    for (const leg of accountLegs) {
-      const id = refId(leg);
-      const sum = (accountAmounts[id]?.amountMinor ?? 0) + leg.amount.amountMinor;
-      accountAmounts[id] = { ...leg.amount, amountMinor: sum };
-    }
+    const accountAmounts = perAccount();
     return {
       ...base,
       amount: asset!.amount,

@@ -72,6 +72,14 @@ import {
   undoAssetPurchase,
   updatePurchase,
 } from '@/application/assets';
+import {
+  type BuyInput,
+  type InvestmentDraft,
+  type RevalueInput,
+  buyHolding,
+  createInvestment,
+  revalueInvestment,
+} from '@/application/investments';
 import { addManualRate, deleteManualRate } from '@/application/rates';
 import { finishSetup, leaveSetup, saveSetupProgress } from '@/application/setup';
 import type { AccountDraft } from '@/domain/accounts';
@@ -126,6 +134,12 @@ export type Services = {
   updatePurchase(id: string, edit: { occurredOn: LocalDate; description: string }): Promise<void>;
   /** Flow 6 H: the purchase with its asset and loan, while nothing happened on them. */
   deletePurchase(id: string): Promise<void>;
+  /** Flow 5 B · Investment: holdings (+ cash) or one total value. */
+  createInvestment(draft: InvestmentDraft): Promise<void>;
+  /** Flow 5 F · Buy (S5). Undo = deleteEntry. */
+  buyHolding(input: BuyInput): Promise<Transaction>;
+  /** Flow 5 F · Revalue; null when nothing changed. Undo = deleteEntry. */
+  revalueInvestment(input: RevalueInput): Promise<Transaction | null>;
   /** Flow 9 C: a manual rate for a day; it beats Banxico's in conversions. Undo = delete it. */
   addManualRate(rate: Omit<DatedRate, 'source'>): Promise<DatedRate>;
   deleteManualRate(key: Omit<RateKey, 'source'>): Promise<void>;
@@ -215,6 +229,9 @@ export function bindServices(
     undoAssetPurchase: (receipt) => undoAssetPurchase({ ...repos, ids, calendar }, receipt),
     updatePurchase: (id, edit) => updatePurchase({ ...repos, ids, calendar }, id, edit),
     deletePurchase: (id) => deletePurchase({ ...repos, ids, calendar }, id),
+    createInvestment: (draft) => createInvestment({ ...repos, calendar }, draft),
+    buyHolding: (input) => buyHolding({ ...repos, calendar }, input),
+    revalueInvestment: (input) => revalueInvestment({ ...repos, calendar }, input),
     addManualRate: (rate) => addManualRate({ ...repos, calendar }, rate),
     deleteManualRate: (key) => deleteManualRate({ ...repos, calendar }, key),
     updateAccount: (id, edit) => updateAccount({ ...repos, ids, calendar }, id, edit),

@@ -6,6 +6,8 @@ import { useT } from '@/shared/i18n';
 import { useServices } from '@/di';
 import type { Money } from '@/domain/money';
 import { useObservable } from '@/shared/use-observable';
+
+import { percentText } from './investment-summary';
 import {
   AmountText,
   CategoryIcon,
@@ -74,10 +76,20 @@ export function AccountRow({ row, onPress, onMove }: AccountRowProps) {
       : t('assets.rowNoDate', { kind: t(`assets.kind_${asset.kind}`), currency: account.currency })
     : null;
 
+  // Investments (Flow 5 A): Revalued 3 Oct · +4.2 %.
+  const investment = useObservable(services.ledger.investment(account.id));
+  const investmentLine =
+    investment?.lastRevaluedOn && investment.gainShare !== null
+      ? t('invest.rowRevalued', {
+          date: formatDayMonth(investment.lastRevaluedOn, language),
+          percent: percentText(investment.gainShare),
+        })
+      : null;
+
   const content = (
     <ListRow
       title={account.name}
-      subtitle={loanLine ?? assetLine ?? subtitle}
+      subtitle={loanLine ?? assetLine ?? investmentLine ?? subtitle}
       leading={<CategoryIcon icon={account.icon} color={account.color} />}
       trailing={
         <View style={styles.amount}>

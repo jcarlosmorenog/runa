@@ -1,5 +1,6 @@
 import type { FxRate } from '../money';
 import type { LocalDate } from '../time/local-date';
+import type { InvestmentDetail } from './investment';
 import type { Posting } from './posting';
 
 export const TRANSACTION_KINDS = [
@@ -61,4 +62,6 @@ export type Transaction = TransactionDraft & {
   readonly scheduleId: string | null;
   /** Card expenses paid in MSI only. */
   readonly installments: Installments | null;
+  /** Investment buys, sells, revaluations and opening holdings only (Flow 5 F). */
+  readonly investment?: InvestmentDetail | null;
 };

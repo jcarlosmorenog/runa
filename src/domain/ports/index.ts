@@ -9,6 +9,8 @@ export type {
   AccountMonth,
   CategoryUsage,
   DayEntry,
+  InvestmentHolding,
+  InvestmentView,
   LedgerQueries,
   LoanView,
   MonthToDate,

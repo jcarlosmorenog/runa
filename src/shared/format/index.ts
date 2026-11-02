@@ -12,3 +12,4 @@ export {
 } from './date';
 export { type AmountSign, MINUS, formatAmount, formatWholeAmount, spokenAmount } from './money';
 export { formatRatePercent } from './percent';
+export { formatDecimal, formatQuantity } from './decimal';

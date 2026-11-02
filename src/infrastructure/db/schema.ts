@@ -99,6 +99,14 @@ export const assetTerms = sqliteTable('asset_terms', {
   linkedLoanId: text('linked_loan_id').references(() => accounts.id),
 });
 
+/** Part of the account aggregate: how an investment account is tracked (schema v10, Flow 5 B). */
+export const investmentTerms = sqliteTable('investment_terms', {
+  accountId: text('account_id')
+    .primaryKey()
+    .references(() => accounts.id, { onDelete: 'cascade' }),
+  trackBy: text('track_by', { enum: ['holdings', 'total'] }).notNull(),
+});
+
 export const categories = sqliteTable(
   'categories',
   {
@@ -174,6 +182,8 @@ export const transactions = sqliteTable(
     /** MSI (S3): number of monthly installments and the cut date that bills the first. */
     installmentMonths: integer('installment_months'),
     installmentFirstStatement: text('installment_first_statement'),
+    /** Investments (Flow 5 F): trades and price updates as JSON; holdings are folded from them. */
+    investment: text('investment'),
     ...synced,
   },
   (t) => [

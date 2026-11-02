@@ -5,6 +5,7 @@ import type { CardStatus } from '../finance/card-statement';
 import type { NetWorth } from '../finance/net-worth';
 import type { DatedRate } from '../finance/rates';
 import type { DayEntry } from '../ledger/day-entry';
+import type { Holding } from '../ledger/investment';
 import type { Transaction } from '../ledger/transaction';
 import type { CurrencyCode, FxRate, Money } from '../money';
 import type { Schedule } from '../schedules/schedule';
@@ -65,6 +66,8 @@ export interface LedgerQueries {
   series(scheduleId: string): Query<SeriesView | null>;
   /** A loan with what is owed and its payments (Flow 5 A row, E detail); null for other accounts. */
   loan(accountId: string): Query<LoanView | null>;
+  /** An investment's value, holdings, cash, gain since cost and revaluations (Flow 5 F). */
+  investment(accountId: string): Query<InvestmentView | null>;
   /** Every live series with its occurrences, oldest first (Settings → Recurring, Flow 4 F). */
   allSeries(): Query<SeriesView[]>;
   monthToDate(day: LocalDate): Query<MonthToDate>;
@@ -119,6 +122,29 @@ export type LoanView = {
   /** Payments made: before Runa plus posted in Runa. */
   readonly paid: number;
   readonly next: DayEntry | null;
+};
+
+export type InvestmentHolding = Holding & { readonly value: Money; readonly gain: Money };
+
+export type InvestmentView = {
+  readonly account: Account;
+  readonly trackBy: 'holdings' | 'total';
+  /** The account's balance = cash + holdings at their last price. */
+  readonly value: Money;
+  readonly holdings: InvestmentHolding[];
+  readonly cash: Money;
+  /** Unrealized gain since cost: holdings at price − their cost; or all revaluations (total). */
+  readonly gain: Money;
+  /** gain ÷ cost, e.g. 0.109; null without a cost. */
+  readonly gainShare: number | null;
+  readonly lastRevaluedOn: LocalDate | null;
+  /** Newest first: the day, the value after it, and the change. */
+  readonly revaluations: {
+    id: string;
+    occurredOn: LocalDate;
+    valueAfter: Money;
+    difference: Money;
+  }[];
 };
 
 export type SeriesView = { readonly schedule: Schedule; readonly entries: DayEntry[] };

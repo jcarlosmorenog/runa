@@ -1,6 +1,6 @@
 import { Stack } from 'expo-router';
 import type { ReactNode } from 'react';
-import { ActionSheetIOS, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActionSheetIOS, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useServices } from '@/di';
 import { BASE_CURRENCY } from '@/domain/finance';
@@ -19,7 +19,9 @@ import {
   useTheme,
 } from '@/ui';
 
+import { AccountAction } from '../components/account-action';
 import { CardSummary } from '../components/card-summary';
+import { InvestmentSummary } from '../components/investment-summary';
 import { AssetSummary } from '../components/asset-summary';
 import { LoanSummary } from '../components/loan-summary';
 import { useAccountActions } from '../hooks/use-account-actions';
@@ -43,6 +45,7 @@ export function AccountDetailScreen({ accountId, activity }: AccountDetailScreen
   const actions = useAccountActions(detail);
   const card = useObservable(services.ledger.cardStatus(accountId, today));
   const loan = useObservable(services.ledger.loan(accountId));
+  const investment = useObservable(services.ledger.investment(accountId));
   if (!detail) return <View style={{ flex: 1, backgroundColor: colors.screenBg }} />;
 
   const { account, balance } = detail;
@@ -113,6 +116,19 @@ export function AccountDetailScreen({ accountId, activity }: AccountDetailScreen
       >
         {loan ? (
           <LoanSummary view={loan} today={today} onArchive={actions.archive} />
+        ) : investment ? (
+          <InvestmentSummary
+            view={investment}
+            rateLine={
+              oriented && balance.amountMinor !== 0
+                ? t('accounts.rateLine', {
+                    amount: `${BASE_CURRENCY} ${formatAmount(convert(balance, oriented), 'negativeOnly')}`,
+                    rate: displayRate(oriented),
+                  })
+                : null
+            }
+            onMore={showMenu}
+          />
         ) : account.type === 'asset' ? (
           <AssetSummary account={account} value={balance} />
         ) : card ? (
@@ -158,25 +174,25 @@ export function AccountDetailScreen({ accountId, activity }: AccountDetailScreen
             </View>
 
             <View style={styles.actions}>
-              <Action
+              <AccountAction
                 icon="arrow-up-right"
                 label={t('quickAdd.expense')}
                 onPress={() => actions.quickAdd('expense')}
                 testID="account-expense"
               />
-              <Action
+              <AccountAction
                 icon="arrow-down-left"
                 label={t('quickAdd.income')}
                 onPress={() => actions.quickAdd('income')}
                 testID="account-income"
               />
-              <Action
+              <AccountAction
                 icon="arrow-left-right"
                 label={t('quickAdd.transfer')}
                 onPress={() => actions.quickAdd('transfer')}
                 testID="account-transfer"
               />
-              <Action
+              <AccountAction
                 icon="ellipsis"
                 label={t('accounts.more')}
                 onPress={showMenu}
@@ -206,28 +222,6 @@ export function AccountDetailScreen({ accountId, activity }: AccountDetailScreen
         {activity}
       </ScrollView>
     </>
-  );
-}
-
-type ActionProps = { icon: IconName; label: string; onPress: () => void; testID: string };
-
-function Action({ icon, label, onPress, testID }: ActionProps) {
-  const { colors } = useTheme();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={onPress}
-      testID={testID}
-      style={({ pressed }) => [styles.action, pressed && styles.pressed]}
-    >
-      <View style={[styles.actionCircle, { backgroundColor: colors.accentSoft }]}>
-        <Icon name={icon} size={20} color={colors.accent} />
-      </View>
-      <Text style={[typography.subhead, styles.actionLabel, { color: colors.textPrimary }]}>
-        {label}
-      </Text>
-    </Pressable>
   );
 }
 
@@ -272,24 +266,6 @@ const styles = StyleSheet.create({
   actions: {
     flexDirection: 'row',
     justifyContent: 'space-around',
-  },
-  action: {
-    alignItems: 'center',
-    gap: spacing.sm,
-    minWidth: 72,
-  },
-  actionCircle: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  actionLabel: {
-    fontWeight: '600',
-  },
-  pressed: {
-    opacity: 0.6,
   },
   month: {
     flexDirection: 'row',

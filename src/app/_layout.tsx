@@ -103,6 +103,21 @@ export default function RootLayout() {
                     contentStyle: { backgroundColor: colors.surface },
                   }}
                 />
+                {/* Modals, not sheets: after the keyboard a form sheet's content covers its header. */}
+                <Stack.Screen
+                  name="account/buy"
+                  options={{
+                    presentation: 'modal',
+                    contentStyle: { backgroundColor: colors.surface },
+                  }}
+                />
+                <Stack.Screen
+                  name="account/revalue"
+                  options={{
+                    presentation: 'modal',
+                    contentStyle: { backgroundColor: colors.surface },
+                  }}
+                />
                 <Stack.Screen
                   name="account/statement-amount"
                   options={{

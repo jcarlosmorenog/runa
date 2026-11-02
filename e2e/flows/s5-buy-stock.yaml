@@ -1,0 +1,93 @@
+appId: com.cmoreno-9930.runa
+name: S5 - Buy NVIDIA stock with own money
+---
+# Notion page 6, S5 + Flow 5 F: a USD brokerage (Schwab), Buy 10 NVDA at 180 from Wise USD
+# (Wise −1,800 · Schwab +1,800, not an expense), then Revalue NVDA to 198 (+180, never in Net balance).
+- runFlow: ../subflows/launch.yaml
+- extendedWaitUntil:
+    visible:
+      id: home-mark
+    timeout: 60000
+- tapOn:
+    id: tab-accounts
+- tapOn:
+    id: account-new
+- tapOn: New account
+- waitForAnimationToEnd
+- tapOn:
+    id: new-investment
+- tapOn:
+    id: investment-name
+- inputText: Schwab
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- tapOn:
+    id: investment-currency-USD
+- takeScreenshot: s5-1-form
+- tapOn:
+    id: investment-save
+- assertVisible: Account added
+
+# F: open it and Buy from Wise USD.
+- scrollUntilVisible:
+    element:
+      id: account-row-Schwab
+    centerElement: true
+- tapOn:
+    id: account-row-Schwab
+    retryTapIfNoChange: true
+- tapOn:
+    id: investment-buy
+- waitForAnimationToEnd
+- tapOn:
+    id: buy-symbol
+- inputText: NVDA
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- tapOn:
+    id: buy-quantity
+- inputText: '10'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- tapOn:
+    id: buy-price
+- inputText: '180'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- tapOn:
+    id: buy-source-account
+- assertVisible: '10 × 180.00 = USD 1,800.00.*'
+- takeScreenshot: s5-2-buy
+- scrollUntilVisible:
+    element:
+      id: buy-confirm
+    centerElement: true
+- tapOn:
+    id: buy-confirm
+- assertVisible: Bought NVDA
+- assertVisible:
+    id: holding-NVDA
+- assertVisible:
+    id: investment-value
+    text: '1,800.00.*'
+- takeScreenshot: s5-3-detail
+
+# Revalue NVDA to 198: +180.00, never in Net balance.
+- tapOn:
+    id: investment-revalue
+- waitForAnimationToEnd
+- tapOn:
+    id: revalue-price-NVDA
+- eraseText
+- inputText: '198'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- assertVisible: 'Value 1,800.00 → 1,980.00'
+- tapOn:
+    id: revalue-save
+- assertVisible: Revalued
+- assertVisible:
+    id: investment-gain
+    text: '\+180.00 \(\+10.0 %\) since cost'
+- takeScreenshot: s5-4-revalued
+- tapOn:
+    id: tab-ledger
+    retryTapIfNoChange: true
+- assertVisible:
+    id: net-balance
+    text: 'Net balance from .*: 0.00 Mexican pesos'

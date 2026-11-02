@@ -59,3 +59,13 @@ export {
   rateOn,
   ratesOn,
 } from './rates';
+export {
+  assertTrade,
+  averageCost,
+  holdingValue,
+  holdingsOf,
+  investmentSummary,
+  parsePositiveDecimal,
+  parseSymbol,
+  revaluationOf,
+} from './holdings';

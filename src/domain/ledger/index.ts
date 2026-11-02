@@ -5,6 +5,8 @@ export type { ExchangeInput } from './builders/exchange';
 export type { ExpenseInput } from './builders/expense';
 export type { Fee } from './builders/fee';
 export type { IncomeInput } from './builders/income';
+export type { InvestmentBuyInput } from './builders/investment-buy';
+export type { RevaluationInput } from './builders/revaluation';
 export type { LoanPaymentInput } from './builders/loan-payment';
 export type { OpeningBalanceInput } from './builders/opening-balance';
 export type { TransferInput } from './builders/transfer';
@@ -48,3 +50,4 @@ export {
   type MoveFields,
   changeOf,
 } from './ledger-change';
+export type { Holding, InvestmentDetail, PriceUpdate, Trade } from './investment';

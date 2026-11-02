@@ -90,6 +90,7 @@ import Pizza from 'lucide-react-native/icons/pizza';
 import Plane from 'lucide-react-native/icons/plane';
 import Plus from 'lucide-react-native/icons/plus';
 import ReceiptText from 'lucide-react-native/icons/receipt-text';
+import RefreshCw from 'lucide-react-native/icons/refresh-cw';
 import Repeat from 'lucide-react-native/icons/repeat';
 import RotateCcw from 'lucide-react-native/icons/rotate-ccw';
 import Sandwich from 'lucide-react-native/icons/sandwich';
@@ -224,6 +225,7 @@ export const icons = {
   plane: Plane,
   plus: Plus,
   'receipt-text': ReceiptText,
+  'refresh-cw': RefreshCw,
   repeat: Repeat,
   'rotate-ccw': RotateCcw,
   sandwich: Sandwich,

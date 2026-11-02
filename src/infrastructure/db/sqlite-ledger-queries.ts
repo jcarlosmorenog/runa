@@ -22,6 +22,9 @@ import {
   type NetWorth,
   baseAmount,
   cardStatus,
+  holdingValue,
+  holdingsOf,
+  investmentSummary,
   monthTotals,
   netWorth,
   ratesOn,
@@ -36,6 +39,7 @@ import type {
   LedgerQueries,
   MonthToDate,
   Query,
+  InvestmentView,
   LoanView,
   ReferenceRate,
   SeriesView,
@@ -63,9 +67,10 @@ const DAY_LIST_KINDS = [
   'exchange',
   'loan_payment',
   'asset_purchase',
+  'investment_buy',
 ] as const;
 /** An account's activity (Flow 5 C): the day-list kinds plus balance adjustments. */
-const ACCOUNT_LIST_KINDS = [...DAY_LIST_KINDS, 'adjustment'] as const;
+const ACCOUNT_LIST_KINDS = [...DAY_LIST_KINDS, 'adjustment', 'revaluation'] as const;
 /** Real money in and out of an account; opening balances and adjustments aren't flows. */
 const ACCOUNT_FLOW_KINDS = DAY_LIST_KINDS;
 const localDateOrNull = (day: string | undefined) => (day ? localDate(day) : null);
@@ -199,6 +204,105 @@ export class SqliteLedgerQueries implements LedgerQueries {
           account.loanTerms.paymentsBefore +
           payments.filter((p) => p.status === 'cleared' || p.status === 'pending').length,
         next: scheduled[0] ?? null,
+      };
+    });
+  }
+
+  investment(accountId: string): Query<InvestmentView | null> {
+    return this.live(`investment:${accountId}`, () => {
+      const row = this.db
+        .select()
+        .from(accounts)
+        .where(and(eq(accounts.id, accountId), isNull(accounts.deletedAt)))
+        .get();
+      const account = row ? withCardTerms(this.db, [row])[0]! : null;
+      if (!account?.investmentTerms) return null;
+      const code = account.currency;
+      const ids = this.db
+        .selectDistinct({ id: postings.transactionId })
+        .from(postings)
+        .where(eq(postings.accountId, accountId))
+        .all()
+        .map((r) => r.id);
+      const rows =
+        ids.length === 0
+          ? []
+          : this.db
+              .select()
+              .from(transactions)
+              .where(
+                and(
+                  inArray(transactions.id, ids),
+                  isNull(transactions.deletedAt),
+                  inArray(transactions.status, COUNTED),
+                ),
+              )
+              .orderBy(
+                asc(transactions.occurredOn),
+                asc(transactions.occurredAt),
+                asc(transactions.seq),
+              )
+              .all();
+      const legs =
+        rows.length === 0
+          ? []
+          : this.db
+              .select()
+              .from(postings)
+              .where(
+                inArray(
+                  postings.transactionId,
+                  rows.map((r) => r.id),
+                ),
+              )
+              .orderBy(asc(postings.line))
+              .all();
+      const txs = rows.map((r) =>
+        toTransaction(
+          r,
+          legs.filter((l) => l.transactionId === r.id),
+        ),
+      );
+      const value = money(this.accountTotals(accountId).get(accountId) ?? 0, code);
+      const held = holdingsOf(txs);
+      const summary = investmentSummary(value, held);
+
+      // Revaluations: the account's unrealized legs; each with the balance after it.
+      let running = 0;
+      let revalued = 0;
+      const revaluations: InvestmentView['revaluations'] = [];
+      for (const t of txs) {
+        const mine = t.postings.filter((p) => p.ref.type === 'account' && p.ref.id === accountId);
+        running += mine.reduce((sum, p) => sum + p.amount.amountMinor, 0);
+        const unrealized = t.postings
+          .filter((p) => p.ref.type === 'system' && p.ref.account === 'unrealized_gain_loss')
+          .reduce((sum, p) => sum - p.amount.amountMinor, 0);
+        revalued += unrealized;
+        if (t.kind === 'revaluation') {
+          revaluations.unshift({
+            id: t.id,
+            occurredOn: t.occurredOn,
+            valueAfter: money(running, code),
+            difference: money(unrealized, code),
+          });
+        }
+      }
+      const holdingsMode = account.investmentTerms.trackBy === 'holdings';
+      const gain = holdingsMode ? summary.gain : money(revalued, code);
+      const cost = holdingsMode ? summary.costMinor : value.amountMinor - revalued;
+      return {
+        account,
+        trackBy: account.investmentTerms.trackBy,
+        value,
+        holdings: held.map((h) => {
+          const worth = holdingValue(h, code);
+          return { ...h, value: worth, gain: money(worth.amountMinor - h.costMinor, code) };
+        }),
+        cash: summary.cash,
+        gain,
+        gainShare: cost > 0 ? gain.amountMinor / cost : null,
+        lastRevaluedOn: revaluations[0]?.occurredOn ?? null,
+        revaluations,
       };
     });
   }

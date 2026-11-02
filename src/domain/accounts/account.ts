@@ -1,5 +1,6 @@
 import type { CurrencyCode } from '../money';
 import type { AssetTerms } from './asset-terms';
+import type { InvestmentTerms } from './investment-terms';
 import type { CreditCardTerms } from './credit-card-terms';
 import type { LoanTerms } from './loan-terms';
 
@@ -37,6 +38,8 @@ export type Account = {
   readonly loanTerms: LoanTerms | null;
   /** Assets only; null for every other type. */
   readonly assetTerms: AssetTerms | null;
+  /** Investments only; null for every other type. */
+  readonly investmentTerms: InvestmentTerms | null;
   /** Lucide icon name (ADR-0002). */
   readonly icon: string;
   /** Color token key from ui/tokens, never a literal color. */

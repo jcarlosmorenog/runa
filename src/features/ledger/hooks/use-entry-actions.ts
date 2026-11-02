@@ -17,6 +17,14 @@ export const confirmsInOneTap = (entry: DayEntry) =>
  * Edit · Duplicate to today · Delete; delete has Undo. A balance adjustment can only be deleted.
  * A scheduled row opens the Confirm sheet; its menu is Confirm · Skip once · Edit · Delete (Flow 4 E).
  */
+/** Kinds without an edit form: adjustments, posted loan payments, investment buys, revaluations. */
+const NO_FORM = new Set<DayEntry['kind']>([
+  'adjustment',
+  'loan_payment',
+  'investment_buy',
+  'revaluation',
+]);
+
 export function useEntryActions() {
   const services = useServices();
   const { t } = useT();
@@ -130,7 +138,7 @@ export function useEntryActions() {
       return entry.kind === 'loan_payment' ? loanMenu(entry) : scheduledMenu(entry);
     }
     // Adjustments and posted loan payments have no form: they can only be deleted.
-    if (entry.kind === 'adjustment' || entry.kind === 'loan_payment') {
+    if (NO_FORM.has(entry.kind)) {
       ActionSheetIOS.showActionSheetWithOptions(
         {
           options: [t('ledger.delete'), t('edit.cancel')],
@@ -162,7 +170,7 @@ export function useEntryActions() {
 
   const open = (entry: DayEntry) => {
     if (entry.status === 'scheduled') return openConfirm(entry);
-    if (entry.kind === 'adjustment' || entry.kind === 'loan_payment') return menu(entry);
+    if (NO_FORM.has(entry.kind)) return menu(entry);
     if (entry.kind === 'asset_purchase') return openAsset(entry);
     edit(entry);
   };
