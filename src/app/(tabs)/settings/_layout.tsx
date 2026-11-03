@@ -16,10 +16,7 @@ export default function SettingsLayout() {
         contentStyle: { backgroundColor: colors.screenBg },
       }}
     >
-      <Stack.Screen
-        name="index"
-        options={{ title: t('settings.title'), headerLargeTitleEnabled: true }}
-      />
+      <Stack.Screen name="index" options={{ headerShown: false, title: t('settings.title') }} />
       <Stack.Screen name="categories" options={{ title: t('categories.title') }} />
       <Stack.Screen name="recurring" options={{ title: t('recurring.title') }} />
       <Stack.Screen name="rates" options={{ title: t('rates.title') }} />
