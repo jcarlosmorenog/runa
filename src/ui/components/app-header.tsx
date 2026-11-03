@@ -5,6 +5,7 @@ import { useHideAmounts } from '@/shared/hide-amounts';
 import { useT } from '@/shared/i18n';
 
 import { spacing, typography, useTheme } from '../tokens';
+import { Icon } from '../primitives/icon';
 import { BrandMark } from './brand-mark';
 
 /**
@@ -39,7 +40,20 @@ export function AppHeader() {
         onLongPress={toggle}
         testID="app-header-brand"
       >
-        <BrandMark testID="home-mark" />
+        <View>
+          <BrandMark testID="home-mark" />
+          {hidden && (
+            <View
+              style={[
+                styles.badge,
+                { backgroundColor: colors.textPrimary, borderColor: colors.surface },
+              ]}
+              testID="home-mark-hidden"
+            >
+              <Icon name="eye-off" size={9} color={colors.surface} />
+            </View>
+          )}
+        </View>
         <Text style={[typography.title, { color: colors.textPrimary }]}>Runa</Text>
       </Pressable>
     </View>
@@ -50,6 +64,18 @@ const styles = StyleSheet.create({
   header: {
     paddingHorizontal: 20,
     borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  // Flow 9 E: the mark wears a small badge while amounts are hidden.
+  badge: {
+    position: 'absolute',
+    top: -5,
+    left: -5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    borderWidth: 1.5,
   },
   brand: {
     flexDirection: 'row',

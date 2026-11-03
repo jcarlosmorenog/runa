@@ -9,6 +9,7 @@ import { useObservable } from '@/shared/use-observable';
 import {
   AmountText,
   AppHeader,
+  HiddenAmountsBanner,
   ListDivider,
   ReorderableList,
   RoundIconButton,
@@ -61,6 +62,7 @@ export function AccountsScreen() {
             testID="account-new"
           />
         </View>
+        <HiddenAmountsBanner />
         {worth && (
           <>
             <SummaryCard

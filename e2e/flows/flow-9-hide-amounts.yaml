@@ -15,6 +15,9 @@ name: Flow 9 E - Hide amounts
 - longPressOn:
     id: home-mark
 - assertVisible: Amounts hidden
+- assertVisible: 'Amounts hidden. Tap a figure or use Face ID to show.'
+- assertVisible:
+    id: home-mark-hidden
 - assertVisible:
     id: net-balance
     text: '.*Amount hidden.*'

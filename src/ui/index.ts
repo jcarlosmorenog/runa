@@ -19,6 +19,7 @@ export { ExchangeAmountField } from './components/exchange-amount-field';
 export { FeeField } from './components/fee-field';
 export { HeaderButton } from './components/header-button';
 export { HeroAmountInput } from './components/hero-amount-input';
+export { HiddenAmountsBanner } from './components/hidden-amounts-banner';
 export { IconGrid } from './components/icon-grid';
 export { KeyboardDoneBar } from './components/keyboard-done-bar';
 export { LinkButton } from './components/link-button';

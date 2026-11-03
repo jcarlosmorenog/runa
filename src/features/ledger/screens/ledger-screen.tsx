@@ -1,6 +1,6 @@
 import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { AppHeader, spacing, useTheme } from '@/ui';
+import { AppHeader, HiddenAmountsBanner, spacing, useTheme } from '@/ui';
 
 import { DateNavigator } from '../components/date-navigator';
 import { DayList } from '../components/day-list';
@@ -22,6 +22,7 @@ export function LedgerScreen() {
         testID="ledger"
       >
         <DateNavigator />
+        <HiddenAmountsBanner />
         <NetBalanceCard />
         <QuickAddCard />
         <ToConfirmBanner />

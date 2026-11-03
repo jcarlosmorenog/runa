@@ -9,7 +9,7 @@ import { useHideAmounts } from '@/shared/hide-amounts';
 import { FakeDeviceAuth } from '@/testing/fakes/fake-device-auth';
 import { mxn } from '@/testing/fixtures';
 import { createTestServices } from '@/testing/test-services';
-import { AmountText, AppHeader, ToastProvider } from '@/ui';
+import { AmountText, AppHeader, HiddenAmountsBanner, ToastProvider } from '@/ui';
 
 import { HideAmountsSync } from '../components/hide-amounts-sync';
 import { SettingsScreen } from './settings-screen';
@@ -98,4 +98,29 @@ test('long press on ᚠ hides amounts with a toast; again asks Face ID to show t
   fireEvent(screen.getByTestId('app-header-brand'), 'longPress');
   expect(await screen.findByText('Amounts shown')).toBeOnTheScreen();
   expect(deviceAuth.prompts).toBe(1);
+});
+
+test('the banner says what is going on: Show asks Face ID, Hide hides again', async () => {
+  const deviceAuth = new FakeDeviceAuth();
+  const services = await createTestServices({ deviceAuth });
+  await services.hideAmounts();
+  await show(
+    services,
+    <>
+      <AppHeader />
+      <HiddenAmountsBanner />
+      {amount}
+    </>,
+  );
+  expect(
+    await screen.findByText('Amounts hidden. Tap a figure or use Face ID to show.'),
+  ).toBeOnTheScreen();
+  expect(screen.getByTestId('home-mark-hidden')).toBeOnTheScreen();
+  fireEvent.press(screen.getByText('Show'));
+  expect(
+    await screen.findByText('Amounts shown until Runa goes to the background.'),
+  ).toBeOnTheScreen();
+  expect(screen.getByTestId('amount')).toHaveTextContent(/250\.00/);
+  fireEvent.press(screen.getByText('Hide'));
+  await waitFor(() => expect(screen.getByTestId('amount')).toHaveTextContent('•••••'));
 });
