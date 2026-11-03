@@ -1,0 +1,86 @@
+appId: com.cmoreno-9930.runa
+name: Flow 1 - Sign in on runa-dev, set up, sync, restore on a new install
+---
+# Notion Flow 1 + Flow 9 H on the real backend. Phone A: a new account signs in, Restoring finds
+# nothing, setup with the sample data + an S2 expense, which sync. Phone B (a fresh install of the
+# same app; the Keychain keeps the old session): signs in, Restoring brings the data down, and the
+# Ledger opens with the expense.
+- runFlow:
+    file: ../subflows/launch.yaml
+    env:
+      SETUP: manual
+- runFlow: ../subflows/sign-in.yaml
+- takeScreenshot: live-1-code-entered
+- extendedWaitUntil:
+    visible:
+      id: setup-sample-data
+    timeout: 60000
+    label: A new account lands on setup after Restoring
+- tapOn:
+    id: setup-sample-data
+- extendedWaitUntil:
+    visible:
+      id: home-mark
+    timeout: 60000
+- assertVisible:
+    id: sync-chip
+# S2 on phone A, so an entry (not just accounts and categories) makes the round trip.
+- tapOn:
+    id: amount
+- inputText: '250'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- tapOn:
+    id: pick-category
+- tapOn:
+    id: category-Food
+- tapOn:
+    id: description
+- inputText: Tacos El Güero
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- tapOn:
+    id: add-entry
+- assertVisible: Expense added
+- waitForAnimationToEnd
+- tapOn:
+    id: tab-settings
+    retryTapIfNoChange: true
+- scrollUntilVisible:
+    element:
+      id: settings-sync
+- extendedWaitUntil:
+    visible: 'Sync & backup, Synced'
+    timeout: 60000
+    label: The sample data is on runa-dev
+- assertVisible:
+    id: settings-sign-out
+- takeScreenshot: live-2-synced
+
+# Phone B: same account, fresh install.
+- runFlow:
+    file: ../subflows/launch.yaml
+    env:
+      SETUP: manual
+- runFlow: ../subflows/sign-in.yaml
+- extendedWaitUntil:
+    visible:
+      id: home-mark
+    timeout: 90000
+    label: Restoring brings the data down and opens the Ledger
+- waitForAnimationToEnd
+- assertVisible:
+    id: entry-1
+    text: 'Expense, Tacos El Güero, Food, BBVA Débito, -250.00 Mexican pesos'
+- assertVisible:
+    id: net-balance
+    text: 'Net balance from .*: -250.00 Mexican pesos'
+- takeScreenshot: live-3-restored-ledger
+- tapOn:
+    id: tab-accounts
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible:
+      id: account-row-Wise
+    timeout: 30000
+- assertVisible:
+    id: account-row-BBVA Oro
+- takeScreenshot: live-4-restored-accounts

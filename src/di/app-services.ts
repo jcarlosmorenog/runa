@@ -23,10 +23,13 @@ import { type Backend, type Services, bindServices } from './services';
 
 /**
  * Supabase when the build has its URL and publishable key (.env.local); in development,
- * EXPO_PUBLIC_RUNA_BACKEND=demo runs an in-memory server (code 123456) to try sign-in and sync;
- * otherwise Runa stays on this iPhone (no sign-in, no sync).
+ * EXPO_PUBLIC_RUNA_BACKEND=demo runs an in-memory server (code 123456) to try sign-in and sync,
+ * and =none keeps Runa on this iPhone even with .env.local (Maestro: `pnpm start:e2e`; the .env
+ * files always reach a development bundle, so only a variable they don't set can switch off).
+ * Otherwise Runa stays on this iPhone (no sign-in, no sync).
  */
 function createBackend(installId: () => Promise<string>): Backend {
+  if (__DEV__ && process.env.EXPO_PUBLIC_RUNA_BACKEND === 'none') return null;
   const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
   const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   if (url && key) {

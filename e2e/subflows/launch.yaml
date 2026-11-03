@@ -1,11 +1,11 @@
-# Fresh launch of the dev build, pointed straight at the local Metro server
-# (skips the dev-launcher picker, onboarding and the floating Tools button).
+# Fresh launch of the dev build, pointed straight at the local Metro server (METRO_PORT, default
+# 8081; skips the dev-launcher picker, onboarding and the floating Tools button).
 appId: com.cmoreno-9930.runa
 ---
 - launchApp:
     clearState: true
     stopApp: true
-- openLink: exp+runa://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081&__expo_disable_onboarding=1&__expo_disable_fab=1
+- openLink: exp+runa://expo-development-client/?url=http%3A%2F%2Flocalhost%3A${METRO_PORT || 8081}&__expo_disable_onboarding=1&__expo_disable_fab=1
 - extendedWaitUntil:
     notVisible: 'Downloading.*'
     timeout: 60000
@@ -20,7 +20,8 @@ appId: com.cmoreno-9930.runa
           id: xmark
       - waitForAnimationToEnd
 # A fresh install opens on Flow 1 setup. Flows that start on the Ledger skip it with the dev
-# sample data; the S1 flow passes SETUP=manual and walks through it.
+# sample data; the S1 flow passes SETUP=manual and walks through it. Flows run without a backend:
+# with one (.env.local → runa-dev), setup starts on Sign in instead.
 - runFlow:
     when:
       true: ${SETUP != 'manual'}
@@ -29,6 +30,7 @@ appId: com.cmoreno-9930.runa
           visible:
             id: setup-sample-data
           timeout: 60000
+          label: Setup opens on this iPhone (Metro started with `pnpm start:e2e`, no backend)
       # After a fresh build the dev menu can open late, over setup: close it again.
       - waitForAnimationToEnd
       - runFlow:

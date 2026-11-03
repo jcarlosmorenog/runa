@@ -2,8 +2,8 @@ appId: com.cmoreno-9930.runa
 name: Flow 9 H - Sync & backup (this iPhone only)
 ---
 # Notion Flow 9 H on a build without a backend: no sign-in, no sync chip; Settings → Account →
-# Sync & backup says "On this iPhone only" and keeps Export. Sign-in and sync states are covered
-# by Jest (in-memory server) until the Supabase project exists (Build plan §7).
+# Sync & backup says "On this iPhone only" and keeps Export. Sign-in and sync on runa-dev:
+# e2e/live/flow-1-sign-in-restore.yaml (`pnpm e2e:supabase`).
 - runFlow: ../subflows/launch.yaml
 - extendedWaitUntil:
     visible:

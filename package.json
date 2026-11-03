@@ -65,12 +65,14 @@
   },
   "scripts": {
     "start": "expo start",
+    "start:e2e": "EXPO_PUBLIC_RUNA_BACKEND=none expo start --clear",
     "ios": "expo run:ios",
     "prebuild": "expo prebuild --clean --platform ios",
     "typecheck": "tsc --noEmit",
     "lint": "expo lint",
     "test": "jest",
     "e2e": "maestro test --test-output-dir e2e/output e2e/flows",
+    "e2e:supabase": "node scripts/e2e-supabase.mjs",
     "format": "prettier --write .",
     "db:generate": "drizzle-kit generate && node scripts/bundle-migrations.mjs",
     "test:supabase": "node scripts/test-supabase.mjs"

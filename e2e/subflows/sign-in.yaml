@@ -1,0 +1,25 @@
+# Flow 1 · 1–2 against a real backend: email, then the code from the admin API. Inputs from
+# `pnpm e2e:supabase`: EMAIL, SUPABASE_URL, SUPABASE_SECRET_KEY.
+appId: com.cmoreno-9930.runa
+---
+- extendedWaitUntil:
+    visible:
+      id: sign-in
+    timeout: 60000
+    label: Sign in opens (Metro started with `pnpm start`, .env.local → runa-dev)
+- tapOn:
+    id: sign-in-email
+- inputText: ${EMAIL}
+- runFlow: dismiss-keyboard.yaml
+- tapOn:
+    id: sign-in-send
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible:
+      id: sign-in-code-input
+    timeout: 30000
+- assertVisible: ${EMAIL}
+- runScript: ../scripts/sign-in-code.js
+- tapOn:
+    id: sign-in-code-input
+- inputText: ${output.code}
