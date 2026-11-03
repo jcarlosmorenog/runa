@@ -14,7 +14,15 @@ const config: ExpoConfig = {
     deploymentTarget: '26.0',
     supportsTablet: false,
   },
-  plugins: ['expo-router', 'expo-sqlite', 'expo-localization'],
+  plugins: [
+    'expo-router',
+    'expo-sqlite',
+    'expo-localization',
+    [
+      'expo-local-authentication',
+      { faceIDPermission: 'Runa uses Face ID to keep your finances private.' },
+    ],
+  ],
   experiments: {
     typedRoutes: true,
     reactCompiler: true,

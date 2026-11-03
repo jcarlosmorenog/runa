@@ -1,4 +1,5 @@
 import type { CurrencyCode } from '../money';
+import type { AppLock } from '../security';
 import type { SetupProgress } from '../setup';
 import type { Query } from './ledger-queries';
 
@@ -9,6 +10,8 @@ export type Settings = {
   setupProgress: SetupProgress;
   /** When setup ended (epoch ms); from then on the app opens on the Ledger. */
   setupCompletedAt: number;
+  /** Flow 9 D: Face ID lock and Require after; this device only. */
+  appLock: AppLock;
 };
 export type SettingKey = keyof Settings;
 

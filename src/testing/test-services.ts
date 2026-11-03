@@ -4,6 +4,7 @@ import { fxRates } from '@/infrastructure/db/schema';
 
 import { FakeCalendar } from './fakes/fake-calendar';
 import { FakeClock } from './fakes/fake-clock';
+import { FakeDeviceAuth } from './fakes/fake-device-auth';
 import { SequentialIds } from './fakes/sequential-ids';
 import {
   INTEREST_EARNED,
@@ -53,6 +54,8 @@ type Options = {
   rates?: { date: string; base: string; quote: string; rate: string }[];
   /** A fresh install: no accounts, categories or settings (Flow 1 setup). */
   fresh?: boolean;
+  /** Face ID: succeeds unless the test says otherwise. */
+  deviceAuth?: FakeDeviceAuth;
 };
 
 /**
@@ -63,11 +66,12 @@ export async function createTestServices({
   calendar = new FakeCalendar(),
   rates = [],
   fresh = false,
+  deviceAuth = new FakeDeviceAuth(),
 }: Options = {}): Promise<Services> {
   const ids = new SequentialIds('id');
   const db = createTestDatabase();
   const repos = createSqliteRepositories(db, { clock: new FakeClock(), ids });
-  if (fresh) return bindServices(repos, { ids, calendar });
+  if (fresh) return bindServices(repos, { ids, calendar, deviceAuth });
   const card = anAccount({ id: TEST_CARD, name: 'BBVA Oro', type: 'credit_card', sortOrder: 3 });
   for (const account of [...SCENARIO_ACCOUNTS, card]) await repos.accounts.saveAccount(account);
   for (const category of [...SCENARIO_CATEGORIES, INTEREST_EARNED, ...MOVEMENT_LABELS]) {
@@ -77,5 +81,5 @@ export async function createTestServices({
     db.insert(fxRates)
       .values({ ...rate, source: 'banxico', updatedAt: 0 })
       .run();
-  return bindServices(repos, { ids, calendar });
+  return bindServices(repos, { ids, calendar, deviceAuth });
 }

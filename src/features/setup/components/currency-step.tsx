@@ -1,14 +1,12 @@
 import { Fragment, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { useServices } from '@/di';
 import { BASE_CURRENCY } from '@/domain/finance';
 import { type CatalogCurrency, CURRENCY_CATALOG, type CurrencyCode } from '@/domain/money';
 import { useT } from '@/shared/i18n';
 import {
   Button,
   Icon,
-  LinkButton,
   ListDivider,
   Notice,
   SectionLabel,
@@ -29,7 +27,6 @@ const SUGGESTED = CURRENCY_CATALOG.slice(0, 2).map((c) => c.code);
 export function CurrencyStep() {
   const { colors } = useTheme();
   const { t, language } = useT();
-  const services = useServices();
   const { progress, update } = useSetup();
   const [query, setQuery] = useState('');
   if (!progress) return null;
@@ -83,16 +80,6 @@ export function CurrencyStep() {
             onPress={() => update({ step: 'categories' })}
             testID="setup-continue"
           />
-          {services.loadSampleData && (
-            <View style={styles.center}>
-              <LinkButton
-                icon="flask-conical"
-                label={t('setup.currency.sampleData')}
-                onPress={() => void services.loadSampleData?.()}
-                testID="setup-sample-data"
-              />
-            </View>
-          )}
         </>
       }
     >

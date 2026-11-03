@@ -1,21 +1,29 @@
 appId: com.cmoreno-9930.runa
 name: S1 - First run setup with opening balances
 ---
-# Notion page 6, S1 + Flow 1 steps: base currency → categories → accounts → All set → Ledger.
+# Notion page 6, S1 + Flow 1 steps: Face ID (Not now) → base currency → categories → accounts →
+# All set → Ledger.
 - runFlow:
     file: ../subflows/launch.yaml
     env:
       SETUP: manual
 - extendedWaitUntil:
-    visible: 'Step 1 of 3'
+    visible: 'Step 1 of 4'
     timeout: 60000
+- assertVisible:
+    id: setup-face-id-enable
+- takeScreenshot: s1-0-face-id
+- tapOn:
+    id: setup-face-id-skip
+
+- assertVisible: 'Step 2 of 4'
 - assertVisible:
     id: currency-MXN
 - takeScreenshot: s1-1-currency
 - tapOn:
     id: setup-continue
 
-- assertVisible: 'Step 2 of 3'
+- assertVisible: 'Step 3 of 4'
 - tapOn:
     id: seed-clothes
 - assertVisible: '17 of 18 selected.*'

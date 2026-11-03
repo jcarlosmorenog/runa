@@ -100,6 +100,12 @@ import {
   updateInvestment,
 } from '@/application/investments';
 import { addManualRate, deleteManualRate } from '@/application/rates';
+import {
+  type AuthPrompt,
+  disableAppLock,
+  enableAppLock,
+  setRequireAfter,
+} from '@/application/security';
 import { finishSetup, leaveSetup, saveSetupProgress } from '@/application/setup';
 import type { AccountDraft } from '@/domain/accounts';
 import type { Category, SeedLanguage } from '@/domain/categories';
@@ -111,6 +117,8 @@ import type {
   AccountWriter,
   CategoryReader,
   CategoryWriter,
+  DeviceAuth,
+  DeviceAuthResult,
   FxRateReader,
   FxRateWriter,
   IdGenerator,
@@ -124,6 +132,7 @@ import type {
   TransactionReader,
   TransactionWriter,
 } from '@/domain/ports';
+import type { RequireAfter } from '@/domain/security';
 import type { SetupProgress } from '@/domain/setup';
 import type { LocalDate } from '@/domain/time';
 
@@ -134,6 +143,8 @@ export type Services = {
   readonly categories: CategoryReader;
   readonly settings: SettingsReader;
   readonly calendar: LocalCalendar;
+  /** Face ID / passcode prompts (App lock, Hide amounts, Export). */
+  readonly deviceAuth: DeviceAuth;
   /** A client-generated UUIDv7, for drafts that must keep their id until saved (setup accounts). */
   newId(): string;
   createAccount(draft: AccountDraft): Promise<void>;
@@ -190,6 +201,10 @@ export type Services = {
   /** null goes back to the calculated To pay. */
   setStatementAmount(id: string, closedOn: LocalDate, amount: Money | null): Promise<void>;
   saveSetupProgress(progress: SetupProgress): Promise<void>;
+  /** Flow 9 D · App lock: on asks Face ID once; Require after is kept when it goes off. */
+  enableAppLock(prompt: AuthPrompt): Promise<DeviceAuthResult>;
+  disableAppLock(): Promise<void>;
+  setRequireAfter(requireAfter: RequireAfter): Promise<void>;
   finishSetup(progress: SetupProgress, language: SeedLanguage): Promise<void>;
   leaveSetup(): Promise<void>;
   /** Development builds only: skips setup with the mocks' sample accounts. */
@@ -247,14 +262,20 @@ export type Repositories = {
 /** Binds use cases to repositories. Shared by the app and by feature tests (on a test DB). */
 export function bindServices(
   repos: Repositories,
-  { ids, calendar }: { ids: IdGenerator; calendar: LocalCalendar },
+  {
+    ids,
+    calendar,
+    deviceAuth,
+  }: { ids: IdGenerator; calendar: LocalCalendar; deviceAuth: DeviceAuth },
 ): Services {
+  const security = { settings: repos.settings, deviceAuth };
   return {
     ledger: repos.ledger,
     accounts: repos.accounts,
     categories: repos.categories,
     settings: repos.settings,
     calendar,
+    deviceAuth,
     newId: () => ids.next(),
     createAccount: (draft) => createAccount({ ...repos, calendar }, draft),
     createLoan: (draft) => createLoan({ ...repos, ids, calendar }, draft),
@@ -289,6 +310,9 @@ export function bindServices(
     moveAccount: (id, toIndex) => moveAccount(repos, id, toIndex),
     setStatementAmount: (id, closedOn, amount) => setStatementAmount(repos, id, closedOn, amount),
     saveSetupProgress: (progress) => saveSetupProgress(repos, progress),
+    enableAppLock: (prompt) => enableAppLock(security, prompt),
+    disableAppLock: () => disableAppLock(security),
+    setRequireAfter: (requireAfter) => setRequireAfter(security, requireAfter),
     finishSetup: (progress, language) =>
       finishSetup({ ...repos, ids, calendar }, progress, language),
     leaveSetup: () => leaveSetup({ ...repos, calendar }),

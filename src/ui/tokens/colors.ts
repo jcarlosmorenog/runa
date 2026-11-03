@@ -33,6 +33,14 @@ const light = {
   toastAction: '#86EFAC',
   toastActionBg: '#FFFFFF1F',
   shadow: '#00000033',
+  /** App lock cover (Flow 1 · 11): the same opaque green in light and dark. */
+  lockBg: '#0F2A1A',
+  lockText: '#FFFFFF',
+  lockTextDim: '#FFFFFF99',
+  lockErrorBg: '#FF3B3026',
+  lockErrorIcon: '#FF8A80',
+  lockErrorText: '#FFB4AD',
+  lockLink: '#86EFAC',
 };
 
 export type ThemeColors = { readonly [K in keyof typeof light]: string };
@@ -65,6 +73,14 @@ const dark: ThemeColors = {
   toastAction: '#86EFAC',
   toastActionBg: '#FFFFFF1F',
   shadow: '#00000080',
+  /** App lock cover (Flow 1 · 11): the same opaque green in light and dark. */
+  lockBg: '#0F2A1A',
+  lockText: '#FFFFFF',
+  lockTextDim: '#FFFFFF99',
+  lockErrorBg: '#FF3B3026',
+  lockErrorIcon: '#FF8A80',
+  lockErrorText: '#FFB4AD',
+  lockLink: '#86EFAC',
 };
 
 export const themeColors: Readonly<Record<ColorScheme, ThemeColors>> = { light, dark };

@@ -4,6 +4,7 @@ import { adoptExistingData, leaveSetup } from '@/application/setup';
 import { createSqliteRepositories } from '@/infrastructure/db';
 import { openDatabase } from '@/infrastructure/db/open-database';
 import { DeviceCalendar, SystemClock } from '@/infrastructure/device/device-calendar';
+import { LocalAuthentication } from '@/infrastructure/device/local-authentication';
 import { UuidV7Generator } from '@/infrastructure/device/uuid-v7';
 import { type AppLanguage, i18n } from '@/shared/i18n';
 
@@ -17,7 +18,7 @@ export function createAppServices(): Services {
   const calendar = new DeviceCalendar(clock);
   const repos = createSqliteRepositories(openDatabase(), { clock, ids });
   void adoptExistingData({ ...repos, calendar });
-  const services = bindServices(repos, { ids, calendar });
+  const services = bindServices(repos, { ids, calendar, deviceAuth: new LocalAuthentication() });
   // Open-ended series stay a year ahead (Flow 4 E).
   void services.extendSeries();
   if (!__DEV__) return services;

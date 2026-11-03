@@ -1,17 +1,26 @@
+import Constants from 'expo-constants';
 import { router } from 'expo-router';
-import { ScrollView, StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet, Text } from 'react-native';
 
-import { useServices } from '@/di';
+import { useDeviceAuthKind, useServices } from '@/di';
 import { seriesProgress } from '@/domain/schedules';
 import { useT } from '@/shared/i18n';
 import { useObservable } from '@/shared/use-observable';
-import { DetailRow, ListDivider, SectionLabel, Surface, spacing, useTheme } from '@/ui';
+import { DetailRow, ListDivider, SectionLabel, Surface, spacing, typography, useTheme } from '@/ui';
 
-/** Settings (Flow 9). For now General → Categories, Recurring and Exchange rates; the rest arrives with M3. */
+/**
+ * Settings (Flow 9 A): General (Categories, Recurring, Exchange rates) and Privacy & security (App
+ * lock); the rest of Flow 9 arrives with M3.
+ */
 export function SettingsScreen() {
   const { colors } = useTheme();
   const { t } = useT();
-  const { ledger } = useServices();
+  const { ledger, settings } = useServices();
+  const kind = useDeviceAuthKind();
+  const appLock = useObservable(settings.setting('appLock'));
+  const method = t(
+    `security.method_${kind === 'face_id' || kind === 'touch_id' ? kind : 'passcode'}`,
+  );
   const count = [
     ...(useObservable(ledger.allCategories('expense')) ?? []),
     ...(useObservable(ledger.allCategories('income')) ?? []),
@@ -61,6 +70,27 @@ export function SettingsScreen() {
           testID="settings-rates"
         />
       </Surface>
+
+      <SectionLabel>{t('settings.privacy')}</SectionLabel>
+      <Surface padded={false}>
+        <DetailRow
+          icon="lock"
+          label={t('security.appLock')}
+          value={
+            appLock?.enabled
+              ? t('security.rowValue', {
+                  method,
+                  after: t(`security.after_${appLock.requireAfter}`),
+                })
+              : t('security.off')
+          }
+          onPress={() => router.push('/settings/app-lock')}
+          testID="settings-app-lock"
+        />
+      </Surface>
+      <Text style={[typography.subhead, styles.footer, { color: colors.textSecondary }]}>
+        {t('settings.version', { version: Constants.expoConfig?.version ?? '' })}
+      </Text>
     </ScrollView>
   );
 }
@@ -69,5 +99,9 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: spacing.gutter,
     paddingBottom: spacing.gutter * 4,
+  },
+  footer: {
+    textAlign: 'center',
+    paddingTop: spacing.xl * 2,
   },
 });

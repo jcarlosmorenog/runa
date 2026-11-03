@@ -8,14 +8,23 @@ import { AccountsStep } from '../components/accounts-step';
 import { AllSetStep } from '../components/all-set-step';
 import { CategoriesStep } from '../components/categories-step';
 import { CurrencyStep } from '../components/currency-step';
+import { FaceIdStep } from '../components/face-id-step';
 import { StepHeader } from '../components/step-header';
 import { useSetup } from '../hooks/use-setup';
 
-const PAGES = { currency: CurrencyStep, categories: CategoriesStep, accounts: AccountsStep };
+const PAGES = {
+  face_id: FaceIdStep,
+  currency: CurrencyStep,
+  categories: CategoriesStep,
+  accounts: AccountsStep,
+};
 // "done" is All set, after the numbered steps.
 const NUMBERED = SETUP_STEPS.length - 1;
 
-/** Flow 1 local setup, one decision per page: Base currency → Categories → Accounts → All set. */
+/**
+ * Flow 1 local setup, one decision per page: Face ID → Base currency → Categories → Accounts → All
+ * set.
+ */
 export function SetupScreen() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();

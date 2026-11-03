@@ -1,8 +1,8 @@
 import { type AccountDraft, openingBalanceOf } from '../accounts';
 import { type CurrencyCode, type Money, add, money } from '../money';
 
-/** Flow 1 local setup, in order. Face ID (step 1 in the design) joins with App lock. */
-export const SETUP_STEPS = ['currency', 'categories', 'accounts', 'done'] as const;
+/** Flow 1 local setup, in order: Face ID (App lock) → Base currency → Categories → Accounts. */
+export const SETUP_STEPS = ['face_id', 'currency', 'categories', 'accounts', 'done'] as const;
 export type SetupStep = (typeof SETUP_STEPS)[number];
 
 /** Everything setup has collected so far: kept on the device so it reopens at the same step. */
@@ -15,7 +15,7 @@ export type SetupProgress = {
 };
 
 export function initialSetupProgress(baseCurrency: CurrencyCode): SetupProgress {
-  return { step: 'currency', baseCurrency, skip: [], accounts: [] };
+  return { step: 'face_id', baseCurrency, skip: [], accounts: [] };
 }
 
 /** Starting net worth per currency, in the order currencies first appear. */

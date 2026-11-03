@@ -4,14 +4,14 @@ import type { IconName } from '../icons/registry';
 import { Icon } from '../primitives/icon';
 import { spacing, useTheme } from '../tokens';
 
-/** Accent text action with an icon (+ Add fee). */
+/** Accent text action, usually with an icon (+ Add fee); text only for Not now. */
 export function LinkButton({
   icon,
   label,
   onPress,
   testID,
 }: {
-  icon: IconName;
+  icon?: IconName;
   label: string;
   onPress: () => void;
   testID?: string;
@@ -25,7 +25,7 @@ export function LinkButton({
       hitSlop={8}
       style={({ pressed }) => [styles.link, pressed && styles.pressed]}
     >
-      <Icon name={icon} size={17} color={colors.accent} />
+      {icon && <Icon name={icon} size={17} color={colors.accent} />}
       <Text style={[styles.label, { color: colors.accent }]}>{label}</Text>
     </Pressable>
   );

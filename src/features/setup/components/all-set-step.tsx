@@ -2,11 +2,12 @@ import { Fragment } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useServices } from '@/di';
+import { useDeviceAuthKind, useServices } from '@/di';
 import { SEED_CATEGORIES } from '@/domain/categories';
 import { formatAmount } from '@/shared/format';
 import { useQuickAddRequest } from '@/shared/quick-add-request';
 import { useT } from '@/shared/i18n';
+import { useObservable } from '@/shared/use-observable';
 import {
   AmountText,
   BrandMark,
@@ -33,6 +34,8 @@ export function AllSetStep() {
   const services = useServices();
   const { progress } = useSetup();
   const { total, unconverted } = useNetWorth(progress?.accounts ?? []);
+  const kind = useDeviceAuthKind();
+  const appLock = useObservable(services.settings.setting('appLock'));
   if (!progress) return null;
 
   const skip = new Set(progress.skip);
@@ -40,7 +43,13 @@ export function AllSetStep() {
   const chosen = SEED_CATEGORIES.filter(
     (s) => !s.builtIn && !skip.has(s.key) && !(s.parentKey && skip.has(s.parentKey)),
   ).length;
+  const method = kind === 'face_id' || kind === 'touch_id' ? kind : 'passcode';
   const rows: { icon: IconName; label: string; value: string }[] = [
+    {
+      icon: method === 'touch_id' ? 'fingerprint-pattern' : 'scan-face',
+      label: t(`security.method_${method}`),
+      value: t(appLock?.enabled ? 'setup.done.on' : 'setup.done.off'),
+    },
     {
       icon: 'circle-dollar-sign',
       label: t('setup.done.baseCurrency'),

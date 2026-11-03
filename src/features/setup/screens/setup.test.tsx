@@ -4,6 +4,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { type Services, ServicesProvider } from '@/di';
+import { FakeDeviceAuth } from '@/testing/fakes/fake-device-auth';
 import { mxn } from '@/testing/fixtures';
 import { createTestServices } from '@/testing/test-services';
 import { ToastProvider } from '@/ui';
@@ -70,17 +71,26 @@ beforeEach(() => {
   useSetupStore.setState({ progress: null });
 });
 
-test('S1: currency → categories → an account → All set → Ledger', async () => {
+test('S1: Face ID → currency → categories → an account → All set → Ledger', async () => {
   const services = await freshServices();
   const { user, swap } = await show(services, <SetupScreen />);
 
-  // Step 1: MXN preselected.
-  expect(await screen.findByText('Step 1 of 3')).toBeOnTheScreen();
+  // Step 1: Face ID asks once and turns App lock on (Immediately).
+  expect(await screen.findByText('Step 1 of 4')).toBeOnTheScreen();
+  expect(await screen.findByText('Lock Runa with Face ID')).toBeOnTheScreen();
+  await user.press(screen.getByTestId('setup-face-id-enable'));
+  expect(await services.settings.getSetting('appLock')).toEqual({
+    enabled: true,
+    requireAfter: 0,
+  });
+
+  // Step 2: MXN preselected.
+  expect(await screen.findByText('Step 2 of 4')).toBeOnTheScreen();
   expect(screen.getByTestId('currency-MXN')).toBeChecked();
   await user.press(screen.getByTestId('setup-continue'));
 
   // Step 2: uncheck Clothes.
-  expect(await screen.findByText('Step 2 of 3')).toBeOnTheScreen();
+  expect(await screen.findByText('Step 3 of 4')).toBeOnTheScreen();
   expect(screen.getByText('18 of 18 selected')).toBeOnTheScreen();
   await user.press(screen.getByTestId('seed-clothes'));
   expect(screen.getByText('17 of 18 selected')).toBeOnTheScreen();
@@ -111,6 +121,7 @@ test('S1: currency → categories → an account → All set → Ledger', async 
   // All set, then the Ledger.
   expect(await screen.findByText("You're all set")).toBeOnTheScreen();
   expect(screen.getByTestId('all-set-net-worth')).toHaveTextContent('61,480.00MXN');
+  expect(screen.getByLabelText('Face ID, On')).toBeOnTheScreen();
   const [balance] = await services.ledger.accountBalances().get();
   expect(balance?.balance).toEqual(mxn(61480));
   expect(await services.categories.findCategoryByName('Clothes')).toBeNull();
@@ -128,9 +139,22 @@ test('reopens at the saved step; Back goes to the previous one', async () => {
     accounts: [],
   });
   const { user } = await show(services, <SetupScreen />);
-  expect(await screen.findByText('Step 3 of 3')).toBeOnTheScreen();
+  expect(await screen.findByText('Step 4 of 4')).toBeOnTheScreen();
   await user.press(screen.getByTestId('setup-back'));
-  expect(await screen.findByText('Step 2 of 3')).toBeOnTheScreen();
+  expect(await screen.findByText('Step 3 of 4')).toBeOnTheScreen();
+});
+
+test('Face ID: Not now goes on with App lock off; a passcode-only iPhone says so', async () => {
+  const services = await createTestServices({
+    fresh: true,
+    deviceAuth: new FakeDeviceAuth('passcode'),
+  });
+  const { user } = await show(services, <SetupScreen />);
+  expect(await screen.findByText('Lock Runa with your passcode')).toBeOnTheScreen();
+  expect(screen.getByText('Use device passcode')).toBeOnTheScreen();
+  await user.press(screen.getByTestId('setup-face-id-skip'));
+  expect(await screen.findByText('Step 2 of 4')).toBeOnTheScreen();
+  expect(await services.settings.getSetting('appLock')).toBeNull();
 });
 
 test('credit card sheet: name required, then cut and due day', async () => {

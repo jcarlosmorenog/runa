@@ -39,8 +39,8 @@ import CircleParking from 'lucide-react-native/icons/circle-parking';
 import CirclePlus from 'lucide-react-native/icons/circle-plus';
 import CircleX from 'lucide-react-native/icons/circle-x';
 import Clock from 'lucide-react-native/icons/clock';
-import CloudOff from 'lucide-react-native/icons/cloud-off';
 import Cloud from 'lucide-react-native/icons/cloud';
+import CloudOff from 'lucide-react-native/icons/cloud-off';
 import Coffee from 'lucide-react-native/icons/coffee';
 import Coins from 'lucide-react-native/icons/coins';
 import CornerDownRight from 'lucide-react-native/icons/corner-down-right';
@@ -52,6 +52,7 @@ import Eye from 'lucide-react-native/icons/eye';
 import EyeOff from 'lucide-react-native/icons/eye-off';
 import FileText from 'lucide-react-native/icons/file-text';
 import Film from 'lucide-react-native/icons/film';
+import FingerprintPattern from 'lucide-react-native/icons/fingerprint-pattern';
 import Flame from 'lucide-react-native/icons/flame';
 import FlaskConical from 'lucide-react-native/icons/flask-conical';
 import Fuel from 'lucide-react-native/icons/fuel';
@@ -61,6 +62,7 @@ import Gift from 'lucide-react-native/icons/gift';
 import Glasses from 'lucide-react-native/icons/glasses';
 import Globe from 'lucide-react-native/icons/globe';
 import GraduationCap from 'lucide-react-native/icons/graduation-cap';
+import Grid3x3 from 'lucide-react-native/icons/grid-3x3';
 import Hammer from 'lucide-react-native/icons/hammer';
 import HandCoins from 'lucide-react-native/icons/hand-coins';
 import Headphones from 'lucide-react-native/icons/headphones';
@@ -90,10 +92,12 @@ import Pizza from 'lucide-react-native/icons/pizza';
 import Plane from 'lucide-react-native/icons/plane';
 import Plus from 'lucide-react-native/icons/plus';
 import ReceiptText from 'lucide-react-native/icons/receipt-text';
+import RectangleEllipsis from 'lucide-react-native/icons/rectangle-ellipsis';
 import RefreshCw from 'lucide-react-native/icons/refresh-cw';
 import Repeat from 'lucide-react-native/icons/repeat';
 import RotateCcw from 'lucide-react-native/icons/rotate-ccw';
 import Sandwich from 'lucide-react-native/icons/sandwich';
+import ScanFace from 'lucide-react-native/icons/scan-face';
 import School from 'lucide-react-native/icons/school';
 import Scissors from 'lucide-react-native/icons/scissors';
 import Search from 'lucide-react-native/icons/search';
@@ -174,8 +178,8 @@ export const icons = {
   'circle-plus': CirclePlus,
   'circle-x': CircleX,
   clock: Clock,
-  'cloud-off': CloudOff,
   cloud: Cloud,
+  'cloud-off': CloudOff,
   coffee: Coffee,
   coins: Coins,
   'corner-down-right': CornerDownRight,
@@ -187,6 +191,7 @@ export const icons = {
   'eye-off': EyeOff,
   'file-text': FileText,
   film: Film,
+  'fingerprint-pattern': FingerprintPattern,
   flame: Flame,
   'flask-conical': FlaskConical,
   fuel: Fuel,
@@ -196,6 +201,7 @@ export const icons = {
   glasses: Glasses,
   globe: Globe,
   'graduation-cap': GraduationCap,
+  'grid-3x3': Grid3x3,
   hammer: Hammer,
   'hand-coins': HandCoins,
   headphones: Headphones,
@@ -225,10 +231,12 @@ export const icons = {
   plane: Plane,
   plus: Plus,
   'receipt-text': ReceiptText,
+  'rectangle-ellipsis': RectangleEllipsis,
   'refresh-cw': RefreshCw,
   repeat: Repeat,
   'rotate-ccw': RotateCcw,
   sandwich: Sandwich,
+  'scan-face': ScanFace,
   school: School,
   scissors: Scissors,
   search: Search,
