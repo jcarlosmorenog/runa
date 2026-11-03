@@ -7,9 +7,12 @@ import { useQuickAddRequest, type QuickAddRequest } from '@/shared/quick-add-req
 import { useT } from '@/shared/i18n';
 import { useToast } from '@/ui';
 
+const EDITABLE = new Set(['cash', 'bank', 'credit_card', 'investment', 'asset']);
+
 /**
  * Flow 5 C, E, H: the detail's quick-add buttons and its ⋯ menu (Edit · Adjust balance · Archive /
- * Delete; loans: Edit terms · Archive at 0 / Delete before any payment).
+ * Delete; loans: Edit terms · Archive at 0 / Delete before any payment). Accounts with entries are
+ * archived; never-used ones are deleted instead.
  */
 export function useAccountActions(detail: AccountDetail | null | undefined) {
   const services = useServices();
@@ -88,11 +91,8 @@ export function useAccountActions(detail: AccountDetail | null | undefined) {
     ]);
   }
 
-  /** Accounts with entries are archived; never-used ones are deleted instead. */
-  const canEdit =
-    detail?.account.type === 'cash' ||
-    detail?.account.type === 'bank' ||
-    detail?.account.type === 'credit_card';
+  // Loans change with Edit terms (Flow 5 E) instead.
+  const canEdit = !!detail && EDITABLE.has(detail.account.type);
   return {
     quickAdd,
     edit,

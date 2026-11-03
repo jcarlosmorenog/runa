@@ -1,0 +1,75 @@
+appId: com.cmoreno-9930.runa
+name: Flow 5 H - Edit an asset
+---
+# Notion Flow 5 H: Edit uses the New account form without the value. The Mazda CX-5 (312,540)
+# gets a new name and purchase price. Money lent is flow-5-edit-lending (a second New account
+# sheet in one run drops its tap in Maestro).
+- runFlow: ../subflows/launch.yaml
+- extendedWaitUntil:
+    visible:
+      id: home-mark
+    timeout: 60000
+- tapOn:
+    id: tab-accounts
+- tapOn:
+    id: account-new
+- waitForAnimationToEnd
+- tapOn: New account
+- waitForAnimationToEnd
+- tapOn:
+    id: new-asset
+- tapOn:
+    id: asset-name
+- inputText: Mazda CX-5
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- tapOn:
+    id: asset-value-input
+- inputText: '312540'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- tapOn:
+    id: asset-price
+- inputText: '400000'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+# The first tap after the keyboard closes can be dropped in these sheets: wait, retry.
+- waitForAnimationToEnd
+- tapOn:
+    id: asset-save
+    retryTapIfNoChange: true
+- assertVisible: Account added
+- scrollUntilVisible:
+    element:
+      id: account-row-Mazda CX-5
+    centerElement: true
+- tapOn:
+    id: account-row-Mazda CX-5
+    retryTapIfNoChange: true
+- assertVisible: 'Bought for 400,000 · −22 %'
+
+# Edit: new name and price; the value stays.
+- tapOn:
+    id: account-more
+- tapOn: Edit
+- waitForAnimationToEnd
+- assertVisible: 'To change its value, use Revalue.'
+- tapOn:
+    id: asset-name
+- eraseText: 12
+- inputText: Mazda 2021
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- tapOn:
+    id: asset-price
+- eraseText: 12
+- inputText: '380000'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- takeScreenshot: edit-1-asset-form
+- waitForAnimationToEnd
+- tapOn:
+    id: asset-save
+    retryTapIfNoChange: true
+- assertVisible: Account saved
+- assertVisible: Mazda 2021
+- assertVisible: 'Bought for 380,000 · −18 %'
+- assertVisible:
+    id: asset-value
+    text: '312,540.00.*'
+- takeScreenshot: edit-2-asset-detail

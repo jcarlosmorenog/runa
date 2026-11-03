@@ -1,6 +1,7 @@
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import type { InvestmentDraft } from '@/application/investments';
+import type { InvestmentDraft, InvestmentEdit } from '@/application/investments';
+import type { Account } from '@/domain/accounts';
 import { ACCOUNT_FORM_CURRENCIES } from '@/shared/account-form';
 import { formatAmount } from '@/shared/format';
 import { useT } from '@/shared/i18n';
@@ -14,6 +15,7 @@ import {
   HeaderButton,
   Icon,
   KeyboardDoneBar,
+  LockedCurrency,
   SegmentedControl,
   TextField,
   radius,
@@ -27,19 +29,34 @@ import { useInvestmentForm } from '../hooks/use-investment-form';
 type InvestmentFormSheetProps = {
   nameError: string | null;
   onCancel: () => void;
-  onSubmit: (draft: InvestmentDraft) => void;
+  /** A new investment (Flow 5 B). */
+  onSubmit?: (draft: InvestmentDraft) => void;
+  /** Editing a saved one (Flow 5 H): no holdings or value; currency locked once used. */
+  saved?: { account: Account; currencyLocked: boolean };
+  onSave?: (edit: InvestmentEdit) => void;
 };
 
 /** Flow 5 B · Investment: holdings (symbol, quantity, average cost, price) + cash, or one total. */
-export function InvestmentFormSheet({ nameError, onCancel, onSubmit }: InvestmentFormSheetProps) {
+export function InvestmentFormSheet({
+  nameError,
+  onCancel,
+  onSubmit,
+  saved,
+  onSave,
+}: InvestmentFormSheetProps) {
   const { colors } = useTheme();
   const { t } = useT();
-  const form = useInvestmentForm();
+  const form = useInvestmentForm(saved?.account);
   const { values: v, set } = form;
 
   function save() {
+    if (saved) {
+      const edit = form.edit();
+      if (edit) onSave?.(edit);
+      return;
+    }
     const draft = form.draft();
-    if (draft) onSubmit(draft);
+    if (draft) onSubmit?.(draft);
   }
 
   return (
@@ -50,10 +67,10 @@ export function InvestmentFormSheet({ nameError, onCancel, onSubmit }: Investmen
           accessibilityRole="header"
           style={[typography.headline, { color: colors.textPrimary }]}
         >
-          {t('invest.title')}
+          {saved ? t('accounts.editTitle', { name: saved.account.name }) : t('invest.title')}
         </Text>
         <HeaderButton
-          label={t('accountForm.add')}
+          label={t(saved ? 'accountForm.save' : 'accountForm.add')}
           bold
           disabled={!form.canAdd}
           onPress={save}
@@ -88,132 +105,144 @@ export function InvestmentFormSheet({ nameError, onCancel, onSubmit }: Investmen
             />
           </FormField>
           <FormField label={t('accountForm.currency')}>
-            <SegmentedControl
-              options={ACCOUNT_FORM_CURRENCIES.map((code) => ({ value: code, label: code }))}
-              value={v.currency}
-              onChange={set.currency}
-              testID="investment-currency"
-            />
+            {saved?.currencyLocked ? (
+              <LockedCurrency currency={v.currency} reason={t('accounts.currencyLocked')} />
+            ) : (
+              <SegmentedControl
+                options={ACCOUNT_FORM_CURRENCIES.map((code) => ({ value: code, label: code }))}
+                value={v.currency}
+                onChange={set.currency}
+                testID="investment-currency"
+              />
+            )}
           </FormField>
         </View>
-        <FormField label={t('invest.trackBy')} flex={0}>
-          <SegmentedControl
-            options={[
-              { value: 'holdings', label: t('invest.trackHoldings') },
-              { value: 'total', label: t('invest.trackTotal') },
-            ]}
-            value={v.trackBy}
-            onChange={set.trackBy}
-            testID="investment-track"
-          />
+        {saved ? (
           <Text style={[typography.subhead, { color: colors.textSecondary }]}>
-            {t(v.trackBy === 'holdings' ? 'invest.trackHoldingsHint' : 'invest.trackTotalHint')}
+            {t(v.trackBy === 'holdings' ? 'invest.editHoldingsHint' : 'invest.editTotalHint')}
           </Text>
-        </FormField>
+        ) : (
+          <>
+            <FormField label={t('invest.trackBy')} flex={0}>
+              <SegmentedControl
+                options={[
+                  { value: 'holdings', label: t('invest.trackHoldings') },
+                  { value: 'total', label: t('invest.trackTotal') },
+                ]}
+                value={v.trackBy}
+                onChange={set.trackBy}
+                testID="investment-track"
+              />
+              <Text style={[typography.subhead, { color: colors.textSecondary }]}>
+                {t(v.trackBy === 'holdings' ? 'invest.trackHoldingsHint' : 'invest.trackTotalHint')}
+              </Text>
+            </FormField>
 
-        {v.trackBy === 'holdings' &&
-          form.holdings.map(({ row, value }, index) => (
-            <View
-              key={row.key}
-              style={[styles.holding, { borderColor: colors.border }]}
-              testID={`investment-holding-${index}`}
-            >
-              <View style={styles.pair}>
-                <FormField label={t('invest.symbol')}>
-                  <TextField
-                    value={row.symbol}
-                    onChangeText={(symbol) => form.updateHolding(row.key, { symbol })}
-                    autoCapitalize="characters"
-                    placeholder="NVDA"
-                    maxLength={12}
-                    testID={`investment-symbol-${index}`}
-                  />
-                </FormField>
-                <FormField label={t('invest.quantity')}>
-                  <TextField
-                    value={row.quantity}
-                    onChangeText={(quantity) => form.updateHolding(row.key, { quantity })}
-                    placeholder="10"
-                    keyboardType="decimal-pad"
-                    maxLength={14}
-                    testID={`investment-quantity-${index}`}
-                  />
-                </FormField>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={t('invest.removeHolding')}
-                  onPress={() => form.removeHolding(row.key)}
-                  hitSlop={8}
-                  style={styles.remove}
+            {v.trackBy === 'holdings' &&
+              form.holdings.map(({ row, value }, index) => (
+                <View
+                  key={row.key}
+                  style={[styles.holding, { borderColor: colors.border }]}
+                  testID={`investment-holding-${index}`}
                 >
-                  <Icon name="trash" size={18} color={colors.expense} />
-                </Pressable>
-              </View>
-              <View style={styles.pair}>
-                <FormField label={t('invest.averageCost')}>
-                  <TextField
-                    value={row.averageCost}
-                    onChangeText={(averageCost) => form.updateHolding(row.key, { averageCost })}
-                    placeholder="180.00"
-                    keyboardType="decimal-pad"
-                    maxLength={14}
-                    testID={`investment-cost-${index}`}
-                  />
-                </FormField>
-                <FormField label={t('invest.price')}>
-                  <TextField
-                    value={row.price}
-                    onChangeText={(price) => form.updateHolding(row.key, { price })}
-                    placeholder="198.00"
-                    keyboardType="decimal-pad"
-                    maxLength={14}
-                    testID={`investment-price-${index}`}
-                  />
-                </FormField>
-              </View>
-              {value && (
-                <Text style={[typography.subhead, { color: colors.textSecondary }]}>
-                  {t('invest.holdingValue', {
-                    amount: `${value.currency} ${formatAmount(value, 'negativeOnly')}`,
-                  })}
+                  <View style={styles.pair}>
+                    <FormField label={t('invest.symbol')}>
+                      <TextField
+                        value={row.symbol}
+                        onChangeText={(symbol) => form.updateHolding(row.key, { symbol })}
+                        autoCapitalize="characters"
+                        placeholder="NVDA"
+                        maxLength={12}
+                        testID={`investment-symbol-${index}`}
+                      />
+                    </FormField>
+                    <FormField label={t('invest.quantity')}>
+                      <TextField
+                        value={row.quantity}
+                        onChangeText={(quantity) => form.updateHolding(row.key, { quantity })}
+                        placeholder="10"
+                        keyboardType="decimal-pad"
+                        maxLength={14}
+                        testID={`investment-quantity-${index}`}
+                      />
+                    </FormField>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={t('invest.removeHolding')}
+                      onPress={() => form.removeHolding(row.key)}
+                      hitSlop={8}
+                      style={styles.remove}
+                    >
+                      <Icon name="trash" size={18} color={colors.expense} />
+                    </Pressable>
+                  </View>
+                  <View style={styles.pair}>
+                    <FormField label={t('invest.averageCost')}>
+                      <TextField
+                        value={row.averageCost}
+                        onChangeText={(averageCost) => form.updateHolding(row.key, { averageCost })}
+                        placeholder="180.00"
+                        keyboardType="decimal-pad"
+                        maxLength={14}
+                        testID={`investment-cost-${index}`}
+                      />
+                    </FormField>
+                    <FormField label={t('invest.price')}>
+                      <TextField
+                        value={row.price}
+                        onChangeText={(price) => form.updateHolding(row.key, { price })}
+                        placeholder="198.00"
+                        keyboardType="decimal-pad"
+                        maxLength={14}
+                        testID={`investment-price-${index}`}
+                      />
+                    </FormField>
+                  </View>
+                  {value && (
+                    <Text style={[typography.subhead, { color: colors.textSecondary }]}>
+                      {t('invest.holdingValue', {
+                        amount: `${value.currency} ${formatAmount(value, 'negativeOnly')}`,
+                      })}
+                    </Text>
+                  )}
+                </View>
+              ))}
+            {v.trackBy === 'holdings' && (
+              <Pressable
+                accessibilityRole="button"
+                onPress={form.addHolding}
+                style={styles.add}
+                testID="investment-add-holding"
+              >
+                <Icon name="circle-plus" size={18} color={colors.accent} />
+                <Text style={[typography.body, { color: colors.accent }]}>
+                  {t('invest.addHolding')}
                 </Text>
-              )}
-            </View>
-          ))}
-        {v.trackBy === 'holdings' && (
-          <Pressable
-            accessibilityRole="button"
-            onPress={form.addHolding}
-            style={styles.add}
-            testID="investment-add-holding"
-          >
-            <Icon name="circle-plus" size={18} color={colors.accent} />
-            <Text style={[typography.body, { color: colors.accent }]}>
-              {t('invest.addHolding')}
-            </Text>
-          </Pressable>
-        )}
-        {form.errors.holdings && <FieldError text={t('invest.holdingRequired')} />}
-        {form.errors.duplicate && <FieldError text={t('invest.duplicateSymbol')} />}
-
-        <FormField
-          label={t(v.trackBy === 'holdings' ? 'invest.cashInAccount' : 'invest.currentValue')}
-          hint={v.trackBy === 'holdings' ? t('accountForm.optional') : undefined}
-          flex={0}
-        >
-          <AmountInput
-            value={v.cashText}
-            onChangeText={set.cashText}
-            currency={v.currency}
-            accessibilityLabel={t(
-              v.trackBy === 'holdings' ? 'invest.cashInAccount' : 'invest.currentValue',
+              </Pressable>
             )}
-            testID="investment-cash"
-          />
-          <Text style={[typography.subhead, { color: colors.textSecondary }]}>
-            {t('accountForm.notIncome')}
-          </Text>
-        </FormField>
+            {form.errors.holdings && <FieldError text={t('invest.holdingRequired')} />}
+            {form.errors.duplicate && <FieldError text={t('invest.duplicateSymbol')} />}
+
+            <FormField
+              label={t(v.trackBy === 'holdings' ? 'invest.cashInAccount' : 'invest.currentValue')}
+              hint={v.trackBy === 'holdings' ? t('accountForm.optional') : undefined}
+              flex={0}
+            >
+              <AmountInput
+                value={v.cashText}
+                onChangeText={set.cashText}
+                currency={v.currency}
+                accessibilityLabel={t(
+                  v.trackBy === 'holdings' ? 'invest.cashInAccount' : 'invest.currentValue',
+                )}
+                testID="investment-cash"
+              />
+              <Text style={[typography.subhead, { color: colors.textSecondary }]}>
+                {t('accountForm.notIncome')}
+              </Text>
+            </FormField>
+          </>
+        )}
 
         <FormField label={t('accountForm.iconColor')} flex={0}>
           <View style={styles.look}>
@@ -224,7 +253,12 @@ export function InvestmentFormSheet({ nameError, onCancel, onSubmit }: Investmen
           </View>
         </FormField>
 
-        <Button label={t('invest.add')} icon="plus" onPress={save} testID="investment-add" />
+        <Button
+          label={t(saved ? 'accountForm.save' : 'invest.add')}
+          icon={saved ? 'check' : 'plus'}
+          onPress={save}
+          testID="investment-add"
+        />
       </ScrollView>
       <KeyboardDoneBar label={t('pickers.done')} testID="keyboard-done-sheet" />
     </>

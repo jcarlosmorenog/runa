@@ -5,7 +5,7 @@ import type { AccountDraftKind } from '@/domain/accounts';
 import { ACCOUNT_FORM_CURRENCIES, type AccountFields, useAccountForm } from '@/shared/account-form';
 import { useT } from '@/shared/i18n';
 
-import { radius, spacing, typography, useTheme } from '../tokens';
+import { spacing, typography, useTheme } from '../tokens';
 import { AmountInput } from './amount-input';
 import { Button } from './button';
 import { CategoryIcon } from './category-icon';
@@ -13,8 +13,8 @@ import { ColorSwatches } from './color-swatches';
 import { DayPickerField } from './day-picker-field';
 import { FieldError } from './detail-row';
 import { HeaderButton } from './header-button';
-import { Icon } from '../primitives/icon';
 import { KeyboardDoneBar } from './keyboard-done-bar';
+import { LockedCurrency } from './locked-currency';
 import { Notice } from './notice';
 import { SegmentedControl } from './segmented-control';
 import { TextField } from './text-field';
@@ -124,16 +124,7 @@ export function AccountFormSheet({
         <View style={styles.pair}>
           <Field label={t('accountForm.currency')}>
             {saved?.currencyLocked ? (
-              <View
-                accessible
-                accessibilityLabel={`${v.currency}. ${t('accounts.currencyLocked')}`}
-                style={[styles.locked, { backgroundColor: colors.fieldBg }]}
-              >
-                <Text style={[typography.field, styles.flex, { color: colors.textSecondary }]}>
-                  {v.currency}
-                </Text>
-                <Icon name="lock" size={14} color={colors.textTertiary} />
-              </View>
+              <LockedCurrency currency={v.currency} reason={t('accounts.currencyLocked')} />
             ) : (
               <SegmentedControl
                 options={currencies}
@@ -295,13 +286,6 @@ const styles = StyleSheet.create({
   fieldLabel: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-  },
-  locked: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    minHeight: 42,
-    paddingHorizontal: spacing.xl,
-    borderRadius: radius.field,
   },
   look: {
     flexDirection: 'row',

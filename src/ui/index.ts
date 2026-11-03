@@ -23,6 +23,7 @@ export { IconGrid } from './components/icon-grid';
 export { KeyboardDoneBar } from './components/keyboard-done-bar';
 export { LinkButton } from './components/link-button';
 export { ListDivider, ListRow } from './components/list-row';
+export { LockedCurrency } from './components/locked-currency';
 export { Notice } from './components/notice';
 export { PickerField } from './components/picker-field';
 export { PlaceholderScreen } from './components/placeholder-screen';

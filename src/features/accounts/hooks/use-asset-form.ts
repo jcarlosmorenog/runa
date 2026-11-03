@@ -1,13 +1,13 @@
 import { useState } from 'react';
 
-import type { AssetDraft, LendingDraft } from '@/application/assets';
+import type { AssetDraft, AssetEdit, LendingDraft } from '@/application/assets';
 import { rateFromPercent } from '@/application/loans';
 import { useServices } from '@/di';
 import type { Account } from '@/domain/accounts';
 import { BASE_CURRENCY } from '@/domain/finance';
 import type { CurrencyCode } from '@/domain/money';
 import { type LocalDate, addDays } from '@/domain/time';
-import { parseAmountInput } from '@/shared/format';
+import { amountInputText, formatRatePercent, parseAmountInput } from '@/shared/format';
 import { useObservable } from '@/shared/use-observable';
 
 export type AssetFormKind = AssetDraft['kind'] | 'lending';
@@ -21,23 +21,32 @@ export type AssetSubmission =
  * Flow 5 B · Asset: kind, your estimate today, and optionally what it cost and when (for "Since
  * purchase"). Money lent instead asks who owes it, the yearly rate, when they plan to repay and
  * where the money left from (optional: empty for an old loan).
+ *
+ * Editing a saved asset (Flow 5 H) starts from its facts and leaves the value to Revalue.
  */
-export function useAssetForm() {
+export function useAssetForm(saved?: Account) {
   const services = useServices();
   const today = services.calendar.today();
   const balances = useObservable(services.ledger.accountBalances()) ?? [];
-  const [name, setName] = useState('');
-  const [kind, setKind] = useState<AssetFormKind>('vehicle');
-  const [currency, setCurrency] = useState<CurrencyCode>(BASE_CURRENCY);
+  const terms = saved?.assetTerms;
+  const [name, setName] = useState(saved?.name ?? '');
+  const [kind, setKind] = useState<AssetFormKind>(terms?.kind ?? 'vehicle');
+  const [currency, setCurrency] = useState<CurrencyCode>(saved?.currency ?? BASE_CURRENCY);
   const [valueText, setValueText] = useState('');
-  const [priceText, setPriceText] = useState('');
-  const [acquiredOn, setAcquiredOn] = useState<LocalDate>(today);
-  const [borrower, setBorrower] = useState('');
-  const [rateText, setRateText] = useState('');
-  const [expects, setExpects] = useState(false);
-  const [repayOn, setRepayOn] = useState<LocalDate>(addDays(today, 182));
+  const [priceText, setPriceText] = useState(
+    terms?.purchasePrice ? amountInputText(terms.purchasePrice) : '',
+  );
+  const [acquiredOn, setAcquiredOn] = useState<LocalDate>(terms?.acquiredOn ?? today);
+  const [borrower, setBorrower] = useState(terms?.lending?.borrower ?? '');
+  const [rateText, setRateText] = useState(
+    terms?.lending?.annualRate ? formatRatePercent(terms.lending.annualRate) : '',
+  );
+  const [expects, setExpects] = useState(!!terms?.lending?.expectedRepaymentOn);
+  const [repayOn, setRepayOn] = useState<LocalDate>(
+    terms?.lending?.expectedRepaymentOn ?? addDays(today, 182),
+  );
   const [fromId, setFromId] = useState<string | null | undefined>(undefined);
-  const [color, setColor] = useState('orange');
+  const [color, setColor] = useState(saved?.color ?? 'orange');
   const [tried, setTried] = useState(false);
 
   const lending = kind === 'lending';
@@ -52,14 +61,13 @@ export function useAssetForm() {
   const from =
     fromId === null ? null : (sources.find((a) => a.id === fromId) ?? sources[0] ?? null);
   const errors = {
-    value: tried && (!value || value.amountMinor <= 0),
+    value: tried && !saved && (!value || value.amountMinor <= 0),
     borrower: tried && lending && !borrower.trim(),
     rate: lending && !!rateText.trim() && rate === null,
   };
   const valid =
     !!name.trim() &&
-    !!value &&
-    value.amountMinor > 0 &&
+    (!!saved || (!!value && value.amountMinor > 0)) &&
     (!lending || (!!borrower.trim() && !errors.rate));
 
   function draft(): AssetSubmission | null {
@@ -96,6 +104,27 @@ export function useAssetForm() {
         color,
       },
     };
+  }
+
+  /** Flow 5 H: the edited facts; the value stays (Revalue changes it). */
+  function edit(): AssetEdit | null {
+    setTried(true);
+    if (!valid) return null;
+    const common = { name, currency, color };
+    return lending
+      ? {
+          ...common,
+          kind: 'lending',
+          borrower,
+          annualRate: rate && rate !== '0' ? rate : null,
+          expectedRepaymentOn: expects ? repayOn : null,
+        }
+      : {
+          ...common,
+          kind,
+          purchasePrice: hasPrice ? price : null,
+          acquiredOn: hasPrice ? acquiredOn : null,
+        };
   }
 
   return {
@@ -137,5 +166,6 @@ export function useAssetForm() {
     errors,
     canAdd: valid,
     draft,
+    edit,
   };
 }

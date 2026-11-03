@@ -68,6 +68,7 @@ import {
   type AssetPurchaseDraft,
   type AssetPurchaseReceipt,
   type AssetDraft,
+  type AssetEdit,
   type LendMoreInput,
   type LendingDraft,
   type RepaymentInput,
@@ -83,17 +84,20 @@ import {
   sellAsset,
   undoAssetSale,
   undoAssetPurchase,
+  updateAsset,
   updatePurchase,
 } from '@/application/assets';
 import {
   type BuyInput,
   type InvestmentDraft,
+  type InvestmentEdit,
   type RevalueInput,
   type SellInput,
   buyHolding,
   createInvestment,
   revalueInvestment,
   sellHolding,
+  updateInvestment,
 } from '@/application/investments';
 import { addManualRate, deleteManualRate } from '@/application/rates';
 import { finishSetup, leaveSetup, saveSetupProgress } from '@/application/setup';
@@ -156,6 +160,8 @@ export type Services = {
   /** Flow 5 G · Sell / close: the sale, the asset archived. Undo = undoAssetSale. */
   sellAsset(input: SellAssetInput): Promise<Transaction>;
   undoAssetSale(sale: { id: string; accountId: string }): Promise<void>;
+  /** Flow 5 H · Edit asset or money lent (not its value). */
+  updateAsset(id: string, edit: AssetEdit): Promise<void>;
   /** Flow 5 B · Money lent (Lent from an account, or an old loan). */
   createLending(draft: LendingDraft): Promise<void>;
   /** Flow 5 G · Lend more / Record repayment. Undo = deleteEntry. */
@@ -169,6 +175,8 @@ export type Services = {
   sellHolding(input: SellInput): Promise<{ transaction: Transaction; realizedGain: Money }>;
   /** Flow 5 F · Revalue; null when nothing changed. Undo = deleteEntry. */
   revalueInvestment(input: RevalueInput): Promise<Transaction | null>;
+  /** Flow 5 H · Edit investment: name, institution, color (currency until it has entries). */
+  updateInvestment(id: string, edit: InvestmentEdit): Promise<void>;
   /** Flow 9 C: a manual rate for a day; it beats Banxico's in conversions. Undo = delete it. */
   addManualRate(rate: Omit<DatedRate, 'source'>): Promise<DatedRate>;
   deleteManualRate(key: Omit<RateKey, 'source'>): Promise<void>;
@@ -262,6 +270,7 @@ export function bindServices(
     revalueAsset: (input) => revalueAsset({ ...repos, calendar }, input),
     sellAsset: (input) => sellAsset({ ...repos, calendar }, input),
     undoAssetSale: (sale) => undoAssetSale({ ...repos, calendar }, sale),
+    updateAsset: (id, edit) => updateAsset({ ...repos, calendar }, id, edit),
     createLending: (draft) => createLending({ ...repos, calendar }, draft),
     lendMore: (input) => lendMore({ ...repos, calendar }, input),
     recordRepayment: (input) => recordRepayment({ ...repos, calendar }, input),
@@ -269,6 +278,7 @@ export function bindServices(
     buyHolding: (input) => buyHolding({ ...repos, calendar }, input),
     sellHolding: (input) => sellHolding({ ...repos, calendar }, input),
     revalueInvestment: (input) => revalueInvestment({ ...repos, calendar }, input),
+    updateInvestment: (id, edit) => updateInvestment({ ...repos, calendar }, id, edit),
     addManualRate: (rate) => addManualRate({ ...repos, calendar }, rate),
     deleteManualRate: (key) => deleteManualRate({ ...repos, calendar }, key),
     updateAccount: (id, edit) => updateAccount({ ...repos, ids, calendar }, id, edit),

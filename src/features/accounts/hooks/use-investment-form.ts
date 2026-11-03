@@ -1,7 +1,8 @@
 import { useState } from 'react';
 
-import type { InvestmentDraft } from '@/application/investments';
+import type { InvestmentDraft, InvestmentEdit } from '@/application/investments';
 import { useServices } from '@/di';
+import type { Account } from '@/domain/accounts';
 import { BASE_CURRENCY, parsePositiveDecimal, parseSymbol } from '@/domain/finance';
 import { type CurrencyCode, money, roundToMinor } from '@/domain/money';
 import { Dec } from '@/domain/money/decimal';
@@ -15,16 +16,21 @@ export type HoldingRow = {
   readonly price: string;
 };
 
-/** Flow 5 B · Investment: holdings (+ cash) or one total value, with each holding's value. */
-export function useInvestmentForm() {
+/**
+ * Flow 5 B · Investment: holdings (+ cash) or one total value, with each holding's value.
+ * Editing a saved one (Flow 5 H) changes only its name, institution, currency and color.
+ */
+export function useInvestmentForm(saved?: Account) {
   const services = useServices();
-  const [name, setName] = useState('');
-  const [institution, setInstitution] = useState('');
-  const [currency, setCurrency] = useState<CurrencyCode>(BASE_CURRENCY);
-  const [trackBy, setTrackBy] = useState<'holdings' | 'total'>('holdings');
+  const [name, setName] = useState(saved?.name ?? '');
+  const [institution, setInstitution] = useState(saved?.institution ?? '');
+  const [currency, setCurrency] = useState<CurrencyCode>(saved?.currency ?? BASE_CURRENCY);
+  const [trackBy, setTrackBy] = useState<'holdings' | 'total'>(
+    saved?.investmentTerms?.trackBy ?? 'holdings',
+  );
   const [rows, setRows] = useState<HoldingRow[]>([]);
   const [cashText, setCashText] = useState('');
-  const [color, setColor] = useState('teal');
+  const [color, setColor] = useState(saved?.color ?? 'teal');
   const [tried, setTried] = useState(false);
 
   const holdings = rows.map((row) => {
@@ -72,6 +78,12 @@ export function useInvestmentForm() {
     };
   }
 
+  /** Flow 5 H: holdings and value change by Buy, Sell and Revalue, never here. */
+  function edit(): InvestmentEdit | null {
+    if (!name.trim()) return null;
+    return { name, institution: institution.trim() || null, currency, color };
+  }
+
   return {
     values: { name, institution, currency, trackBy, cashText, color },
     set: {
@@ -94,5 +106,6 @@ export function useInvestmentForm() {
     errors: { holdings: tried && errors.holdings, duplicate: errors.duplicate },
     canAdd: !!name.trim(),
     draft,
+    edit,
   };
 }

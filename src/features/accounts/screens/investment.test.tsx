@@ -13,6 +13,7 @@ import { ToastProvider } from '@/ui';
 
 import { AccountDetailScreen } from './account-detail-screen';
 import { BuySheet } from './buy-sheet';
+import { EditAccountSheet } from './edit-account-sheet';
 import { MoveMoneySheet } from './move-money-sheet';
 import { NewAccountSheet } from './new-account-sheet';
 import { RevalueSheet } from './revalue-sheet';
@@ -301,4 +302,26 @@ test('Withdraw to Wise in USD: You send · You receive with the calculated rate'
   expect(await screen.findByText('Money withdrawn')).toBeOnTheScreen();
   expect((await services.ledger.investment('acc-gbm').get())?.value).toEqual(mxn(433380));
   expect(await balanceOf(services, ACCOUNTS.wiseUsd)).toEqual(usd(1000));
+});
+
+test('Flow 5 H · Edit investment: name, institution; no holdings or value', async () => {
+  const services = await withSchwab();
+  const user = await show(services, <EditAccountSheet />, { id: 'acc-schwab' });
+  expect(await screen.findByText('Edit Schwab')).toBeOnTheScreen();
+  expect(screen.getByTestId('investment-institution')).toHaveDisplayValue('Charles Schwab');
+  expect(screen.queryByTestId('investment-track')).toBeNull();
+  expect(screen.queryByTestId('investment-cash')).toBeNull();
+  expect(
+    screen.getByText('Holdings and cash change with Buy, Sell and Revalue.'),
+  ).toBeOnTheScreen();
+  await user.clear(screen.getByTestId('investment-name'));
+  await user.type(screen.getByTestId('investment-name'), 'Schwab IRA');
+  await user.press(screen.getByTestId('investment-save'));
+  expect(await screen.findByText('Account saved')).toBeOnTheScreen();
+  const view = await services.ledger.investment('acc-schwab').get();
+  expect(view?.account).toMatchObject({
+    name: 'Schwab IRA',
+    investmentTerms: { trackBy: 'holdings' },
+  });
+  expect(view?.value).toEqual(usd(16320));
 });

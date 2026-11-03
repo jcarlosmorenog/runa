@@ -31,3 +31,4 @@ export {
   lendMore,
   recordRepayment,
 } from './lending';
+export { type AssetEdit, type EditAssetDeps, updateAsset } from './edit-asset';

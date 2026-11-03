@@ -13,5 +13,6 @@ export {
   moveAccount,
   setStatementAmount,
   unarchiveAccount,
+  changeCurrency,
   updateAccount,
 } from './manage-accounts';

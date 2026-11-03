@@ -1,0 +1,76 @@
+appId: com.cmoreno-9930.runa
+name: Flow 5 H - Edit money lent
+---
+# Notion Flow 5 H: Edit uses the New account form without what is owed or Lent from.
+- runFlow: ../subflows/launch.yaml
+- extendedWaitUntil:
+    visible:
+      id: home-mark
+    timeout: 60000
+- tapOn:
+    id: tab-accounts
+# Money lent: 20,000 to Juan from BBVA, then a new borrower and rate.
+- tapOn:
+    id: account-new
+- waitForAnimationToEnd
+- tapOn: New account
+- waitForAnimationToEnd
+- tapOn:
+    id: new-asset
+- tapOn:
+    id: asset-kind-lending
+- tapOn:
+    id: asset-name
+- inputText: Loan to Juan
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- tapOn:
+    id: lending-borrower
+- inputText: Juan
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- tapOn:
+    id: asset-value-input
+- inputText: '20000'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- tapOn:
+    id: lending-rate
+- inputText: '10'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- waitForAnimationToEnd
+- tapOn:
+    id: asset-save
+    retryTapIfNoChange: true
+- assertVisible: Account added
+- scrollUntilVisible:
+    element:
+      id: account-row-Loan to Juan
+    centerElement: true
+- tapOn:
+    id: account-row-Loan to Juan
+    retryTapIfNoChange: true
+- assertVisible: 'Lent to Juan · 10 % yearly'
+- tapOn:
+    id: account-more
+- tapOn: Edit
+- waitForAnimationToEnd
+- assertVisible: 'What is owed changes with Repayment and Lend more.'
+- tapOn:
+    id: lending-borrower
+- eraseText: 6
+- inputText: Juan Pérez
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- tapOn:
+    id: lending-rate
+- eraseText: 4
+- inputText: '12'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- takeScreenshot: edit-3-lending-form
+- waitForAnimationToEnd
+- tapOn:
+    id: asset-save
+    retryTapIfNoChange: true
+- assertVisible: Account saved
+- assertVisible: 'Lent to Juan Pérez · 12 % yearly'
+- assertVisible:
+    id: asset-value
+    text: '20,000.00.*'
+- takeScreenshot: edit-4-lending-detail

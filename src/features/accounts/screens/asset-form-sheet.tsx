@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
 import { ActionSheetIOS, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
-import { ASSET_KIND_ICON } from '@/application/assets';
+import { ASSET_KIND_ICON, type AssetEdit } from '@/application/assets';
+import type { Account } from '@/domain/accounts';
 import { ACCOUNT_FORM_CURRENCIES } from '@/shared/account-form';
 import { dateOfDay, dayOfDate } from '@/shared/format';
 import { useT } from '@/shared/i18n';
@@ -17,6 +18,7 @@ import {
   HeaderButton,
   KeyboardDoneBar,
   LinkButton,
+  LockedCurrency,
   SegmentedControl,
   TextField,
   radius,
@@ -30,21 +32,38 @@ import { type AssetFormKind, type AssetSubmission, useAssetForm } from '../hooks
 type AssetFormSheetProps = {
   nameError: string | null;
   onCancel: () => void;
-  onSubmit: (submission: AssetSubmission) => void;
+  /** New asset or money lent (Flow 5 B). */
+  onSubmit?: (submission: AssetSubmission) => void;
+  /** Editing a saved one (Flow 5 H): no value (Revalue, Repayment do that); currency once used. */
+  saved?: { account: Account; currencyLocked: boolean };
+  onSave?: (edit: AssetEdit) => void;
 };
 
 const KINDS: readonly AssetFormKind[] = ['vehicle', 'real_estate', 'lending', 'other'];
+// Money lent stays money lent once saved (its entries are lending ones), and the others stay assets.
+const SAVED_KINDS = KINDS.filter((kind) => kind !== 'lending');
 
 /** Flow 5 B · Asset: kind, your estimate, and what it cost (optional); or money lent. */
-export function AssetFormSheet({ nameError, onCancel, onSubmit }: AssetFormSheetProps) {
+export function AssetFormSheet({
+  nameError,
+  onCancel,
+  onSubmit,
+  saved,
+  onSave,
+}: AssetFormSheetProps) {
   const { colors } = useTheme();
   const { t } = useT();
-  const form = useAssetForm();
+  const form = useAssetForm(saved?.account);
   const { values: v, set } = form;
 
   function save() {
+    if (saved) {
+      const edit = form.edit();
+      if (edit) onSave?.(edit);
+      return;
+    }
     const submission = form.draft();
-    if (submission) onSubmit(submission);
+    if (submission) onSubmit?.(submission);
   }
 
   function chooseFrom() {
@@ -66,10 +85,10 @@ export function AssetFormSheet({ nameError, onCancel, onSubmit }: AssetFormSheet
           accessibilityRole="header"
           style={[typography.headline, { color: colors.textPrimary }]}
         >
-          {t('assets.title')}
+          {saved ? t('accounts.editTitle', { name: saved.account.name }) : t('assets.title')}
         </Text>
         <HeaderButton
-          label={t('accountForm.add')}
+          label={t(saved ? 'accountForm.save' : 'accountForm.add')}
           bold
           disabled={!form.canAdd}
           onPress={save}
@@ -93,14 +112,19 @@ export function AssetFormSheet({ nameError, onCancel, onSubmit }: AssetFormSheet
           />
         </FormField>
         {nameError && <FieldError text={nameError} testID="asset-name-error" />}
-        <FormField label={t('assets.kind')} flex={0}>
-          <SegmentedControl
-            options={KINDS.map((kind) => ({ value: kind, label: t(`assets.kind_${kind}`) }))}
-            value={v.kind}
-            onChange={set.kind}
-            testID="asset-kind"
-          />
-        </FormField>
+        {!(saved && form.lending) && (
+          <FormField label={t('assets.kind')} flex={0}>
+            <SegmentedControl
+              options={(saved ? SAVED_KINDS : KINDS).map((kind) => ({
+                value: kind,
+                label: t(`assets.kind_${kind}`),
+              }))}
+              value={v.kind}
+              onChange={set.kind}
+              testID="asset-kind"
+            />
+          </FormField>
+        )}
         {form.lending && (
           <FormField label={t('lending.borrower')} flex={0}>
             <TextField
@@ -114,31 +138,41 @@ export function AssetFormSheet({ nameError, onCancel, onSubmit }: AssetFormSheet
           </FormField>
         )}
         <FormField label={t('accountForm.currency')} flex={0}>
-          <SegmentedControl
-            options={ACCOUNT_FORM_CURRENCIES.map((code) => ({ value: code, label: code }))}
-            value={v.currency}
-            onChange={set.currency}
-            testID="asset-currency"
-          />
-        </FormField>
-        <FormField
-          label={t(form.lending ? 'lending.owedToYou' : 'assets.currentValue')}
-          hint={form.lending ? undefined : t('assets.yourEstimate')}
-          flex={0}
-        >
-          <AmountInput
-            value={v.valueText}
-            onChangeText={set.valueText}
-            currency={v.currency}
-            accessibilityLabel={t(form.lending ? 'lending.owedToYou' : 'assets.currentValue')}
-            testID="asset-value-input"
-          />
-          {!form.lending && (
-            <Text style={[typography.subhead, { color: colors.textSecondary }]}>
-              {t('accountForm.notIncome')}
-            </Text>
+          {saved?.currencyLocked ? (
+            <LockedCurrency currency={v.currency} reason={t('accounts.currencyLocked')} />
+          ) : (
+            <SegmentedControl
+              options={ACCOUNT_FORM_CURRENCIES.map((code) => ({ value: code, label: code }))}
+              value={v.currency}
+              onChange={set.currency}
+              testID="asset-currency"
+            />
           )}
         </FormField>
+        {saved ? (
+          <Text style={[typography.subhead, { color: colors.textSecondary }]}>
+            {t(form.lending ? 'lending.editValueHint' : 'assets.editValueHint')}
+          </Text>
+        ) : (
+          <FormField
+            label={t(form.lending ? 'lending.owedToYou' : 'assets.currentValue')}
+            hint={form.lending ? undefined : t('assets.yourEstimate')}
+            flex={0}
+          >
+            <AmountInput
+              value={v.valueText}
+              onChangeText={set.valueText}
+              currency={v.currency}
+              accessibilityLabel={t(form.lending ? 'lending.owedToYou' : 'assets.currentValue')}
+              testID="asset-value-input"
+            />
+            {!form.lending && (
+              <Text style={[typography.subhead, { color: colors.textSecondary }]}>
+                {t('accountForm.notIncome')}
+              </Text>
+            )}
+          </FormField>
+        )}
         {form.errors.value && <FieldError text={t('assets.valueRequired')} />}
         {form.lending ? (
           <>
@@ -177,17 +211,21 @@ export function AssetFormSheet({ nameError, onCancel, onSubmit }: AssetFormSheet
                   />
                 </DetailRow>
               )}
-              <DetailRow
-                icon="landmark"
-                label={t('lending.lentFrom')}
-                value={form.from?.name ?? t('lending.oldLoan')}
-                onPress={chooseFrom}
-                testID="lending-from"
-              />
+              {!saved && (
+                <DetailRow
+                  icon="landmark"
+                  label={t('lending.lentFrom')}
+                  value={form.from?.name ?? t('lending.oldLoan')}
+                  onPress={chooseFrom}
+                  testID="lending-from"
+                />
+              )}
             </View>
-            <Text style={[typography.subhead, { color: colors.textSecondary }]}>
-              {t(form.from ? 'lending.fromHint' : 'lending.oldLoanHint')}
-            </Text>
+            {!saved && (
+              <Text style={[typography.subhead, { color: colors.textSecondary }]}>
+                {t(form.from ? 'lending.fromHint' : 'lending.oldLoanHint')}
+              </Text>
+            )}
           </>
         ) : (
           <>
@@ -224,7 +262,7 @@ export function AssetFormSheet({ nameError, onCancel, onSubmit }: AssetFormSheet
             </View>
           </View>
         </FormField>
-        {!form.lending && (
+        {!form.lending && !saved && (
           <LinkButton
             icon="arrow-right"
             label={t('assets.boughtNow')}
@@ -233,8 +271,8 @@ export function AssetFormSheet({ nameError, onCancel, onSubmit }: AssetFormSheet
           />
         )}
         <Button
-          label={t(form.lending ? 'lending.add' : 'assets.add')}
-          icon="plus"
+          label={t(saved ? 'accountForm.save' : form.lending ? 'lending.add' : 'assets.add')}
+          icon={saved ? 'check' : 'plus'}
           onPress={save}
           testID="asset-add"
         />

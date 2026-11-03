@@ -2,6 +2,7 @@ import { localDate } from '@/domain/time';
 import { FakeCalendar } from '@/testing/fakes/fake-calendar';
 import {
   ACCOUNTS,
+  MXN,
   SCENARIO_ACCOUNTS,
   SCENARIO_CATEGORIES,
   USD,
@@ -11,7 +12,13 @@ import {
 import { DomainError } from '@/domain/errors';
 import { createSqliteTestRepositories } from '@/testing/sqlite-test-database';
 
-import { buyHolding, createInvestment, revalueInvestment, sellHolding } from './investments';
+import {
+  buyHolding,
+  createInvestment,
+  revalueInvestment,
+  sellHolding,
+  updateInvestment,
+} from './investments';
 
 const TODAY = localDate('2026-10-14');
 
@@ -247,5 +254,22 @@ describe('Investments (Flow 5 B/F, S5)', () => {
     expect(await repos.ledger.investment('acc-schwab').get()).toMatchObject({
       cash: usd('3349.38'),
     });
+  });
+
+  test('Edit (Flow 5 H): name, institution, color; tracking and value stay', async () => {
+    const { repos, deps } = await setup();
+    const edit = { name: ' Schwab IRA ', institution: ' ', currency: USD, color: 'blue' };
+    await updateInvestment(deps, 'acc-schwab', edit);
+    const view = await repos.ledger.investment('acc-schwab').get();
+    expect(view?.account).toMatchObject({
+      name: 'Schwab IRA',
+      institution: null,
+      color: 'blue',
+      investmentTerms: { trackBy: 'holdings' },
+    });
+    expect(view?.value).toEqual(usd(16320));
+    // Only the opening so far: it moves with the currency.
+    await updateInvestment(deps, 'acc-schwab', { ...edit, currency: MXN });
+    expect((await repos.ledger.investment('acc-schwab').get())?.value).toEqual(mxn(16320));
   });
 });

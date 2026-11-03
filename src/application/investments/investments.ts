@@ -23,6 +23,7 @@ import type {
 import type { LocalDate } from '@/domain/time';
 
 import { assertNameFree } from '../accounts/create-account';
+import { changeCurrency } from '../accounts/manage-accounts';
 
 export type InvestmentDeps = {
   accounts: AccountReader & AccountWriter;
@@ -170,6 +171,33 @@ export async function createInvestment(
     today,
     trades.length ? { trades, prices: [] } : null,
   );
+}
+
+/** Flow 5 H · Edit investment: name, institution, color. Holdings and value change by trades. */
+export type InvestmentEdit = {
+  readonly name: string;
+  readonly institution: string | null;
+  readonly currency: CurrencyCode;
+  readonly color: string;
+};
+
+/** Flow 5 H: how it's tracked stays; the currency locks once there are entries besides the opening. */
+export async function updateInvestment(
+  deps: InvestmentDeps,
+  id: string,
+  edit: InvestmentEdit,
+): Promise<void> {
+  const account = await deps.accounts.getAccount(id);
+  if (!account?.investmentTerms) throw new DomainError('unknown_account', `No investment ${id}`);
+  await assertNameFree(deps.accounts, edit.name, id);
+  await changeCurrency(deps, account, edit.currency);
+  await deps.accounts.saveAccount({
+    ...account,
+    name: edit.name.trim(),
+    institution: edit.institution?.trim() || null,
+    currency: edit.currency,
+    color: edit.color,
+  });
 }
 
 export type BuyInput = {

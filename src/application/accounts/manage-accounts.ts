@@ -1,8 +1,8 @@
-import { type AccountDraft, toAccount } from '@/domain/accounts';
+import { type Account, type AccountDraft, toAccount } from '@/domain/accounts';
 import { DomainError } from '@/domain/errors';
 import { ACCOUNT_GROUPS } from '@/domain/finance';
 import { type Transaction, buildTransaction } from '@/domain/ledger';
-import { type Money, money, subtract } from '@/domain/money';
+import { type CurrencyCode, type Money, money, subtract } from '@/domain/money';
 import type {
   AccountReader,
   AccountWriter,
@@ -54,22 +54,34 @@ export async function updateAccount(
 ): Promise<void> {
   const current = await load(deps, id);
   await assertNameFree(deps.accounts, edit.name, id);
-  const { openings, entries } = await usage(deps, id);
-  if (edit.currency !== current.currency && entries.length > 0) {
-    throw new DomainError('currency_locked', 'This account already has entries');
-  }
+  await changeCurrency(deps, current, edit.currency);
   const next = toAccount(
     { ...edit, id, openingId: '', balance: money(0, edit.currency) },
     current.sortOrder,
   );
   await deps.accounts.saveAccount({ ...next, archived: current.archived });
-  if (edit.currency === current.currency) return;
+}
+
+/**
+ * Flow 5 H, every Edit: the currency locks once the account has entries; before that, its opening
+ * balance moves to the new currency with it.
+ */
+export async function changeCurrency(
+  deps: Pick<ManageAccountsDeps, 'transactions'>,
+  account: Account,
+  currency: CurrencyCode,
+): Promise<void> {
+  if (currency === account.currency) return;
+  const { openings, entries } = await usage(deps, account.id);
+  if (entries.length > 0) {
+    throw new DomainError('currency_locked', 'This account already has entries');
+  }
   for (const opening of openings) {
     await deps.transactions.saveTransaction({
       ...opening,
       postings: opening.postings.map((p) => ({
         ...p,
-        amount: money(p.amount.amountMinor, edit.currency),
+        amount: money(p.amount.amountMinor, currency),
       })),
     });
   }

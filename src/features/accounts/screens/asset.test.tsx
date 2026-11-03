@@ -13,6 +13,7 @@ import { ToastProvider } from '@/ui';
 import { AccountDetailScreen } from './account-detail-screen';
 import { AssetRevalueSheet } from './asset-revalue-sheet';
 import { AssetSaleSheet } from './asset-sale-sheet';
+import { EditAccountSheet } from './edit-account-sheet';
 import { LendMoreSheet } from './lend-more-sheet';
 import { NewAccountSheet } from './new-account-sheet';
 import { RepaymentSheet } from './repayment-sheet';
@@ -283,4 +284,50 @@ test('Lend more: 5,000 from BBVA previews owed 25,000', async () => {
   await user.press(screen.getByTestId('lend-more-confirm'));
   expect(await screen.findByText('Money lent')).toBeOnTheScreen();
   expect((await services.ledger.asset('acc-juan').get())?.value).toEqual(mxn(25000));
+});
+
+test('Flow 5 H · Edit asset: name, kind and price change; no value field', async () => {
+  const services = await withCar();
+  const user = await show(services, <EditAccountSheet />, { id: 'acc-car' });
+  expect(await screen.findByText('Edit Mazda CX-5')).toBeOnTheScreen();
+  expect(screen.queryByTestId('asset-value-input')).toBeNull();
+  expect(screen.queryByTestId('asset-kind-lending')).toBeNull();
+  expect(screen.getByText('To change its value, use Revalue.')).toBeOnTheScreen();
+  expect(screen.getByTestId('asset-price')).toHaveDisplayValue('400000.00');
+  await user.clear(screen.getByTestId('asset-name'));
+  await user.type(screen.getByTestId('asset-name'), 'Mazda 2021');
+  await user.press(screen.getByTestId('asset-kind-other'));
+  await user.clear(screen.getByTestId('asset-price'));
+  await user.type(screen.getByTestId('asset-price'), '380000');
+  await user.press(screen.getByTestId('asset-save'));
+  expect(await screen.findByText('Account saved')).toBeOnTheScreen();
+  const view = await services.ledger.asset('acc-car').get();
+  expect(view?.account).toMatchObject({ name: 'Mazda 2021', icon: 'gem' });
+  expect(view?.account.assetTerms).toMatchObject({ kind: 'other', purchasePrice: mxn(380000) });
+  expect(view?.value).toEqual(mxn(312540));
+});
+
+test('Flow 5 H · Edit money lent: borrower and rate; it stays money lent; no Lent from', async () => {
+  const services = await withLoanToJuan();
+  const user = await show(services, <EditAccountSheet />, { id: 'acc-juan' });
+  expect(await screen.findByTestId('lending-borrower')).toHaveDisplayValue('Juan');
+  expect(screen.getByTestId('lending-rate')).toHaveDisplayValue('10');
+  expect(screen.queryByTestId('asset-kind')).toBeNull();
+  expect(screen.queryByTestId('lending-from')).toBeNull();
+  // Lent from BBVA: that entry locks the currency.
+  expect(screen.queryByTestId('asset-currency')).toBeNull();
+  expect(screen.getByLabelText('MXN. Locked: this account already has entries.')).toBeOnTheScreen();
+  await user.clear(screen.getByTestId('lending-borrower'));
+  await user.type(screen.getByTestId('lending-borrower'), 'Juan Pérez');
+  await user.clear(screen.getByTestId('lending-rate'));
+  await user.type(screen.getByTestId('lending-rate'), '12');
+  await user.press(screen.getByTestId('asset-save'));
+  expect(await screen.findByText('Account saved')).toBeOnTheScreen();
+  const view = await services.ledger.asset('acc-juan').get();
+  expect(view?.account.assetTerms?.lending).toEqual({
+    borrower: 'Juan Pérez',
+    annualRate: '0.12',
+    expectedRepaymentOn: localDate('2027-06-30'),
+  });
+  expect(view?.value).toEqual(mxn(20000));
 });
