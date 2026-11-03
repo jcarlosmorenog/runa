@@ -1,3 +1,4 @@
+import { StatusBar } from 'expo-status-bar';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -48,6 +49,7 @@ function LockCover({ lock }: { lock: AppLock | null }) {
         ]}
         testID="app-lock"
       >
+        <StatusBar style="light" />
         <View style={styles.top}>
           <BrandMark size={76} />
           <Text
