@@ -17,8 +17,11 @@ name: Flow 5 C-H - Account detail, adjust, edit, archive, delete
 - takeScreenshot: manage-1-detail-empty
 
 # Adjust balance: 0 → 500.
+- waitForAnimationToEnd
 - tapOn:
     id: account-more
+    retryTapIfNoChange: true
+- waitForAnimationToEnd
 - tapOn: Adjust balance
 - tapOn:
     id: adjust-amount
@@ -38,8 +41,11 @@ name: Flow 5 C-H - Account detail, adjust, edit, archive, delete
 - takeScreenshot: manage-3-adjusted
 
 # Archive is blocked at 500; adjust to 0 from the sheet, then archive.
+- waitForAnimationToEnd
 - tapOn:
     id: account-more
+    retryTapIfNoChange: true
+- waitForAnimationToEnd
 - tapOn: Archive
 - assertVisible:
     id: archive-blocked
@@ -56,8 +62,11 @@ name: Flow 5 C-H - Account detail, adjust, edit, archive, delete
 - extendedWaitUntil:
     notVisible: Balance adjusted
     timeout: 8000
+- waitForAnimationToEnd
 - tapOn:
     id: account-more
+    retryTapIfNoChange: true
+- waitForAnimationToEnd
 - tapOn: Archive
 - tapOn: Archive
 - assertVisible: 'Efectivo archived'
@@ -77,8 +86,11 @@ name: Flow 5 C-H - Account detail, adjust, edit, archive, delete
 # Edit a never-used account, then delete it.
 - tapOn:
     id: account-row-Wise
+- waitForAnimationToEnd
 - tapOn:
     id: account-more
+    retryTapIfNoChange: true
+- waitForAnimationToEnd
 - tapOn: Edit
 - tapOn:
     id: account-name
@@ -90,8 +102,11 @@ name: Flow 5 C-H - Account detail, adjust, edit, archive, delete
     retryTapIfNoChange: true
 - assertVisible: Account saved
 - assertVisible: Wise USD
+- waitForAnimationToEnd
 - tapOn:
     id: account-more
+    retryTapIfNoChange: true
+- waitForAnimationToEnd
 - tapOn: Delete
 - tapOn: Delete
 - assertVisible: 'Wise USD deleted'

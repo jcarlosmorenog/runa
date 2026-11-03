@@ -23,8 +23,10 @@ name: S5 - Buy NVIDIA stock with own money
 - tapOn:
     id: investment-currency-USD
 - takeScreenshot: s5-1-form
+- waitForAnimationToEnd
 - tapOn:
     id: investment-save
+    retryTapIfNoChange: true
 - assertVisible: Account added
 
 # F: open it and Buy from Wise USD.
@@ -85,6 +87,7 @@ name: S5 - Buy NVIDIA stock with own money
     id: investment-gain
     text: '\+180.00 \(\+10.0 %\) since cost'
 - takeScreenshot: s5-4-revalued
+- waitForAnimationToEnd
 - tapOn:
     id: tab-ledger
     retryTapIfNoChange: true

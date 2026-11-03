@@ -18,8 +18,11 @@ name: Flow 5 D - Card statement amount, pay to avoid interest, statement detail
     id: pay-chip-custom
 - takeScreenshot: statement-1-inline-chips
 
+- waitForAnimationToEnd
 - tapOn:
     id: tab-accounts
+    retryTapIfNoChange: true
+- waitForAnimationToEnd
 - tapOn:
     id: account-row-BBVA Oro
     retryTapIfNoChange: true

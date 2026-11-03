@@ -89,6 +89,11 @@ export async function createTestServices({
   const clock = new FakeClock();
   const db = createTestDatabase();
   const repos = createSqliteRepositories(db, { clock, ids });
+  // This iPhone's Banxico cache (rates don't sync: each iPhone fetches its own).
+  for (const rate of rates)
+    db.insert(fxRates)
+      .values({ ...rate, source: 'banxico', updatedAt: 0 })
+      .run();
   if (fresh)
     return bindServices(repos, {
       ids,
@@ -106,10 +111,6 @@ export async function createTestServices({
   for (const category of [...SCENARIO_CATEGORIES, INTEREST_EARNED, ...MOVEMENT_LABELS]) {
     await repos.categories.saveCategory(category);
   }
-  for (const rate of rates)
-    db.insert(fxRates)
-      .values({ ...rate, source: 'banxico', updatedAt: 0 })
-      .run();
   return bindServices(repos, {
     ids,
     calendar,
