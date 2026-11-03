@@ -4,7 +4,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { createAppServices } from '@/di/app-services';
 import { ServicesProvider } from '@/di';
-import { AppLockGate } from '@/features/settings';
+import { AppLockGate, HideAmountsSync } from '@/features/settings';
 import { useT } from '@/shared/i18n';
 import { useObservable } from '@/shared/use-observable';
 import { KeyboardDoneBar, ToastProvider, useTheme } from '@/ui';
@@ -259,6 +259,7 @@ export default function RootLayout() {
           )}
           <KeyboardDoneBar label={t('pickers.done')} />
           {setupCompletedAt !== undefined && <AppLockGate />}
+          <HideAmountsSync />
         </ToastProvider>
       </ServicesProvider>
     </GestureHandlerRootView>

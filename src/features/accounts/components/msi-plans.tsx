@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useServices } from '@/di';
 import type { InstallmentPlanStatus } from '@/domain/finance';
-import { formatAmount } from '@/shared/format';
+import { useMaskedAmounts } from '@/shared/hide-amounts';
 import { useT } from '@/shared/i18n';
 import { useObservable } from '@/shared/use-observable';
 import {
@@ -29,6 +29,7 @@ export function MsiPlans({
   accountId: string;
   plans: readonly InstallmentPlanStatus[];
 }) {
+  const { formatAmount } = useMaskedAmounts();
   const { colors } = useTheme();
   const { t } = useT();
   const services = useServices();

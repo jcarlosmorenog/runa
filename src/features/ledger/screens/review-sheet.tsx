@@ -8,7 +8,7 @@ import type { DayEntry } from '@/domain/ports';
 import type { LocalDate } from '@/domain/time';
 import { dueLine } from '@/shared/due-copy';
 import { spokenAmount } from '@/shared/format';
-import { useHideAmounts } from '@/shared/hide-amounts';
+import { useAmountsMasked } from '@/shared/hide-amounts';
 import { useT } from '@/shared/i18n';
 import { useObservable } from '@/shared/use-observable';
 import {
@@ -172,7 +172,7 @@ function ReviewRow({ entry, today }: { entry: DayEntry; today: LocalDate }) {
   const { colors } = useTheme();
   const { t, language } = useT();
   const actions = useOccurrenceActions();
-  const hidden = useHideAmounts((s) => s.hidden);
+  const hidden = useAmountsMasked();
   const row = rowParts(entry, t);
   const overdue = entry.occurredOn < today;
   const line = dueLine(t, language, entry.occurredOn, today);

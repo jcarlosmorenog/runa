@@ -3,7 +3,7 @@ import { ActionSheetIOS, ScrollView, StyleSheet, Text, View } from 'react-native
 
 import { useServices } from '@/di';
 import { spokenAmount } from '@/shared/format';
-import { useHideAmounts } from '@/shared/hide-amounts';
+import { useAmountsMasked } from '@/shared/hide-amounts';
 import { useT } from '@/shared/i18n';
 import { useObservable } from '@/shared/use-observable';
 import {
@@ -27,7 +27,7 @@ export function AccountsScreen() {
   const { colors } = useTheme();
   const { t, language } = useT();
   const services = useServices();
-  const hidden = useHideAmounts((s) => s.hidden);
+  const hidden = useAmountsMasked();
   const worth = useObservable(services.ledger.netWorth(services.calendar.today()));
 
   // Flow 5 B: + → New account · Asset purchase (Flow 6).

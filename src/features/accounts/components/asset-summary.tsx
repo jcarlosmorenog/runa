@@ -6,13 +6,8 @@ import { useServices } from '@/di';
 import type { TransactionKind } from '@/domain/ledger';
 import type { AssetView } from '@/domain/ports';
 import { daysBetween } from '@/domain/time';
-import {
-  formatAmount,
-  formatDay,
-  formatDayMonth,
-  formatRatePercent,
-  formatWholeAmount,
-} from '@/shared/format';
+import { formatDay, formatDayMonth, formatRatePercent } from '@/shared/format';
+import { useMaskedAmounts } from '@/shared/hide-amounts';
 import { useT } from '@/shared/i18n';
 import { useObservable } from '@/shared/use-observable';
 import {
@@ -66,6 +61,7 @@ type AssetSummaryProps = {
 
 /** Flow 5 G: What is it worth (my estimate)? Value, since purchase, history, linked loan, actions. */
 export function AssetSummary({ view, onMore, onArchive }: AssetSummaryProps) {
+  const { formatAmount, formatWholeAmount } = useMaskedAmounts();
   const { colors } = useTheme();
   const { t, language } = useT();
   const services = useServices();

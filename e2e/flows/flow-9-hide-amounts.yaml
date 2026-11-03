@@ -1,0 +1,31 @@
+appId: com.cmoreno-9930.runa
+name: Flow 9 E - Hide amounts
+---
+# Notion Flow 9 E: long press on ᚠ hides every amount (•••••, the currency code stays) on the
+# Ledger and Accounts; the Settings switch shows the same state. Showing them again asks Face ID
+# (not driven here: Maestro can't answer the system prompt).
+- runFlow: ../subflows/launch.yaml
+- extendedWaitUntil:
+    visible:
+      id: home-mark
+    timeout: 60000
+- assertVisible:
+    id: net-balance
+    text: 'Net balance from .*: 0.00 Mexican pesos'
+- longPressOn:
+    id: home-mark
+- assertVisible: Amounts hidden
+- assertVisible:
+    id: net-balance
+    text: '.*Amount hidden.*'
+- takeScreenshot: hide-1-ledger
+- tapOn:
+    id: tab-accounts
+- assertVisible: '.*Limit •••••.*'
+- takeScreenshot: hide-2-accounts
+- tapOn:
+    id: tab-settings
+- scrollUntilVisible:
+    element:
+      id: settings-hide-amounts
+- takeScreenshot: hide-3-settings

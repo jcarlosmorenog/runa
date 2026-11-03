@@ -7,13 +7,8 @@ import type { Money } from '@/domain/money';
 import type { LoanView } from '@/domain/ports';
 import type { LocalDate } from '@/domain/time';
 import { DUE_TONE, duePill } from '@/shared/due-copy';
-import {
-  formatAmount,
-  formatDay,
-  formatMonthYear,
-  formatRatePercent,
-  formatWholeAmount,
-} from '@/shared/format';
+import { formatDay, formatMonthYear, formatRatePercent } from '@/shared/format';
+import { useMaskedAmounts } from '@/shared/hide-amounts';
 import { useT } from '@/shared/i18n';
 import { useObservable } from '@/shared/use-observable';
 import {
@@ -71,6 +66,7 @@ const openExtraPayment = (id: string) =>
   router.push({ pathname: '/account/extra-payment', params: { id } });
 
 function LoanHeader({ view }: { view: LoanView }) {
+  const { formatWholeAmount } = useMaskedAmounts();
   const { colors } = useTheme();
   const { t } = useT();
   const services = useServices();
@@ -165,6 +161,7 @@ function Remaining({ view, table }: { view: LoanView; table: LoanTable }) {
 }
 
 function NextPayment({ view, today }: { view: LoanView; today: LocalDate }) {
+  const { formatAmount } = useMaskedAmounts();
   const { colors } = useTheme();
   const { t, language } = useT();
   const next = view.next!;
@@ -248,6 +245,7 @@ function NextPayment({ view, today }: { view: LoanView; today: LocalDate }) {
 }
 
 function Totals({ table }: { table: LoanTable }) {
+  const { formatAmount } = useMaskedAmounts();
   const { colors } = useTheme();
   const { t } = useT();
   const row = (label: string, value: string, testID: string) => (
@@ -301,6 +299,7 @@ function TableLink({ view }: { view: LoanView }) {
 }
 
 function PaidOff({ table, onArchive }: { table: LoanTable; onArchive: () => void }) {
+  const { formatAmount } = useMaskedAmounts();
   const { colors } = useTheme();
   const { t } = useT();
   return (

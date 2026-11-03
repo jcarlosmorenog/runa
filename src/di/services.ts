@@ -104,7 +104,9 @@ import {
   type AuthPrompt,
   disableAppLock,
   enableAppLock,
+  hideAmounts,
   setRequireAfter,
+  showAmounts,
 } from '@/application/security';
 import { finishSetup, leaveSetup, saveSetupProgress } from '@/application/setup';
 import type { AccountDraft } from '@/domain/accounts';
@@ -205,6 +207,9 @@ export type Services = {
   enableAppLock(prompt: AuthPrompt): Promise<DeviceAuthResult>;
   disableAppLock(): Promise<void>;
   setRequireAfter(requireAfter: RequireAfter): Promise<void>;
+  /** Flow 9 E · Hide amounts: on right away; off asks Face ID. */
+  hideAmounts(): Promise<void>;
+  showAmounts(prompt: AuthPrompt): Promise<DeviceAuthResult>;
   finishSetup(progress: SetupProgress, language: SeedLanguage): Promise<void>;
   leaveSetup(): Promise<void>;
   /** Development builds only: skips setup with the mocks' sample accounts. */
@@ -313,6 +318,8 @@ export function bindServices(
     enableAppLock: (prompt) => enableAppLock(security, prompt),
     disableAppLock: () => disableAppLock(security),
     setRequireAfter: (requireAfter) => setRequireAfter(security, requireAfter),
+    hideAmounts: () => hideAmounts(security),
+    showAmounts: (prompt) => showAmounts(security, prompt),
     finishSetup: (progress, language) =>
       finishSetup({ ...repos, ids, calendar }, progress, language),
     leaveSetup: () => leaveSetup({ ...repos, calendar }),

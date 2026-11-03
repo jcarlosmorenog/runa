@@ -1,7 +1,13 @@
 import { FakeDeviceAuth } from '@/testing/fakes/fake-device-auth';
 import { createSqliteTestRepositories } from '@/testing/sqlite-test-database';
 
-import { disableAppLock, enableAppLock, setRequireAfter } from './app-lock';
+import {
+  disableAppLock,
+  enableAppLock,
+  hideAmounts,
+  setRequireAfter,
+  showAmounts,
+} from './app-lock';
 
 const PROMPT = { message: 'Unlock Runa', fallback: 'Use passcode', cancel: 'Cancel' };
 
@@ -33,5 +39,16 @@ describe('App lock (Flow 9 D)', () => {
     deps.deviceAuth.next = 'unavailable';
     expect(await enableAppLock(deps, PROMPT)).toBe('unavailable');
     expect(await deps.settings.getSetting('appLock')).toBeNull();
+  });
+
+  test('Hide amounts (Flow 9 E): on right away; off only after Face ID', async () => {
+    const deps = setup('cancelled');
+    await hideAmounts(deps);
+    expect(deps.deviceAuth.prompts).toBe(0);
+    expect(await showAmounts(deps, PROMPT)).toBe('cancelled');
+    expect(await deps.settings.getSetting('hideAmounts')).toBe(true);
+    deps.deviceAuth.next = 'success';
+    await showAmounts(deps, PROMPT);
+    expect(await deps.settings.getSetting('hideAmounts')).toBe(false);
   });
 });

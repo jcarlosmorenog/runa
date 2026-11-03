@@ -3,6 +3,7 @@ import type { Translations } from './en';
 export const esMX: Translations = {
   amount: {
     hidden: 'Monto oculto',
+    revealHint: 'Muestra los montos con Face ID',
   },
   toast: {
     dismiss: 'Cerrar',
@@ -195,6 +196,11 @@ export const esMX: Translations = {
     locked: 'Runa está bloqueada',
     notRecognized: '{{method}} no te reconoció',
     looking: 'Buscando tu rostro…',
+    hideAmounts: 'Ocultar montos',
+    hideCaption: 'Para usar Runa en público. Los montos reaparecen con Face ID.',
+    amountsHidden: 'Montos ocultos',
+    amountsShown: 'Montos visibles',
+    revealPrompt: 'Mostrar montos',
     tryAgain: 'Intentar de nuevo',
     usePasscode: 'Usar código',
     contentHidden: 'Contenido oculto',

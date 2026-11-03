@@ -1,6 +1,7 @@
 export const en = {
   amount: {
     hidden: 'Amount hidden',
+    revealHint: 'Shows amounts with Face ID',
   },
   toast: {
     dismiss: 'Dismiss',
@@ -194,6 +195,11 @@ export const en = {
     locked: 'Runa is locked',
     notRecognized: "{{method}} didn't recognize you",
     looking: 'Looking for your face…',
+    hideAmounts: 'Hide amounts',
+    hideCaption: 'For using Runa in public. Amounts reappear with Face ID.',
+    amountsHidden: 'Amounts hidden',
+    amountsShown: 'Amounts shown',
+    revealPrompt: 'Show amounts',
     tryAgain: 'Try again',
     usePasscode: 'Use passcode',
     contentHidden: 'Content hidden',

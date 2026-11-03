@@ -5,9 +5,15 @@ import { useServices } from '@/di';
 import { billedInstallments } from '@/domain/finance';
 import { dueState } from '@/domain/schedules';
 import type { DayEntry } from '@/domain/ports';
-import { displayRate } from '@/domain/money';
-import { formatAmount, formatDecimal, formatQuantity, spokenAmount } from '@/shared/format';
-import { useHideAmounts } from '@/shared/hide-amounts';
+import { type Money, displayRate } from '@/domain/money';
+import {
+  type AmountSign,
+  formatAmount,
+  formatDecimal,
+  formatQuantity,
+  spokenAmount,
+} from '@/shared/format';
+import { useAmountsMasked, useMaskedAmounts } from '@/shared/hide-amounts';
 import { useT } from '@/shared/i18n';
 import { DUE_TONE, dueBadge } from '@/shared/due-copy';
 import { repeatBadge } from '@/shared/repeat-copy';
@@ -24,6 +30,7 @@ import {
 } from '@/ui';
 
 type Translate = ReturnType<typeof useT>['t'];
+type Format = (value: Money, sign?: AmountSign) => string;
 
 type EntryRowProps = {
   entry: DayEntry;
@@ -51,9 +58,10 @@ export function EntryRow({
 }: EntryRowProps) {
   const { colors } = useTheme();
   const { t, language } = useT();
-  const hidden = useHideAmounts((s) => s.hidden);
+  const hidden = useAmountsMasked();
   const today = useServices().calendar.today();
-  const row = rowParts(entry, t);
+  const masked = useMaskedAmounts();
+  const row = rowParts(entry, t, masked.formatAmount);
   const side =
     accountId && accountId !== entry.toAccount?.id ? entry.accountAmounts?.[accountId] : undefined;
   // Scheduled rows read Scheduled, Due or Overdue by their day (Flow 4 E).
@@ -96,7 +104,7 @@ export function EntryRow({
               <Badge
                 tone="expense"
                 label={t('ledger.feeBadge', {
-                  amount: formatAmount(entry.fee, 'negativeOnly'),
+                  amount: masked.formatAmount(entry.fee, 'negativeOnly'),
                 })}
               />
             )}
@@ -173,15 +181,17 @@ export function EntryRow({
 }
 
 /** Title, route, icon and spoken label of a row, whatever its kind (shared with the Review list). */
-export function rowParts(entry: DayEntry, t: Translate) {
+/** `amount` formats the money inside subtitles (masked on display screens). */
+export function rowParts(entry: DayEntry, t: Translate, amount: Format = formatAmount) {
   if (entry.kind === 'asset_purchase') return purchaseRow(entry, t);
   if (entry.kind === 'asset_sale') return saleRow(entry, t);
-  if (entry.kind === 'lending' || entry.kind === 'lending_repayment') return lendingRow(entry, t);
+  if (entry.kind === 'lending' || entry.kind === 'lending_repayment')
+    return lendingRow(entry, t, amount);
   if (entry.kind === 'investment_buy' || entry.kind === 'investment_sell') {
     return tradeRow(entry, t);
   }
   if (entry.kind === 'revaluation') return revaluationRow(entry, t);
-  if (entry.toAccount) return moveRow(entry, t);
+  if (entry.toAccount) return moveRow(entry, t, amount);
   return entry.kind === 'adjustment' ? adjustmentRow(entry, t) : entryRow(entry, t);
 }
 
@@ -231,7 +241,7 @@ function adjustmentRow(entry: DayEntry, t: Translate) {
   };
 }
 
-function moveRow(entry: DayEntry, t: Translate) {
+function moveRow(entry: DayEntry, t: Translate, amount: Format) {
   const loan = entry.kind === 'loan_payment';
   // A loan payment outside the series is an extra payment to principal (S11).
   const labelName =
@@ -240,7 +250,7 @@ function moveRow(entry: DayEntry, t: Translate) {
   const to = entry.toAccount?.name ?? '';
   const exchange =
     entry.sent && entry.fxRate
-      ? ` · ${formatAmount(entry.sent, 'negativeOnly')} ${entry.sent.currency} @ ${displayRate(entry.fxRate)}`
+      ? ` · ${amount(entry.sent, 'negativeOnly')} ${entry.sent.currency} @ ${displayRate(entry.fxRate)}`
       : '';
   return {
     title: entry.description || labelName,
@@ -320,7 +330,7 @@ function saleRow(entry: DayEntry, t: Translate) {
  * Flow 5 G: "Lent · BBVA Débito → Préstamo Juan" / "Repayment · Préstamo Juan → BBVA Débito ·
  * incl. 200.00 interest"; neutral amount, like a move (only the interest is income).
  */
-function lendingRow(entry: DayEntry, t: Translate) {
+function lendingRow(entry: DayEntry, t: Translate, amount: Format) {
   const repayment = entry.kind === 'lending_repayment';
   const lent = repayment ? entry.account : entry.toAccount;
   const interest = entry.split?.interest;
@@ -328,7 +338,7 @@ function lendingRow(entry: DayEntry, t: Translate) {
   const route = [
     `${entry.account.name} → ${entry.toAccount?.name ?? ''}`,
     interest && interest.amountMinor > 0
-      ? t('lending.inclInterest', { amount: formatAmount(interest, 'negativeOnly') })
+      ? t('lending.inclInterest', { amount: amount(interest, 'negativeOnly') })
       : null,
   ]
     .filter(Boolean)

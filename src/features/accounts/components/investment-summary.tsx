@@ -5,13 +5,8 @@ import { StyleSheet, Text, View } from 'react-native';
 import { averageCost } from '@/domain/finance';
 import type { InvestmentView } from '@/domain/ports';
 import type { LocalDate } from '@/domain/time';
-import {
-  formatAmount,
-  formatDay,
-  formatDayMonth,
-  formatDecimal,
-  formatQuantity,
-} from '@/shared/format';
+import { formatDay, formatDayMonth, formatDecimal, formatQuantity } from '@/shared/format';
+import { useMaskedAmounts } from '@/shared/hide-amounts';
 import { useT } from '@/shared/i18n';
 import {
   AmountText,
@@ -39,6 +34,7 @@ export const percentText = (share: number) =>
 
 /** Flow 5 F: What is it worth, and am I up or down? Value, gain since cost, holdings or history. */
 export function InvestmentSummary({ view, rateLine, onMore }: InvestmentSummaryProps) {
+  const { formatAmount } = useMaskedAmounts();
   const { colors } = useTheme();
   const { t, language } = useT();
   const { account, gain } = view;

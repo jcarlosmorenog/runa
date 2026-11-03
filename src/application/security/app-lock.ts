@@ -34,3 +34,18 @@ export async function setRequireAfter(
   const current = (await deps.settings.getSetting('appLock')) ?? APP_LOCK_OFF;
   await deps.settings.saveSetting('appLock', { ...current, requireAfter });
 }
+
+/** Flow 9 E · Hide amounts on: no prompt (it only hides). */
+export async function hideAmounts(deps: AppLockDeps): Promise<void> {
+  await deps.settings.saveSetting('hideAmounts', true);
+}
+
+/** Flow 9 E · Hide amounts off asks Face ID first. */
+export async function showAmounts(
+  deps: AppLockDeps,
+  prompt: AuthPrompt,
+): Promise<DeviceAuthResult> {
+  const result = await deps.deviceAuth.authenticate(prompt);
+  if (result === 'success') await deps.settings.saveSetting('hideAmounts', false);
+  return result;
+}

@@ -1,8 +1,9 @@
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
-import { ScrollView, StyleSheet, Text } from 'react-native';
+import { ScrollView, StyleSheet, Switch, Text } from 'react-native';
 
 import { useDeviceAuthKind, useServices } from '@/di';
+import { authPrompt } from '@/shared/auth-prompt';
 import { seriesProgress } from '@/domain/schedules';
 import { useT } from '@/shared/i18n';
 import { useObservable } from '@/shared/use-observable';
@@ -15,7 +16,9 @@ import { DetailRow, ListDivider, SectionLabel, Surface, spacing, typography, use
 export function SettingsScreen() {
   const { colors } = useTheme();
   const { t } = useT();
-  const { ledger, settings } = useServices();
+  const services = useServices();
+  const { ledger, settings } = services;
+  const hideAmounts = !!useObservable(settings.setting('hideAmounts'));
   const kind = useDeviceAuthKind();
   const appLock = useObservable(settings.setting('appLock'));
   const method = t(
@@ -87,7 +90,24 @@ export function SettingsScreen() {
           onPress={() => router.push('/settings/app-lock')}
           testID="settings-app-lock"
         />
+        <ListDivider inset={spacing.gutter + 30 + spacing.xl} />
+        <DetailRow icon="eye-off" label={t('security.hideAmounts')}>
+          <Switch
+            value={hideAmounts}
+            onValueChange={(on) =>
+              void (on
+                ? services.hideAmounts()
+                : services.showAmounts(authPrompt(t, t('security.revealPrompt'))))
+            }
+            trackColor={{ true: colors.accent }}
+            accessibilityLabel={t('security.hideAmounts')}
+            testID="settings-hide-amounts"
+          />
+        </DetailRow>
       </Surface>
+      <Text style={[typography.subhead, styles.caption, { color: colors.textSecondary }]}>
+        {t('security.hideCaption')}
+      </Text>
       <Text style={[typography.subhead, styles.footer, { color: colors.textSecondary }]}>
         {t('settings.version', { version: Constants.expoConfig?.version ?? '' })}
       </Text>
@@ -99,6 +119,10 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: spacing.gutter,
     paddingBottom: spacing.gutter * 4,
+  },
+  caption: {
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.sm,
   },
   footer: {
     textAlign: 'center',

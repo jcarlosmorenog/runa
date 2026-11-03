@@ -1,13 +1,11 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { Money } from '@/domain/money';
 import { type AmountSign, formatAmount, spokenAmount } from '@/shared/format';
-import { useHideAmounts } from '@/shared/hide-amounts';
+import { HIDDEN_AMOUNT, useAmountsMasked, useHideAmounts } from '@/shared/hide-amounts';
 import { useT } from '@/shared/i18n';
 
 import { spacing, typography, useTheme } from '../tokens';
-
-const HIDDEN = '•••••';
 
 const SIZES = {
   hero: { amount: typography.amountHero, code: typography.codeLarge },
@@ -30,7 +28,8 @@ type AmountTextProps = {
 
 /**
  * The one way to show money: formatted digits, sign color and Hide amounts (•••••, Flow 9 E).
- * VoiceOver reads the whole thing once, with the currency name ("-250.00 Mexican pesos").
+ * VoiceOver reads the whole thing once, with the currency name ("-250.00 Mexican pesos"). A
+ * hidden amount is a button: Face ID shows amounts until Runa goes to the background.
  */
 export function AmountText({
   value,
@@ -43,7 +42,7 @@ export function AmountText({
 }: AmountTextProps) {
   const { colors } = useTheme();
   const { t, language } = useT();
-  const hidden = useHideAmounts((s) => s.hidden);
+  const hidden = useAmountsMasked();
 
   const color = tone
     ? colors[tone]
@@ -56,21 +55,28 @@ export function AmountText({
           : colors.textPrimary;
   const codeColor = size === 'hero' ? colors.textSecondary : colors.textTertiary;
 
+  const layout = code === 'after' ? styles.after : code === 'below' ? styles.below : undefined;
+  const Container = hidden ? Pressable : View;
   return (
-    <View
+    <Container
       accessible
       accessibilityLabel={hidden ? t('amount.hidden') : spokenAmount(value, language)}
+      {...(hidden && {
+        accessibilityRole: 'button' as const,
+        accessibilityHint: t('amount.revealHint'),
+        onPress: () => useHideAmounts.getState().actions.reveal?.(),
+      })}
       testID={testID}
-      style={code === 'after' ? styles.after : code === 'below' ? styles.below : undefined}
+      style={layout}
     >
       {/* A number never wraps mid-digit: at large text sizes it shrinks to fit instead. */}
       <Text numberOfLines={1} adjustsFontSizeToFit style={[SIZES[size].amount, { color }]}>
-        {hidden ? HIDDEN : formatAmount(value, sign)}
+        {hidden ? HIDDEN_AMOUNT : formatAmount(value, sign)}
       </Text>
       {code !== 'none' && (
         <Text style={[SIZES[size].code, { color: codeColor }]}>{value.currency}</Text>
       )}
-    </View>
+    </Container>
   );
 }
 

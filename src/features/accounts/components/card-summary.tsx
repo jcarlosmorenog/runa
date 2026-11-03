@@ -5,7 +5,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Account } from '@/domain/accounts';
 import type { CardStatus } from '@/domain/finance';
 import { negate } from '@/domain/money';
-import { formatAmount, formatDayMonth, formatMonthYear, formatWholeAmount } from '@/shared/format';
+import { formatDayMonth, formatMonthYear } from '@/shared/format';
+import { useMaskedAmounts } from '@/shared/hide-amounts';
 import { useT } from '@/shared/i18n';
 import {
   AmountText,
@@ -40,6 +41,7 @@ export function CardSummary({ account, status }: { account: Account; status: Car
 }
 
 function CardVisual({ account }: { account: Account }) {
+  const { formatWholeAmount } = useMaskedAmounts();
   const { colors } = useTheme();
   const { t } = useT();
   const terms = account.cardTerms!;
@@ -73,6 +75,7 @@ function CardVisual({ account }: { account: Account }) {
 }
 
 function AvailableBar({ account, status }: { account: Account; status: CardStatus }) {
+  const { formatWholeAmount } = useMaskedAmounts();
   const { colors } = useTheme();
   const { t } = useT();
   const limit = status.limit!.amountMinor;
@@ -103,6 +106,7 @@ function AvailableBar({ account, status }: { account: Account; status: CardStatu
 }
 
 function ToPayCard({ account, status }: { account: Account; status: CardStatus }) {
+  const { formatAmount } = useMaskedAmounts();
   const { colors } = useTheme();
   const { t, language } = useT();
   const [open, setOpen] = useState(false);

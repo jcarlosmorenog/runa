@@ -5,7 +5,8 @@ import { ActionSheetIOS, ScrollView, StyleSheet, Text, View } from 'react-native
 import { useServices } from '@/di';
 import { BASE_CURRENCY } from '@/domain/finance';
 import { convert, displayRate, negate, orientRate } from '@/domain/money';
-import { formatAmount, formatDayMonth, formatMonth } from '@/shared/format';
+import { formatDayMonth, formatMonth } from '@/shared/format';
+import { useMaskedAmounts } from '@/shared/hide-amounts';
 import { useT } from '@/shared/i18n';
 import { useObservable } from '@/shared/use-observable';
 import {
@@ -34,6 +35,7 @@ type AccountDetailScreenProps = {
 
 /** Flow 5 C: How much do I have? Balance, quick-add actions, this month, then activity. */
 export function AccountDetailScreen({ accountId, activity }: AccountDetailScreenProps) {
+  const { formatAmount } = useMaskedAmounts();
   const { colors } = useTheme();
   const { t, language } = useT();
   const services = useServices();

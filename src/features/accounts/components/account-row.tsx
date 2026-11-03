@@ -1,7 +1,8 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import type { NetWorthRow } from '@/domain/finance';
-import { formatAmount, formatDayMonth, formatWholeAmount } from '@/shared/format';
+import { formatDayMonth } from '@/shared/format';
+import { useMaskedAmounts } from '@/shared/hide-amounts';
 import { useT } from '@/shared/i18n';
 import { useServices } from '@/di';
 import type { Money } from '@/domain/money';
@@ -29,6 +30,7 @@ type AccountRowProps = {
 };
 
 export function AccountRow({ row, onPress, onMove }: AccountRowProps) {
+  const { formatAmount, formatWholeAmount } = useMaskedAmounts();
   const { colors } = useTheme();
   const { t, language } = useT();
   const { account, balance, inBase } = row;

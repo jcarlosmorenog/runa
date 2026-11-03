@@ -4,7 +4,8 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { type LoanTableRow, loanTable } from '@/application/loans';
 import { useServices } from '@/di';
-import { formatAmount, formatMonthYear } from '@/shared/format';
+import { formatMonthYear } from '@/shared/format';
+import { useMaskedAmounts } from '@/shared/hide-amounts';
 import { useT } from '@/shared/i18n';
 import { useObservable } from '@/shared/use-observable';
 import { Icon, Notice, radius, spacing, typography, useTheme } from '@/ui';
@@ -33,6 +34,7 @@ const HEADINGS = {
  * ones gray. The header sticks; the table opens on the next payment.
  */
 export function LoanAmortizationScreen({ accountId }: { accountId: string }) {
+  const { formatAmount } = useMaskedAmounts();
   const { colors } = useTheme();
   const { t, language } = useT();
   const services = useServices();

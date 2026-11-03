@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { useServices } from '@/di';
 import { negate } from '@/domain/money';
 import { formatDayRange, spokenAmount } from '@/shared/format';
-import { useHideAmounts } from '@/shared/hide-amounts';
+import { useAmountsMasked } from '@/shared/hide-amounts';
 import { useT } from '@/shared/i18n';
 import { useObservable } from '@/shared/use-observable';
 import { Surface, SummaryCard, useTheme } from '@/ui';
@@ -17,7 +17,7 @@ export function NetBalanceCard() {
   const { ledger } = useServices();
   const { day } = useLedgerDay();
   const totals = useObservable(ledger.monthToDate(day));
-  const hidden = useHideAmounts((s) => s.hidden);
+  const hidden = useAmountsMasked();
   if (!totals) return <Surface>{null}</Surface>;
 
   const range = formatDayRange(totals.from, totals.to, language);

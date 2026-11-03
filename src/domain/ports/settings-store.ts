@@ -12,6 +12,8 @@ export type Settings = {
   setupCompletedAt: number;
   /** Flow 9 D: Face ID lock and Require after; this device only. */
   appLock: AppLock;
+  /** Flow 9 E: amounts show ••••• until Face ID; this device only. */
+  hideAmounts: boolean;
 };
 export type SettingKey = keyof Settings;
 
