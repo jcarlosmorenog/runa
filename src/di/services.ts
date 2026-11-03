@@ -130,6 +130,7 @@ import {
   setAiSuggestions,
   suggestCategory,
 } from '@/application/ai';
+import { setInsightsCurrency } from '@/application/insights/preferences';
 import { restoreData, saveProfileName, verifySignIn } from '@/application/sync/session';
 import {
   type SyncProgress,
@@ -221,6 +222,8 @@ export type Services = {
   /** AI harness: category hints for a draft (none when AI is off). */
   suggestCategory(input: CategorizationInput): Promise<Suggestion[]>;
   setAiSuggestions(on: boolean): Promise<void>;
+  /** Flow 8 E: MXN / Original, remembered. */
+  setInsightsCurrency(mode: 'base' | 'original'): Promise<void>;
   /** AI harness · Ledger Query API (read-only; v2 tools). */
   readonly queryApi: LedgerQueryApi;
   /** AI harness · eval: the labeled history and the v1 rules' accuracy / top-3 on it. */
@@ -434,6 +437,7 @@ export function bindServices(
     saveProfileName: (name) => saveProfileName(repos, name),
     suggestCategory: (input) => suggestCategory({ ...repos, categorizer }, input),
     setAiSuggestions: (on) => setAiSuggestions(repos, on),
+    setInsightsCurrency: (mode) => setInsightsCurrency(repos, mode),
     queryApi: createLedgerQueryApi({ ledger: repos.ledger, patterns, calendar }),
     exportGoldenSet: () => exportGoldenSet(golden),
     evaluateRules: () => evaluateRules(golden),

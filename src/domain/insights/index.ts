@@ -12,6 +12,7 @@ export {
   insightPeriods,
   lastDayOf,
   monthEnds,
+  nativeTotals,
   netWorthAt,
   periodTotals,
   shiftMonth,

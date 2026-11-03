@@ -34,6 +34,8 @@ export type Settings = {
   profileName: string;
   /** AI harness guardrail: category suggestions on (default) or off. */
   aiSuggestions: boolean;
+  /** Flow 8 E: Insights in the base currency (default) or Original; remembered. */
+  insightsCurrency: 'base' | 'original';
 };
 
 export type ThemePreference = 'system' | 'light' | 'dark';

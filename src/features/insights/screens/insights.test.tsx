@@ -1,18 +1,21 @@
 import { render, screen, userEvent, waitFor } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { type Services, ServicesProvider } from '@/di';
 import { localDate } from '@/domain/time';
 import { useHideAmounts } from '@/shared/hide-amounts';
 import { FakeCalendar } from '@/testing/fakes/fake-calendar';
-import { ACCOUNTS, CATEGORIES, mxn } from '@/testing/fixtures';
+import { ACCOUNTS, CATEGORIES, mxn, usd } from '@/testing/fixtures';
 import { createTestServices } from '@/testing/test-services';
 import { ToastProvider } from '@/ui';
 
 import { AllCategoriesScreen } from './all-categories-screen';
 import { CategoryDetailScreen } from './category-detail-screen';
+import { useInsightsStore } from '../state/insights-store';
 import { InsightsScreen } from './insights-screen';
+import { MonthsSheet } from './months-sheet';
 import { PeriodScreen } from './period-screen';
 import { SetAsideSheet } from './set-aside-sheet';
 import { UpcomingScreen } from './upcoming-screen';
@@ -33,11 +36,13 @@ const TODAY = localDate('2026-10-14');
 
 async function show(services: Services, ui: ReactElement) {
   await render(
-    <SafeAreaProvider initialMetrics={METRICS}>
-      <ServicesProvider services={services}>
-        <ToastProvider>{ui}</ToastProvider>
-      </ServicesProvider>
-    </SafeAreaProvider>,
+    <GestureHandlerRootView>
+      <SafeAreaProvider initialMetrics={METRICS}>
+        <ServicesProvider services={services}>
+          <ToastProvider>{ui}</ToastProvider>
+        </ServicesProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>,
   );
   return userEvent.setup();
 }
@@ -70,6 +75,7 @@ async function withMonths() {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  useInsightsStore.setState({ month: null, currency: null });
   useHideAmounts.setState({ hidden: false, revealed: false });
 });
 
@@ -195,4 +201,35 @@ test('Flow 8 D · See all by week; a loan row reads its payment number', async (
   expect(await screen.findByText('Week of 12 Oct')).toBeOnTheScreen();
   expect(screen.getByText('Week of 19 Oct')).toBeOnTheScreen();
   expect(screen.getByText('payment 25 of 60')).toBeOnTheScreen();
+});
+
+test('Flow 8 E · Original: totals per currency, unconverted; the choice is remembered', async () => {
+  const services = await withMonths();
+  await services.recordEntry({
+    kind: 'expense',
+    accountId: ACCOUNTS.wiseUsd,
+    categoryId: CATEGORIES.food,
+    amount: usd(12),
+    day: localDate('2026-10-06'),
+    description: 'Coffee',
+  });
+  const user = await show(services, <InsightsScreen />);
+  await user.press(await screen.findByText('Original'));
+  expect(await services.settings.getSetting('insightsCurrency')).toBe('original');
+  expect(await screen.findByTestId('insights-net-worth-original')).toHaveTextContent(
+    /1,350\.00MXN−12\.00USD/,
+  );
+  expect(screen.getByTestId('insights-expenses')).toHaveTextContent(/−250\.00/);
+  await user.press(screen.getAllByTestId('insights-currency-USD')[0]!);
+  expect(screen.getByTestId('insights-expenses')).toHaveTextContent(/−12\.00/);
+});
+
+test('Flow 8 B · month sheet: months from the first entry; picking one shows it', async () => {
+  const user = await show(await withMonths(), <MonthsSheet />);
+  expect(await screen.findByText('October 2026')).toBeOnTheScreen();
+  expect(screen.getByText('September 2026')).toBeOnTheScreen();
+  expect(screen.queryByText('August 2026')).toBeNull();
+  await user.press(screen.getByTestId('insights-month-2026-09-01'));
+  expect(useInsightsStore.getState().month).toBe('2026-09-01');
+  expect(mockRouter.back).toHaveBeenCalled();
 });

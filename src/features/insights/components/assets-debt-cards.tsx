@@ -10,6 +10,7 @@ import { useT } from '@/shared/i18n';
 import { AmountText, Icon, type IconName, SegmentBar, spacing, typography, useTheme } from '@/ui';
 
 import { InsightsCard } from './card';
+import { Amounts, originalTotals } from './original';
 
 const subtotal = (view: InsightsView, key: AccountGroupKey): Money =>
   view.netWorth.groups.find((g) => g.key === key)?.subtotal ??
@@ -19,7 +20,7 @@ const count = (view: InsightsView, key: AccountGroupKey) =>
 const toAccounts = () => router.navigate('/accounts' as Href);
 
 /** Flow 8 A · Assets: Liquid · Investments · Other assets as one bar and three rows. */
-export function AssetsCard({ view }: { view: InsightsView }) {
+export function AssetsCard({ view, original = false }: { view: InsightsView; original?: boolean }) {
   const { colors } = useTheme();
   const { t, language } = useT();
   const masked = useAmountsMasked();
@@ -41,7 +42,13 @@ export function AssetsCard({ view }: { view: InsightsView }) {
   return (
     <InsightsCard
       title={t('insights.assets')}
-      right={<AmountText value={total} size="row" sign="negativeOnly" />}
+      right={
+        original ? (
+          <Amounts values={originalTotals(view, 'assets')} />
+        ) : (
+          <AmountText value={total} size="row" sign="negativeOnly" />
+        )
+      }
       testID="insights-assets"
     >
       <SegmentBar
@@ -62,7 +69,7 @@ export function AssetsCard({ view }: { view: InsightsView }) {
         dot={colors.chartLiquid}
         title={t('insights.liquid')}
         hint={t('insights.liquidHint', { count: count(view, 'cash_bank') })}
-        value={liquid}
+        value={original ? originalTotals(view, 'assets', ['cash_bank']) : liquid}
         onPress={toAccounts}
         testID="insights-liquid"
       />
@@ -71,7 +78,7 @@ export function AssetsCard({ view }: { view: InsightsView }) {
         title={t('insights.investments')}
         hint={gains}
         hintColor={colors.accent}
-        value={investments}
+        value={original ? originalTotals(view, 'assets', ['investments']) : investments}
         onPress={toAccounts}
         testID="insights-investments"
       />
@@ -79,7 +86,7 @@ export function AssetsCard({ view }: { view: InsightsView }) {
         dot={colors.chartOther}
         title={t('insights.otherAssets')}
         hint={t('insights.otherHint')}
-        value={other}
+        value={original ? originalTotals(view, 'assets', ['assets']) : other}
         onPress={toAccounts}
         testID="insights-other"
       />
@@ -88,7 +95,7 @@ export function AssetsCard({ view }: { view: InsightsView }) {
 }
 
 /** Flow 8 A · Debt: credit cards (To pay as the hint) and loans (remaining principal). */
-export function DebtCard({ view }: { view: InsightsView }) {
+export function DebtCard({ view, original = false }: { view: InsightsView; original?: boolean }) {
   const { t, language } = useT();
   const { formatAmount } = useMaskedAmounts();
   const { cards } = view;
@@ -106,7 +113,13 @@ export function DebtCard({ view }: { view: InsightsView }) {
   return (
     <InsightsCard
       title={t('insights.debt')}
-      right={<AmountText value={view.netWorth.debt} size="row" sign="negativeOnly" />}
+      right={
+        original ? (
+          <Amounts values={originalTotals(view, 'debt')} />
+        ) : (
+          <AmountText value={view.netWorth.debt} size="row" sign="negativeOnly" />
+        )
+      }
       testID="insights-debt"
     >
       {hasCards && (
@@ -114,7 +127,11 @@ export function DebtCard({ view }: { view: InsightsView }) {
           icon="credit-card"
           title={t('insights.cards')}
           hint={cardHint}
-          value={subtotal(view, 'credit_cards')}
+          value={
+            original
+              ? originalTotals(view, 'debt', ['credit_cards'])
+              : subtotal(view, 'credit_cards')
+          }
           onPress={toAccounts}
           testID="insights-cards"
         />
@@ -124,7 +141,7 @@ export function DebtCard({ view }: { view: InsightsView }) {
           icon="landmark"
           title={t('insights.loans')}
           hint={t('insights.loansHint')}
-          value={subtotal(view, 'loans')}
+          value={original ? originalTotals(view, 'debt', ['loans']) : subtotal(view, 'loans')}
           onPress={toAccounts}
           testID="insights-loans"
         />
@@ -139,7 +156,8 @@ type RowProps = {
   title: string;
   hint: string;
   hintColor?: string;
-  value: Money;
+  /** One amount, or one per currency (Original). */
+  value: Money | readonly Money[];
   onPress: () => void;
   testID: string;
 };
@@ -165,7 +183,11 @@ function Row({ dot, icon, title, hint, hintColor, value, onPress, testID }: RowP
           {hint}
         </Text>
       </View>
-      <AmountText value={value} size="row" sign="negativeOnly" />
+      {Array.isArray(value) ? (
+        <Amounts values={value} />
+      ) : (
+        <AmountText value={value as Money} size="row" sign="negativeOnly" />
+      )}
       <Icon name="chevron-right" size={16} color={colors.textTertiary} />
     </Pressable>
   );

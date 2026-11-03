@@ -116,3 +116,23 @@ name: Flow 8 A-D - Insights home, Upcoming, Set aside
 - assertVisible:
     id: all-categories
 - takeScreenshot: insights-6-all-categories
+
+# E: MXN / Original, remembered; B: the month sheet.
+- swipe:
+    start: 1%, 50%
+    end: 80%, 50%
+- waitForAnimationToEnd
+- swipe:
+    direction: DOWN
+- swipe:
+    direction: DOWN
+- waitForAnimationToEnd
+- tapOn: Original
+- assertVisible:
+    id: insights-net-worth-original
+- takeScreenshot: insights-7-original
+- tapOn:
+    id: insights-month-pick
+- assertVisible:
+    id: insights-months
+- takeScreenshot: insights-8-months

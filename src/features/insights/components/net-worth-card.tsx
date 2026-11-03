@@ -16,12 +16,19 @@ import { useT } from '@/shared/i18n';
 import { AmountText, Icon, Sparkline, radius, spacing, typography, useTheme } from '@/ui';
 
 import { InsightsCard } from './card';
+import { Amounts, originalTotals } from './original';
 
 /**
  * Flow 8 A · Net worth at the period end, its change since last month, the 12-month sparkline
  * (touch and drag shows a month-end value) and the Assets / Debt tiles.
  */
-export function NetWorthCard({ view }: { view: InsightsView }) {
+export function NetWorthCard({
+  view,
+  original = false,
+}: {
+  view: InsightsView;
+  original?: boolean;
+}) {
   const { colors } = useTheme();
   const { t, language } = useT();
   const { formatAmount, masked } = useMaskedAmounts();
@@ -44,19 +51,43 @@ export function NetWorthCard({ view }: { view: InsightsView }) {
       });
   const point = selected === null ? null : history[selected];
   const up = !change || change.amountMinor >= 0;
+  const atDay = !view.isCurrent ? (
+    <Text style={[typography.subhead, { color: colors.textSecondary }]}>
+      {t('insights.atDay', { day: formatDayMonth(view.period.to, language) })}
+    </Text>
+  ) : undefined;
+
+  // Flow 8 E · Original: each currency on its own line, no converted total or sparkline.
+  if (original) {
+    return (
+      <InsightsCard title={t('insights.netWorth')} right={atDay} testID="insights-net-worth">
+        <View style={styles.original}>
+          <Amounts
+            values={originalTotals(view, 'all')}
+            size="tile"
+            testID="insights-net-worth-original"
+          />
+        </View>
+        <View style={styles.tiles}>
+          <View style={[styles.tile, { backgroundColor: colors.fieldBg }]}>
+            <Text style={[typography.label, { color: colors.textSecondary }]}>
+              {t('insights.assets')}
+            </Text>
+            <Amounts values={originalTotals(view, 'assets')} />
+          </View>
+          <View style={[styles.tile, { backgroundColor: colors.fieldBg }]}>
+            <Text style={[typography.label, { color: colors.textSecondary }]}>
+              {t('insights.debt')}
+            </Text>
+            <Amounts values={originalTotals(view, 'debt')} />
+          </View>
+        </View>
+      </InsightsCard>
+    );
+  }
 
   return (
-    <InsightsCard
-      title={t('insights.netWorth')}
-      right={
-        !view.isCurrent ? (
-          <Text style={[typography.subhead, { color: colors.textSecondary }]}>
-            {t('insights.atDay', { day: formatDayMonth(view.period.to, language) })}
-          </Text>
-        ) : undefined
-      }
-      testID="insights-net-worth"
-    >
+    <InsightsCard title={t('insights.netWorth')} right={atDay} testID="insights-net-worth">
       <AmountText
         value={total}
         size="hero"
@@ -152,6 +183,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: 4,
     borderRadius: radius.pill,
+  },
+  original: {
+    alignItems: 'flex-start',
   },
   tiles: {
     flexDirection: 'row',

@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import type { Money } from '@/domain/money';
+import { type CurrencyCode, type Money, money } from '@/domain/money';
 import type { InsightsView } from '@/domain/ports';
 import { formatDayRange } from '@/shared/format';
 import { useT } from '@/shared/i18n';
@@ -9,15 +9,36 @@ import { AmountText, Icon, radius, spacing, typography, useTheme } from '@/ui';
 
 import { useChangeCopy } from '../hooks/use-change-copy';
 import { InsightsCard } from './card';
+import { CurrencyChips, useOriginalCurrency } from './original';
 
 /**
  * Flow 8 A · This month: Income · Expenses · Net (the Ledger's Net balance, R8), each against
  * the same days of last month (or the full previous month for a past month).
  */
-export function ThisMonthCard({ view }: { view: InsightsView }) {
+export function ThisMonthCard({
+  view,
+  original = false,
+}: {
+  view: InsightsView;
+  original?: boolean;
+}) {
   const { colors } = useTheme();
   const { t, language } = useT();
-  const { totals, previousTotals } = view;
+  // Flow 8 E · Original: one currency at a time, chosen with the chips.
+  const currency = useOriginalCurrency(view.original.currencies);
+  const zero = (code: string) => ({
+    income: money(0, code as CurrencyCode),
+    expenses: money(0, code as CurrencyCode),
+    net: money(0, code as CurrencyCode),
+    approximate: false,
+  });
+  const totals = original && currency ? view.original.totals[currency]! : view.totals;
+  const previousTotals =
+    original && currency
+      ? view.original.previousTotals
+        ? (view.original.previousTotals[currency] ?? zero(currency))
+        : null
+      : view.previousTotals;
   const range = formatDayRange(view.period.from, view.period.to, language);
   const empty = totals.income.amountMinor === 0 && totals.expenses.amountMinor === 0;
   const open = (kind: 'income' | 'expense' | 'net') =>
@@ -49,6 +70,7 @@ export function ThisMonthCard({ view }: { view: InsightsView }) {
         </View>
       ) : (
         <>
+          {original && <CurrencyChips currencies={view.original.currencies} />}
           <View style={styles.tiles}>
             <Tile
               label={t('insights.income')}

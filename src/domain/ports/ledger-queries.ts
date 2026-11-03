@@ -153,6 +153,15 @@ export type InsightsView = {
   readonly incomeShares: readonly CategoryShare[];
   /** Next 30 days (current month only). */
   readonly upcoming: { readonly items: readonly UpcomingItem[]; readonly setAside: Money } | null;
+  /** Flow 8 E: This month and By category per currency, unconverted (Original). */
+  readonly original: {
+    /** Currencies with income or expenses this period (base first). */
+    readonly currencies: readonly CurrencyCode[];
+    readonly totals: Readonly<Record<string, MonthTotals>>;
+    readonly previousTotals: Readonly<Record<string, MonthTotals>> | null;
+    readonly expenseShares: Readonly<Record<string, readonly CategoryShare[]>>;
+    readonly incomeShares: Readonly<Record<string, readonly CategoryShare[]>>;
+  };
 };
 
 /** Flow 8 C · Category detail. */

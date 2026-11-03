@@ -21,6 +21,7 @@ import {
 } from '@/ui';
 
 import { InsightsCard } from './card';
+import { CurrencyChips, useOriginalCurrency } from './original';
 
 const TOP = 6;
 
@@ -28,7 +29,13 @@ const TOP = 6;
  * Flow 8 A · By category: Expenses / Income, the top 6 parents with a bar for their share, then
  * Uncategorized in gray (→ the Flow 7 F fix-up list).
  */
-export function ByCategoryCard({ view }: { view: InsightsView }) {
+export function ByCategoryCard({
+  view,
+  original = false,
+}: {
+  view: InsightsView;
+  original?: boolean;
+}) {
   const { colors } = useTheme();
   const { t, language } = useT();
   const { ledger } = useServices();
@@ -39,7 +46,15 @@ export function ByCategoryCard({ view }: { view: InsightsView }) {
     ...(useObservable(ledger.allCategories('income')) ?? []),
   ];
   const byId = new Map(categories.map((c) => [c.id, c]));
-  const shares = type === 'expense' ? view.expenseShares : view.incomeShares;
+  const currency = useOriginalCurrency(view.original.currencies);
+  const shares =
+    original && currency
+      ? ((type === 'expense' ? view.original.expenseShares : view.original.incomeShares)[
+          currency
+        ] ?? [])
+      : type === 'expense'
+        ? view.expenseShares
+        : view.incomeShares;
   if (view.expenseShares.length === 0 && view.incomeShares.length === 0) return null;
   const named = shares.filter((s) => s.categoryId !== null).slice(0, TOP);
   const rows = [...named, ...shares.filter((s) => s.categoryId === null)];
@@ -61,6 +76,7 @@ export function ByCategoryCard({ view }: { view: InsightsView }) {
       }
       testID="insights-by-category"
     >
+      {original && <CurrencyChips currencies={view.original.currencies} />}
       {rows.map((share) => {
         const category = share.categoryId ? byId.get(share.categoryId) : null;
         const name = category?.name ?? t('insights.uncategorized');

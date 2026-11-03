@@ -33,6 +33,7 @@ import {
 } from '@/domain/finance';
 import {
   type CardToPay,
+  type CategoryInfo,
   type InsightLeg,
   UPCOMING_DAYS,
   type UpcomingItem,
@@ -42,6 +43,7 @@ import {
   insightPeriods,
   lastDayOf,
   monthEnds,
+  nativeTotals,
   periodTotals,
   shiftMonth,
   subcategoryShares,
@@ -1198,6 +1200,7 @@ export class SqliteLedgerQueries implements LedgerQueries {
         : null,
       expenseShares: categoryShares(legs, periods.current, 'expense', categoryInfo, rates),
       incomeShares: categoryShares(legs, periods.current, 'income', categoryInfo, rates),
+      original: this.originalOf(legs, periods, categoryInfo, rates, hasPrevious),
       upcoming: periods.isCurrent
         ? this.withPaymentNumbers(
             upcoming(
@@ -1208,6 +1211,34 @@ export class SqliteLedgerQueries implements LedgerQueries {
             ),
           )
         : null,
+    };
+  }
+
+  /** Flow 8 E: the period per currency, in each currency (Original). */
+  private originalOf(
+    legs: InsightLeg[],
+    periods: ReturnType<typeof insightPeriods>,
+    categoryInfo: Map<string, CategoryInfo>,
+    rates: DatedRate[],
+    hasPrevious: boolean,
+  ): InsightsView['original'] {
+    const now = nativeTotals(legs, periods.current, categoryInfo);
+    const before = hasPrevious ? nativeTotals(legs, periods.previous, categoryInfo) : null;
+    const currencies = [...now.keys()].sort((a, b) =>
+      a === BASE_CURRENCY ? -1 : b === BASE_CURRENCY ? 1 : a.localeCompare(b),
+    );
+    const per = <T>(make: (code: CurrencyCode) => T) =>
+      Object.fromEntries(currencies.map((code) => [code, make(code)]));
+    return {
+      currencies,
+      totals: Object.fromEntries(now),
+      previousTotals: before ? Object.fromEntries(before) : null,
+      expenseShares: per((code) =>
+        categoryShares(legs, periods.current, 'expense', categoryInfo, rates, code),
+      ),
+      incomeShares: per((code) =>
+        categoryShares(legs, periods.current, 'income', categoryInfo, rates, code),
+      ),
     };
   }
 

@@ -21,6 +21,17 @@ export default function InsightsLayout() {
       <Stack.Screen name="categories" options={{ title: t('insights.allCategories') }} />
       <Stack.Screen name="entries" options={{ title: '' }} />
       <Stack.Screen name="upcoming" options={{ title: t('insights.upcomingAll') }} />
+      <Stack.Screen
+        name="months"
+        options={{
+          presentation: 'formSheet',
+          sheetAllowedDetents: [0.5, 1],
+          sheetGrabberVisible: true,
+          title: t('insights.pickMonth'),
+          headerStyle: { backgroundColor: colors.surface },
+          contentStyle: { backgroundColor: colors.surface },
+        }}
+      />
     </Stack>
   );
 }

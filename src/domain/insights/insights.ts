@@ -3,6 +3,7 @@ import type { Category } from '../categories';
 import {
   BASE_CURRENCY,
   type DatedRate,
+  type MonthTotals,
   type NetWorth,
   baseAmount,
   monthTotals,
@@ -10,7 +11,7 @@ import {
   ratesOn,
 } from '../finance';
 import type { DayEntry } from '../ledger';
-import { type Money, money } from '../money';
+import { type CurrencyCode, type Money, money } from '../money';
 import { type LocalDate, addDays, dateParts, firstOfMonth, localDate } from '../time';
 
 /** One posting of a counted (cleared or pending) entry, as Insights reads it. */
@@ -132,6 +133,35 @@ export function periodTotals(
   return monthTotals(categoryLegs(legs, period, categories), rates);
 }
 
+/**
+ * Flow 8 E · Original: income, expenses and Net per currency, each in its own currency (no
+ * conversion, never approximate), currencies in first-seen order.
+ */
+export function nativeTotals(
+  legs: readonly InsightLeg[],
+  period: Period,
+  categories: ReadonlyMap<string, CategoryInfo>,
+): Map<CurrencyCode, MonthTotals> {
+  const sums = new Map<CurrencyCode, { income: number; expenses: number }>();
+  for (const leg of categoryLegs(legs, period, categories)) {
+    const sum = sums.get(leg.amount.currency) ?? { income: 0, expenses: 0 };
+    if (leg.categoryType === 'income') sum.income -= leg.amount.amountMinor;
+    else sum.expenses += leg.amount.amountMinor;
+    sums.set(leg.amount.currency, sum);
+  }
+  return new Map(
+    [...sums].map(([code, sum]) => [
+      code,
+      {
+        income: money(sum.income, code),
+        expenses: money(sum.expenses, code),
+        net: money(sum.income - sum.expenses, code),
+        approximate: false,
+      },
+    ]),
+  );
+}
+
 /** A By category row: the parent category (null = Uncategorized), its total and share. */
 export type CategoryShare = {
   readonly categoryId: string | null;
@@ -150,16 +180,19 @@ function shares(
   categories: ReadonlyMap<string, CategoryInfo>,
   rates: readonly DatedRate[],
   keyOf: ShareKey,
+  /** Flow 8 E · Original: only this currency's entries, unconverted. */
+  native?: CurrencyCode,
 ): CategoryShare[] {
   const totals = new Map<string | null, number>();
   for (const leg of categoryLegs(legs, period, categories)) {
     if (leg.categoryType !== type) continue;
+    if (native && leg.amount.currency !== native) continue;
     const key = keyOf(leg.category);
     if (key === undefined) continue;
-    const converted = baseAmount(leg, rates);
-    if (!converted) continue;
+    const minor = native ? leg.amount.amountMinor : baseAmount(leg, rates)?.minor;
+    if (minor === undefined) continue;
     // Expenses are debits (positive), income credits (negative): both shown positive.
-    const amount = type === 'expense' ? converted.minor : -converted.minor;
+    const amount = type === 'expense' ? minor : -minor;
     totals.set(key, (totals.get(key) ?? 0) + amount);
   }
   const sum = [...totals.values()].reduce((a, b) => a + b, 0);
@@ -167,7 +200,7 @@ function shares(
     .filter(([, total]) => total !== 0)
     .map(([categoryId, total]) => ({
       categoryId,
-      total: money(total, BASE_CURRENCY),
+      total: money(total, native ?? BASE_CURRENCY),
       share: sum === 0 ? 0 : total / sum,
     }))
     .sort((a, b) =>
@@ -189,9 +222,16 @@ export function categoryShares(
   type: 'expense' | 'income',
   categories: ReadonlyMap<string, CategoryInfo>,
   rates: readonly DatedRate[],
+  native?: CurrencyCode,
 ): CategoryShare[] {
-  return shares(legs, period, type, categories, rates, (c) =>
-    c.deleted ? null : (c.parentId ?? c.id),
+  return shares(
+    legs,
+    period,
+    type,
+    categories,
+    rates,
+    (c) => (c.deleted ? null : (c.parentId ?? c.id)),
+    native,
   );
 }
 

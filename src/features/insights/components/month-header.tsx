@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Directions, Gesture, GestureDetector } from 'react-native-gesture-handler';
 
 import type { InsightsView } from '@/domain/ports';
 import type { LocalDate } from '@/domain/time';
@@ -13,6 +14,8 @@ type MonthHeaderProps = {
   canGoForward: boolean;
   onBack: () => void;
   onForward: () => void;
+  /** Tap on the month: the month list (Flow 8 B). */
+  onPick: () => void;
 };
 
 /** Flow 8 B: ‹ October 2026 › with "1 – 19 Oct · today" or "1 – 30 Sep · full month". */
@@ -23,6 +26,7 @@ export function MonthHeader({
   canGoForward,
   onBack,
   onForward,
+  onPick,
 }: MonthHeaderProps) {
   const { colors } = useTheme();
   const { t, language } = useT();
@@ -34,35 +38,54 @@ export function MonthHeader({
       : view.isCurrent
         ? t('insights.today')
         : t('insights.fullMonth');
+  // Swipe left / right on the header also changes month (Flow 8 B).
+  const swipe = Gesture.Race(
+    Gesture.Fling()
+      .direction(Directions.LEFT)
+      .runOnJS(true)
+      .onEnd(() => canGoForward && onForward()),
+    Gesture.Fling()
+      .direction(Directions.RIGHT)
+      .runOnJS(true)
+      .onEnd(() => canGoBack && onBack()),
+  );
   return (
-    <View style={styles.row}>
-      <Arrow
-        icon="chevron-left"
-        label={t('insights.previousMonth')}
-        enabled={canGoBack}
-        onPress={onBack}
-        testID="insights-prev"
-      />
-      <View style={styles.center}>
-        <Text
-          accessibilityRole="header"
-          style={[typography.headline, { color: colors.textPrimary }]}
-          testID="insights-month"
+    <GestureDetector gesture={swipe}>
+      <View style={styles.row}>
+        <Arrow
+          icon="chevron-left"
+          label={t('insights.previousMonth')}
+          enabled={canGoBack}
+          onPress={onBack}
+          testID="insights-prev"
+        />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityHint={t('insights.pickMonth')}
+          onPress={onPick}
+          style={styles.center}
+          testID="insights-month-pick"
         >
-          {formatMonthLong(month, language)}
-        </Text>
-        <Text style={[typography.subhead, { color: colors.textSecondary }]}>
-          {range} · {tag}
-        </Text>
+          <Text
+            accessibilityRole="header"
+            style={[typography.headline, { color: colors.textPrimary }]}
+            testID="insights-month"
+          >
+            {formatMonthLong(month, language)}
+          </Text>
+          <Text style={[typography.subhead, { color: colors.textSecondary }]}>
+            {range} · {tag}
+          </Text>
+        </Pressable>
+        <Arrow
+          icon="chevron-right"
+          label={t('insights.nextMonth')}
+          enabled={canGoForward}
+          onPress={onForward}
+          testID="insights-next"
+        />
       </View>
-      <Arrow
-        icon="chevron-right"
-        label={t('insights.nextMonth')}
-        enabled={canGoForward}
-        onPress={onForward}
-        testID="insights-next"
-      />
-    </View>
+    </GestureDetector>
   );
 }
 
