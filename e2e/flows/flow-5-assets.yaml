@@ -31,8 +31,11 @@ name: Flow 5 G - Asset, revalue, sell and archive
 - runFlow: ../subflows/dismiss-keyboard.yaml
 - assertVisible: Bought on
 - takeScreenshot: assets-1-form
+# The first tap after the keyboard closes can be dropped in these sheets: wait, retry.
+- waitForAnimationToEnd
 - tapOn:
     id: asset-save
+    retryTapIfNoChange: true
 - assertVisible: Account added
 - scrollUntilVisible:
     element:
@@ -93,8 +96,10 @@ name: Flow 5 G - Asset, revalue, sell and archive
     text: '.*BBVA Débito.*'
 - assertVisible: 'Value 300,000.00 → sold for 300,000.00'
 - takeScreenshot: assets-3-sell
+- waitForAnimationToEnd
 - tapOn:
     id: asset-sale-confirm
+    retryTapIfNoChange: true
 - assertVisible: 'Mazda CX-5 sold · archived'
 - assertVisible:
     id: asset-sold
