@@ -35,13 +35,16 @@ import {
   type CardToPay,
   type InsightLeg,
   UPCOMING_DAYS,
+  type UpcomingItem,
   balancesAt,
   categoryShares,
+  categoryTotals,
   insightPeriods,
   lastDayOf,
   monthEnds,
   periodTotals,
   shiftMonth,
+  subcategoryShares,
   upcoming,
 } from '@/domain/insights';
 import { type CurrencyCode, type Money, convert, currency, money } from '@/domain/money';
@@ -51,6 +54,7 @@ import type {
   AccountDetail,
   AccountMonth,
   CategoryUsage,
+  CategoryInsightView,
   InsightsView,
   LedgerQueries,
   MonthToDate,
@@ -172,70 +176,72 @@ export class SqliteLedgerQueries implements LedgerQueries {
   }
 
   loan(accountId: string): Query<LoanView | null> {
-    return this.live(`loan:${accountId}`, () => {
-      const row = this.db
-        .select()
-        .from(accounts)
-        .where(and(eq(accounts.id, accountId), isNull(accounts.deletedAt)))
-        .get();
-      const account = row ? withCardTerms(this.db, [row])[0]! : null;
-      if (!account?.loanTerms) return null;
-      const owed = money(-(this.accountTotals(accountId).get(accountId) ?? 0), account.currency);
-      const schedule = this.db
-        .select({ id: schedules.id })
-        .from(schedules)
-        .where(and(eq(schedules.loanAccountId, accountId), isNull(schedules.deletedAt)))
-        .get();
-      const payments = schedule
-        ? this.toEntries(
+    return this.live(`loan:${accountId}`, () => this.loanOf(accountId));
+  }
+
+  private loanOf(accountId: string): LoanView | null {
+    const row = this.db
+      .select()
+      .from(accounts)
+      .where(and(eq(accounts.id, accountId), isNull(accounts.deletedAt)))
+      .get();
+    const account = row ? withCardTerms(this.db, [row])[0]! : null;
+    if (!account?.loanTerms) return null;
+    const owed = money(-(this.accountTotals(accountId).get(accountId) ?? 0), account.currency);
+    const schedule = this.db
+      .select({ id: schedules.id })
+      .from(schedules)
+      .where(and(eq(schedules.loanAccountId, accountId), isNull(schedules.deletedAt)))
+      .get();
+    const payments = schedule
+      ? this.toEntries(
+          this.db
+            .select()
+            .from(transactions)
+            .where(and(eq(transactions.scheduleId, schedule.id), isNull(transactions.deletedAt)))
+            .orderBy(asc(transactions.occurredOn), asc(transactions.seq))
+            .all(),
+        )
+      : [];
+    const scheduled = payments.filter((p) => p.status === 'scheduled');
+    // Extra payments (S11): loan payments outside the series, all to principal.
+    const extraIds = this.db
+      .selectDistinct({ id: postings.transactionId })
+      .from(postings)
+      .where(eq(postings.accountId, accountId))
+      .all()
+      .map((r) => r.id);
+    const extras =
+      extraIds.length === 0
+        ? []
+        : this.toEntries(
             this.db
               .select()
               .from(transactions)
-              .where(and(eq(transactions.scheduleId, schedule.id), isNull(transactions.deletedAt)))
-              .orderBy(asc(transactions.occurredOn), asc(transactions.seq))
+              .where(
+                and(
+                  inArray(transactions.id, extraIds),
+                  eq(transactions.kind, 'loan_payment'),
+                  isNull(transactions.scheduleId),
+                  isNull(transactions.deletedAt),
+                  inArray(transactions.status, COUNTED),
+                ),
+              )
+              .orderBy(asc(transactions.occurredOn), asc(transactions.occurredAt))
               .all(),
-          )
-        : [];
-      const scheduled = payments.filter((p) => p.status === 'scheduled');
-      // Extra payments (S11): loan payments outside the series, all to principal.
-      const extraIds = this.db
-        .selectDistinct({ id: postings.transactionId })
-        .from(postings)
-        .where(eq(postings.accountId, accountId))
-        .all()
-        .map((r) => r.id);
-      const extras =
-        extraIds.length === 0
-          ? []
-          : this.toEntries(
-              this.db
-                .select()
-                .from(transactions)
-                .where(
-                  and(
-                    inArray(transactions.id, extraIds),
-                    eq(transactions.kind, 'loan_payment'),
-                    isNull(transactions.scheduleId),
-                    isNull(transactions.deletedAt),
-                    inArray(transactions.status, COUNTED),
-                  ),
-                )
-                .orderBy(asc(transactions.occurredOn), asc(transactions.occurredAt))
-                .all(),
-            );
-      return {
-        account,
-        terms: account.loanTerms,
-        owed,
-        payments,
-        extras,
-        left: scheduled.length,
-        paid:
-          account.loanTerms.paymentsBefore +
-          payments.filter((p) => p.status === 'cleared' || p.status === 'pending').length,
-        next: scheduled[0] ?? null,
-      };
-    });
+          );
+    return {
+      account,
+      terms: account.loanTerms,
+      owed,
+      payments,
+      extras,
+      left: scheduled.length,
+      paid:
+        account.loanTerms.paymentsBefore +
+        payments.filter((p) => p.status === 'cleared' || p.status === 'pending').length,
+      next: scheduled[0] ?? null,
+    };
   }
 
   /** The account's posted (cleared or pending) transactions in date order, with their legs. */
@@ -961,15 +967,76 @@ export class SqliteLedgerQueries implements LedgerQueries {
    * Synchronous drivers: `get` runs now, `observe` re-runs after every write. One object per key,
    * so screens can call a query in render and hand it straight to useObservable.
    */
+  categoryInsight(
+    categoryId: string,
+    month: LocalDate,
+    today: LocalDate,
+  ): Query<CategoryInsightView | null> {
+    return this.live(`category-insight:${categoryId}:${firstOfMonth(month)}:${today}`, () => {
+      const { legs, categoryInfo, rates, firstMonth } = this.insightInputs();
+      const category = categoryInfo.get(categoryId);
+      if (!category || (category.type !== 'expense' && category.type !== 'income')) return null;
+      const periods = insightPeriods(month, today);
+      const hasPrevious = !!firstMonth && firstMonth <= periods.previous.from;
+      const months = monthEnds(periods.current.to, 6, firstMonth).map((day) => firstOfMonth(day));
+      const totals = categoryTotals(
+        legs,
+        months.map((m) => insightPeriods(m, today).current),
+        categoryId,
+        categoryInfo,
+        rates,
+      );
+      const [previousTotal] = categoryTotals(
+        legs,
+        [periods.previous],
+        categoryId,
+        categoryInfo,
+        rates,
+      );
+      return {
+        type: category.type,
+        period: periods.current,
+        previousPeriod: periods.previous,
+        total: totals[totals.length - 1]!,
+        previousTotal: hasPrevious ? previousTotal! : null,
+        months: months.map((m, i) => ({ month: m, total: totals[i]! })),
+        subcategories: subcategoryShares(legs, periods.current, categoryId, categoryInfo, rates),
+      };
+    });
+  }
+
+  periodEntries(from: LocalDate, to: LocalDate): Query<DayEntry[]> {
+    return this.live(`period:${from}:${to}`, () => {
+      const rows = this.db
+        .select()
+        .from(transactions)
+        .where(
+          and(
+            gte(transactions.occurredOn, from),
+            lte(transactions.occurredOn, to),
+            isNull(transactions.deletedAt),
+            inArray(transactions.kind, DAY_LIST_KINDS),
+            inArray(transactions.status, COUNTED),
+          ),
+        )
+        .orderBy(
+          desc(transactions.occurredOn),
+          desc(transactions.occurredAt),
+          desc(transactions.seq),
+        )
+        .all();
+      return this.toEntries(rows);
+    });
+  }
+
   insights(month: LocalDate, today: LocalDate): Query<InsightsView> {
     return this.live(`insights:${firstOfMonth(month)}:${today}`, () =>
       this.insightsOf(month, today),
     );
   }
 
-  private insightsOf(month: LocalDate, today: LocalDate): InsightsView {
-    const periods = insightPeriods(month, today);
-    const end = periods.current.to;
+  /** Counted legs, category types and rates every Insights card reads. */
+  private insightInputs() {
     const legs: InsightLeg[] = this.db
       .select({
         accountId: postings.accountId,
@@ -990,15 +1057,6 @@ export class SqliteLedgerQueries implements LedgerQueries {
         occurredOn: localDate(row.occurredOn),
         baseAmountMinor: row.baseAmountMinor,
       }));
-    const allAccounts = withCardTerms(
-      this.db,
-      this.db
-        .select()
-        .from(accounts)
-        .where(isNull(accounts.deletedAt))
-        .orderBy(asc(accounts.sortOrder), asc(accounts.name))
-        .all(),
-    );
     const categoryInfo = new Map(
       this.db
         .select({
@@ -1020,6 +1078,22 @@ export class SqliteLedgerQueries implements LedgerQueries {
       null,
     );
     const firstMonth = firstDay ? firstOfMonth(firstDay) : null;
+    return { legs, categoryInfo, rates, firstMonth };
+  }
+
+  private insightsOf(month: LocalDate, today: LocalDate): InsightsView {
+    const periods = insightPeriods(month, today);
+    const end = periods.current.to;
+    const allAccounts = withCardTerms(
+      this.db,
+      this.db
+        .select()
+        .from(accounts)
+        .where(isNull(accounts.deletedAt))
+        .orderBy(asc(accounts.sortOrder), asc(accounts.name))
+        .all(),
+    );
+    const { legs, categoryInfo, rates, firstMonth } = this.insightInputs();
     // Archived accounts count only while they still had money that day.
     const worthAt = (day: LocalDate) =>
       netWorth(
@@ -1098,9 +1172,37 @@ export class SqliteLedgerQueries implements LedgerQueries {
       expenseShares: categoryShares(legs, periods.current, 'expense', categoryInfo, rates),
       incomeShares: categoryShares(legs, periods.current, 'income', categoryInfo, rates),
       upcoming: periods.isCurrent
-        ? upcoming(this.scheduledThrough(addDays(today, UPCOMING_DAYS - 1)), statuses, today, rates)
+        ? this.withPaymentNumbers(
+            upcoming(
+              this.scheduledThrough(addDays(today, UPCOMING_DAYS - 1)),
+              statuses,
+              today,
+              rates,
+            ),
+          )
         : null,
     };
+  }
+
+  /** Loan rows read "payment 25 of 60": paid so far plus their place among the scheduled ones. */
+  private withPaymentNumbers<T extends { items: UpcomingItem[] }>(plan: T): T {
+    const loans = new Map<string, LoanView | null>();
+    const items = plan.items.map((item) => {
+      const loanId =
+        item.kind === 'entry' && item.entry.kind === 'loan_payment' && item.entry.toAccount?.id;
+      if (item.kind !== 'entry' || !loanId) return item;
+      if (!loans.has(loanId)) loans.set(loanId, this.loanOf(loanId));
+      const loan = loans.get(loanId);
+      const index = loan?.payments
+        .filter((p) => p.status === 'scheduled')
+        .findIndex((p) => p.id === item.entry.id);
+      if (!loan || index === undefined || index < 0) return item;
+      return {
+        ...item,
+        payment: { number: loan.paid + index + 1, total: loan.terms.totalPayments ?? null },
+      };
+    });
+    return { ...plan, items };
   }
 
   /** Scheduled entries on or before `day`, oldest first (overdue ones included). */

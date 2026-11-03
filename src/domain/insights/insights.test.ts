@@ -5,11 +5,13 @@ import { localDate } from '../time';
 import {
   type InsightLeg,
   categoryShares,
+  categoryTotals,
   insightPeriods,
   monthEnds,
   netWorthAt,
   periodTotals,
   shiftMonth,
+  subcategoryShares,
   upcoming,
 } from './insights';
 
@@ -114,6 +116,28 @@ describe('Insights (Flow 8)', () => {
         [null, 100000, 53],
       ],
     );
+  });
+
+  test("Category detail: subcategories with the parent's own entries; totals per month", () => {
+    const legs = [
+      ...expense('2026-09-03', 200, 'supermarket'),
+      ...expense('2026-10-03', 500, 'supermarket'),
+      ...expense('2026-10-04', 100, 'groceries'),
+      ...expense('2026-10-05', 300, 'food'),
+    ];
+    const october = { from: d('2026-10-01'), to: d('2026-10-31') };
+    const rows = subcategoryShares(legs, october, 'groceries', CATEGORIES, []);
+    expect(rows.map((r) => [r.categoryId, r.total.amountMinor])).toEqual([
+      ['supermarket', 50000],
+      ['groceries', 10000],
+    ]);
+    const september = { from: d('2026-09-01'), to: d('2026-09-30') };
+    expect(
+      categoryTotals(legs, [september, october], 'groceries', CATEGORIES, []).map(
+        (m) => m.amountMinor,
+      ),
+    ).toEqual([20000, 60000]);
+    expect(subcategoryShares(legs, october, 'transfer', CATEGORIES, [])).toEqual([]);
   });
 
   test('Upcoming: card To pay unless a payment is scheduled; Set aside counts outgoing only', () => {

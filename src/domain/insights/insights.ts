@@ -104,7 +104,9 @@ export function monthEnds(
   return days;
 }
 
-type CategoryInfo = Pick<Category, 'id' | 'type' | 'parentId'> & { readonly deleted: boolean };
+export type CategoryInfo = Pick<Category, 'id' | 'type' | 'parentId'> & {
+  readonly deleted: boolean;
+};
 
 /** Expense / income legs of a period with their category type (R8: movements never count). */
 function categoryLegs(
@@ -138,25 +140,26 @@ export type CategoryShare = {
   readonly share: number;
 };
 
-/**
- * Flow 8 A · By category: subcategories roll up into their parent; deleted categories read as
- * Uncategorized (last); largest first.
- */
-export function categoryShares(
+/** A leg's row key, or undefined to leave it out. */
+type ShareKey = (category: CategoryInfo) => string | null | undefined;
+
+function shares(
   legs: readonly InsightLeg[],
   period: Period,
   type: 'expense' | 'income',
   categories: ReadonlyMap<string, CategoryInfo>,
   rates: readonly DatedRate[],
+  keyOf: ShareKey,
 ): CategoryShare[] {
   const totals = new Map<string | null, number>();
   for (const leg of categoryLegs(legs, period, categories)) {
     if (leg.categoryType !== type) continue;
+    const key = keyOf(leg.category);
+    if (key === undefined) continue;
     const converted = baseAmount(leg, rates);
     if (!converted) continue;
     // Expenses are debits (positive), income credits (negative): both shown positive.
     const amount = type === 'expense' ? converted.minor : -converted.minor;
-    const key = leg.category.deleted ? null : (leg.category.parentId ?? leg.category.id);
     totals.set(key, (totals.get(key) ?? 0) + amount);
   }
   const sum = [...totals.values()].reduce((a, b) => a + b, 0);
@@ -176,6 +179,56 @@ export function categoryShares(
     );
 }
 
+/**
+ * Flow 8 A · By category: subcategories roll up into their parent; deleted categories read as
+ * Uncategorized (last); largest first.
+ */
+export function categoryShares(
+  legs: readonly InsightLeg[],
+  period: Period,
+  type: 'expense' | 'income',
+  categories: ReadonlyMap<string, CategoryInfo>,
+  rates: readonly DatedRate[],
+): CategoryShare[] {
+  return shares(legs, period, type, categories, rates, (c) =>
+    c.deleted ? null : (c.parentId ?? c.id),
+  );
+}
+
+/**
+ * Flow 8 C · Category detail: a parent's subcategories with their totals; the parent's own entries
+ * keep its id ("Groceries (other)").
+ */
+export function subcategoryShares(
+  legs: readonly InsightLeg[],
+  period: Period,
+  parentId: string,
+  categories: ReadonlyMap<string, CategoryInfo>,
+  rates: readonly DatedRate[],
+): CategoryShare[] {
+  const parent = categories.get(parentId);
+  if (!parent || (parent.type !== 'expense' && parent.type !== 'income')) return [];
+  return shares(legs, period, parent.type, categories, rates, (c) =>
+    !c.deleted && (c.parentId ?? c.id) === parentId ? c.id : undefined,
+  );
+}
+
+/** Flow 8 C · 6-month bars: a parent's total (subcategories included) in each period. */
+export function categoryTotals(
+  legs: readonly InsightLeg[],
+  periods: readonly Period[],
+  parentId: string,
+  categories: ReadonlyMap<string, CategoryInfo>,
+  rates: readonly DatedRate[],
+): Money[] {
+  return periods.map((period) =>
+    subcategoryShares(legs, period, parentId, categories, rates).reduce(
+      (sum, row) => money(sum.amountMinor + row.total.amountMinor, BASE_CURRENCY),
+      money(0, BASE_CURRENCY),
+    ),
+  );
+}
+
 /** A card's open statement for Upcoming: To pay, and when. */
 export type CardToPay = {
   readonly account: Pick<Account, 'id' | 'name' | 'currency'>;
@@ -191,6 +244,8 @@ export type UpcomingItem =
       /** Money leaving your cash (counts in Set aside). */
       readonly outgoing: boolean;
       readonly overdue: boolean;
+      /** Loan payments: "payment 25 of 60" (total unknown for an open-ended loan). */
+      readonly payment?: { readonly number: number; readonly total: number | null };
     }
   | {
       readonly kind: 'card_due';

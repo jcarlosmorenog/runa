@@ -112,6 +112,14 @@ export interface LedgerQueries {
   referenceRate(base: CurrencyCode, quote: CurrencyCode): Query<ReferenceRate | null>;
   /** Flow 8 · Insights for the month of `month` as of `today`, in the base currency. */
   insights(month: LocalDate, today: LocalDate): Query<InsightsView>;
+  /** Flow 8 C: one parent category in a month; null when it isn't an expense / income category. */
+  categoryInsight(
+    categoryId: string,
+    month: LocalDate,
+    today: LocalDate,
+  ): Query<CategoryInsightView | null>;
+  /** Posted day-list entries from `from` to `to`, newest first (Flow 8 drill-downs). */
+  periodEntries(from: LocalDate, to: LocalDate): Query<DayEntry[]>;
 }
 
 /** Flow 8 · Insights: worth, this month, by category and what's coming. */
@@ -143,6 +151,20 @@ export type InsightsView = {
   readonly incomeShares: readonly CategoryShare[];
   /** Next 30 days (current month only). */
   readonly upcoming: { readonly items: readonly UpcomingItem[]; readonly setAside: Money } | null;
+};
+
+/** Flow 8 C · Category detail. */
+export type CategoryInsightView = {
+  readonly type: 'expense' | 'income';
+  readonly period: Period;
+  readonly previousPeriod: Period;
+  readonly total: Money;
+  /** null before the first month. */
+  readonly previousTotal: Money | null;
+  /** Up to 6 months ending at this one, oldest first, never before the first month. */
+  readonly months: readonly { readonly month: LocalDate; readonly total: Money }[];
+  /** Subcategories; the parent's own entries keep the parent's id. */
+  readonly subcategories: readonly CategoryShare[];
 };
 
 /** A loan as the Accounts row and Loan detail show it (Flow 5 A, E). */

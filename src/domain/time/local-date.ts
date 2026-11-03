@@ -26,6 +26,13 @@ export function addDays(day: LocalDate, days: number): LocalDate {
   return new Date(Date.UTC(year, month - 1, date + days)).toISOString().slice(0, 10) as LocalDate;
 }
 
+/** The Monday on or before `day` (Flow 8 D groups Upcoming by week). */
+export function weekStart(day: LocalDate): LocalDate {
+  const { year, month, day: date } = dateParts(day);
+  const weekday = new Date(Date.UTC(year, month - 1, date)).getUTCDay();
+  return addDays(day, -((weekday + 6) % 7));
+}
+
 /** The 1st of the day's month: where Net balance starts (R8). */
 export function firstOfMonth(day: LocalDate): LocalDate {
   return `${day.slice(0, 8)}01` as LocalDate;

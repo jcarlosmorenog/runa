@@ -6,6 +6,7 @@ export { EditEntrySheet } from './screens/edit-entry-sheet';
 export { LabelPickerSheet } from './screens/label-picker-sheet';
 export { LedgerScreen } from './screens/ledger-screen';
 export { PayCardSheet } from './screens/pay-card-sheet';
+export { PeriodEntries } from './components/period-entries';
 export { RecurringScreen } from './screens/recurring-screen';
 export { RepeatSheet } from './screens/repeat-sheet';
 export { ReviewSheet } from './screens/review-sheet';

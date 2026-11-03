@@ -6,4 +6,5 @@ export {
   daysBetween,
   firstOfMonth,
   localDate,
+  weekStart,
 } from './local-date';

@@ -29,6 +29,7 @@ export { Notice } from './components/notice';
 export { PickerField } from './components/picker-field';
 export { PlaceholderScreen } from './components/placeholder-screen';
 export { RatePill } from './components/rate-pill';
+export { MonthBars } from './components/month-bars';
 export { Sparkline } from './components/sparkline';
 export { StepChart } from './components/step-chart';
 export { ReorderableList } from './components/reorderable-list';

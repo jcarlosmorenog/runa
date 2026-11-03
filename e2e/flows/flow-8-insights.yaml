@@ -71,3 +71,48 @@ name: Flow 8 A-D - Insights home, Upcoming, Set aside
     id: set-aside-done
 - assertVisible:
     id: insights-upcoming
+
+# C: drill-downs.
+- scrollUntilVisible:
+    element: 'Food, .* percent of expenses'
+    direction: UP
+    centerElement: true
+- tapOn: 'Food, .* percent of expenses'
+- extendedWaitUntil:
+    visible:
+      id: category-insight-total
+    timeout: 10000
+- assertVisible: '— first month'
+- takeScreenshot: insights-4-category
+- tapOn:
+    id: category-insight-bars-0
+- swipe:
+    start: 1%, 50%
+    end: 80%, 50%
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      id: insights-expenses
+    direction: UP
+    centerElement: true
+- tapOn:
+    id: insights-expenses
+- extendedWaitUntil:
+    visible:
+      id: insights-period-total
+    timeout: 10000
+- assertVisible: '.*Food.*'
+- takeScreenshot: insights-5-expenses
+- swipe:
+    start: 1%, 50%
+    end: 80%, 50%
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      id: insights-categories-all
+    centerElement: true
+- tapOn:
+    id: insights-categories-all
+- assertVisible:
+    id: all-categories
+- takeScreenshot: insights-6-all-categories

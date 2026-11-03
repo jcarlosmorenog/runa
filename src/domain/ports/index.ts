@@ -11,6 +11,7 @@ export type {
   AccountMonth,
   CategoryUsage,
   DayEntry,
+  CategoryInsightView,
   InsightsView,
   InvestmentHolding,
   AssetView,

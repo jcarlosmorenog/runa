@@ -297,4 +297,37 @@ describe('insights (Flow 8)', () => {
     });
     expect(september.netWorth.total).toEqual(mxn(9600));
   });
+
+  test('category detail: 6 months, subcategories, vs last month; period entries', async () => {
+    const { repos, record } = await setup();
+    await repos.categories.saveCategory(
+      aCategory({ id: 'cat-tacos', name: 'Tacos', parentId: CATEGORIES.food }),
+    );
+    await record({ amount: mxn(400), day: localDate('2026-09-10') });
+    await record({ amount: mxn(250), day: localDate('2026-10-05') });
+    await record({ categoryId: 'cat-tacos', amount: mxn(120), day: localDate('2026-10-06') });
+    await record({ amount: mxn(999), day: localDate('2026-10-20') }); // scheduled: never counts
+
+    const view = await repos.ledger.categoryInsight(CATEGORIES.food, TODAY, TODAY).get();
+    expect(view).toMatchObject({
+      type: 'expense',
+      total: mxn(370),
+      previousTotal: mxn(400),
+      period: { from: '2026-10-01', to: '2026-10-14' },
+    });
+    expect(view?.months.map((m) => [m.month, m.total.amountMinor])).toEqual([
+      ['2026-09-01', 40000],
+      ['2026-10-01', 37000],
+    ]);
+    expect(view?.subcategories.map((r) => [r.categoryId, r.total.amountMinor])).toEqual([
+      [CATEGORIES.food, 25000],
+      ['cat-tacos', 12000],
+    ]);
+    expect(await repos.ledger.categoryInsight('nope', TODAY, TODAY).get()).toBeNull();
+
+    const entries = await repos.ledger
+      .periodEntries(localDate('2026-10-01'), localDate('2026-10-31'))
+      .get();
+    expect(entries.map((e) => e.amount.amountMinor)).toEqual([-12000, -25000]);
+  });
 });

@@ -1,4 +1,4 @@
-import { addDays, dateParts, firstOfMonth, localDate } from './local-date';
+import { addDays, dateParts, firstOfMonth, localDate, weekStart } from './local-date';
 
 describe('localDate', () => {
   test.each(['2026-10-05', '2028-02-29', '2026-12-31'])('accepts %s', (value) => {
@@ -14,6 +14,12 @@ describe('localDate', () => {
 });
 
 describe('date arithmetic', () => {
+  test('weekStart is the Monday on or before the day', () => {
+    expect(weekStart(localDate('2026-11-03'))).toBe('2026-11-02');
+    expect(weekStart(localDate('2026-11-02'))).toBe('2026-11-02');
+    expect(weekStart(localDate('2026-11-01'))).toBe('2026-10-26');
+  });
+
   test('addDays crosses months, years and leap days', () => {
     expect(addDays(localDate('2026-10-31'), 1)).toBe('2026-11-01');
     expect(addDays(localDate('2026-01-01'), -1)).toBe('2025-12-31');

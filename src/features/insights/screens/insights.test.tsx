@@ -10,14 +10,19 @@ import { ACCOUNTS, CATEGORIES, mxn } from '@/testing/fixtures';
 import { createTestServices } from '@/testing/test-services';
 import { ToastProvider } from '@/ui';
 
+import { AllCategoriesScreen } from './all-categories-screen';
+import { CategoryDetailScreen } from './category-detail-screen';
 import { InsightsScreen } from './insights-screen';
+import { PeriodScreen } from './period-screen';
 import { SetAsideSheet } from './set-aside-sheet';
+import { UpcomingScreen } from './upcoming-screen';
 
 const mockRouter = { back: jest.fn(), push: jest.fn(), navigate: jest.fn() };
 jest.mock('expo-router', () => ({
   get router() {
     return mockRouter;
   },
+  Stack: { Screen: () => null },
 }));
 
 const METRICS = {
@@ -101,4 +106,93 @@ test('Flow 8 D · Set aside: outgoing against liquid now; short by the differenc
   // Liquid 2,000 − 400 − 250 = 1,350; 1,350 − 1,800 = −450.
   expect(screen.getByTestId('set-aside-after')).toHaveTextContent(/−450\.00/);
   expect(screen.getByTestId('set-aside-short')).toHaveTextContent(/Short by 450\.00/);
+});
+
+test('Flow 8 C · Category detail: vs last month, 6-month bars, subcategories, entries', async () => {
+  const services = await withMonths();
+  const tacos = await services.createCategory({
+    name: 'Tacos',
+    type: 'expense',
+    parentId: CATEGORIES.food,
+    icon: 'utensils',
+    color: 'orange',
+  });
+  await services.recordEntry({
+    kind: 'expense',
+    accountId: ACCOUNTS.bbva,
+    categoryId: tacos.id,
+    amount: mxn(120),
+    day: localDate('2026-10-06'),
+    description: '',
+  });
+  const renderEntries = jest.fn(() => null);
+  const user = await show(
+    services,
+    <CategoryDetailScreen
+      categoryId={CATEGORIES.food}
+      month="2026-10-01"
+      renderEntries={renderEntries}
+    />,
+  );
+  expect(await screen.findByTestId('category-insight-total')).toHaveTextContent(/370\.00/);
+  expect(screen.getByText(/▼ 7\.5 % vs 400 last month/)).toBeOnTheScreen();
+  expect(screen.getByText('Food (other)')).toBeOnTheScreen();
+  expect(screen.getByTestId(`category-insight-sub-${tacos.id}`)).toBeOnTheScreen();
+  expect(renderEntries).toHaveBeenLastCalledWith({ from: '2026-10-01', to: '2026-10-14' }, [
+    CATEGORIES.food,
+    tacos.id,
+  ]);
+  // September's bar switches the month.
+  await user.press(screen.getByTestId('category-insight-bars-0'));
+  await waitFor(() =>
+    expect(screen.getByTestId('category-insight-total')).toHaveTextContent(/400\.00/),
+  );
+  expect(screen.getByText('— first month')).toBeOnTheScreen();
+});
+
+test('Flow 8 C · tile drill-down: the total and its kinds', async () => {
+  const services = await withMonths();
+  const renderEntries = jest.fn(() => null);
+  await show(
+    services,
+    <PeriodScreen month="2026-10-01" kind="expense" renderEntries={renderEntries} />,
+  );
+  expect(await screen.findByTestId('insights-period-total')).toHaveTextContent(/250\.00/);
+  expect(renderEntries).toHaveBeenLastCalledWith({ from: '2026-10-01', to: '2026-10-14' }, [
+    'expense',
+  ]);
+});
+
+test('Flow 8 C · All categories: a row opens its detail', async () => {
+  const services = await withMonths();
+  const user = await show(services, <AllCategoriesScreen month="2026-10-01" type="income" />);
+  await user.press(await screen.findByTestId(`all-categories-${CATEGORIES.salary}`));
+  expect(mockRouter.push).toHaveBeenCalledWith({
+    pathname: '/insights/category',
+    params: { id: CATEGORIES.salary, month: '2026-10-01' },
+  });
+});
+
+test('Flow 8 D · See all by week; a loan row reads its payment number', async () => {
+  const services = await withMonths();
+  await services.createLoan({
+    id: 'acc-loan',
+    openingId: 'open-loan',
+    scheduleId: 'sch-loan',
+    name: 'Crédito Auto',
+    institution: 'BBVA',
+    currency: mxn(0).currency,
+    owed: mxn(274000),
+    annualRate: '0.125',
+    vatOnInterest: true,
+    paymentsLeft: 36,
+    totalPayments: 60,
+    nextPaymentOn: localDate('2026-10-15'),
+    payFromAccountId: ACCOUNTS.bbva,
+    color: 'pink',
+  });
+  await show(services, <UpcomingScreen />);
+  expect(await screen.findByText('Week of 12 Oct')).toBeOnTheScreen();
+  expect(screen.getByText('Week of 19 Oct')).toBeOnTheScreen();
+  expect(screen.getByText('payment 25 of 60')).toBeOnTheScreen();
 });

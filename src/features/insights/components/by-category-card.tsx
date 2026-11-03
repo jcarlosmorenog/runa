@@ -11,6 +11,7 @@ import { useObservable } from '@/shared/use-observable';
 import {
   AmountText,
   CategoryIcon,
+  LinkButton,
   SegmentedControl,
   categoryColors,
   isCategoryColor,
@@ -77,7 +78,14 @@ export function ByCategoryCard({ view }: { view: InsightsView }) {
               percent: Math.round(share.share * 100),
               type: t(type === 'expense' ? 'insights.expensesWord' : 'insights.incomeWord'),
             })}
-            onPress={() => share.categoryId === null && router.push('/settings/uncategorized')}
+            onPress={() =>
+              share.categoryId === null
+                ? router.push('/settings/uncategorized')
+                : router.push({
+                    pathname: '/insights/category',
+                    params: { id: share.categoryId, month: view.period.from },
+                  })
+            }
             style={styles.row}
             testID={`insights-category-${share.categoryId ?? 'none'}`}
           >
@@ -111,6 +119,18 @@ export function ByCategoryCard({ view }: { view: InsightsView }) {
           </Pressable>
         );
       })}
+      {shares.length > 0 && (
+        <LinkButton
+          label={t('insights.seeAll')}
+          onPress={() =>
+            router.push({
+              pathname: '/insights/categories',
+              params: { month: view.period.from, type },
+            })
+          }
+          testID="insights-categories-all"
+        />
+      )}
     </InsightsCard>
   );
 }

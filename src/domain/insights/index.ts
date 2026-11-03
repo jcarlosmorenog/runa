@@ -1,5 +1,6 @@
 export {
   type CardToPay,
+  type CategoryInfo,
   type CategoryShare,
   type InsightLeg,
   type Period,
@@ -7,11 +8,13 @@ export {
   type UpcomingItem,
   balancesAt,
   categoryShares,
+  categoryTotals,
   insightPeriods,
   lastDayOf,
   monthEnds,
   netWorthAt,
   periodTotals,
   shiftMonth,
+  subcategoryShares,
   upcoming,
 } from './insights';

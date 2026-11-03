@@ -1,12 +1,13 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { Money } from '@/domain/money';
 import type { InsightsView } from '@/domain/ports';
-import { formatDayRange, formatPercent } from '@/shared/format';
-import { useMaskedAmounts } from '@/shared/hide-amounts';
+import { formatDayRange } from '@/shared/format';
 import { useT } from '@/shared/i18n';
 import { AmountText, Icon, radius, spacing, typography, useTheme } from '@/ui';
 
+import { useChangeCopy } from '../hooks/use-change-copy';
 import { InsightsCard } from './card';
 
 /**
@@ -19,6 +20,8 @@ export function ThisMonthCard({ view }: { view: InsightsView }) {
   const { totals, previousTotals } = view;
   const range = formatDayRange(view.period.from, view.period.to, language);
   const empty = totals.income.amountMinor === 0 && totals.expenses.amountMinor === 0;
+  const open = (kind: 'income' | 'expense' | 'net') =>
+    router.push({ pathname: '/insights/entries', params: { month: view.period.from, kind } });
   return (
     <InsightsCard
       title={t('insights.thisMonth')}
@@ -52,6 +55,7 @@ export function ThisMonthCard({ view }: { view: InsightsView }) {
               value={totals.income}
               previous={previousTotals?.income ?? null}
               tone="income"
+              onPress={() => open('income')}
               testID="insights-income"
             />
             <Tile
@@ -60,12 +64,14 @@ export function ThisMonthCard({ view }: { view: InsightsView }) {
               previous={previousTotals?.expenses ?? null}
               raw={totals.expenses}
               tone="expense"
+              onPress={() => open('expense')}
               testID="insights-expenses"
             />
             <Tile
               label={t('insights.net')}
               value={totals.net}
               previous={previousTotals?.net ?? null}
+              onPress={() => open('net')}
               testID="insights-net"
             />
           </View>
@@ -85,31 +91,30 @@ type TileProps = {
   /** Compared with `previous` instead of `value` (expenses are shown negative). */
   raw?: Money;
   tone?: 'income' | 'expense';
+  onPress: () => void;
   testID: string;
 };
 
-function Tile({ label, value, previous, raw, tone, testID }: TileProps) {
+function Tile({ label, value, previous, raw, tone, onPress, testID }: TileProps) {
   const { colors } = useTheme();
-  const { t } = useT();
-  const { formatWholeAmount, masked } = useMaskedAmounts();
-  const now = (raw ?? value).amountMinor;
-  const change =
-    previous && previous.amountMinor !== 0
-      ? (now - previous.amountMinor) / Math.abs(previous.amountMinor)
-      : null;
-  const compare = !previous
-    ? t('insights.firstMonthCompare')
-    : t('insights.change', {
-        arrow: change === null || change >= 0 ? '▲' : '▼',
-        percent: masked ? '•••' : change === null ? '—' : formatPercent(Math.abs(change)),
-        amount: formatWholeAmount(previous),
-      });
+  const changeCopy = useChangeCopy();
   return (
-    <View style={[styles.tile, { backgroundColor: colors.fieldBg }]} testID={testID}>
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.tile,
+        { backgroundColor: colors.fieldBg },
+        pressed && styles.pressed,
+      ]}
+      testID={testID}
+    >
       <Text style={[typography.label, { color: colors.textSecondary }]}>{label}</Text>
       <AmountText value={value} size="tile" sign="exceptZero" tone={tone} />
-      <Text style={[typography.code, { color: colors.textSecondary }]}>{compare}</Text>
-    </View>
+      <Text style={[typography.code, { color: colors.textSecondary }]}>
+        {changeCopy(raw ?? value, previous)}
+      </Text>
+    </Pressable>
   );
 }
 
@@ -131,5 +136,8 @@ const styles = StyleSheet.create({
   },
   center: {
     textAlign: 'center',
+  },
+  pressed: {
+    opacity: 0.6,
   },
 });

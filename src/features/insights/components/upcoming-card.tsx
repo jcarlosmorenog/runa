@@ -69,6 +69,13 @@ export function UpcomingCard({
           .slice(0, FIRST)
           .map((item) => <UpcomingRow key={rowKey(item)} item={item} today={today} />)
       )}
+      {items.length > FIRST && (
+        <LinkButton
+          label={t('insights.seeAllUpcoming', { count: items.length })}
+          onPress={() => router.push('/insights/upcoming')}
+          testID="insights-upcoming-all"
+        />
+      )}
     </InsightsCard>
   );
 }
@@ -121,11 +128,7 @@ export function UpcomingRow({ item, today }: { item: UpcomingItem; today: string
             <Badge label={t('insights.loanBadge')} tone="neutral" />
           )}
           <Text numberOfLines={1} style={[typography.subhead, { color: colors.textSecondary }]}>
-            {item.kind === 'card_due'
-              ? t('insights.toPay')
-              : [item.entry.category?.name, item.entry.repeat && repeatBadge(t, item.entry.repeat)]
-                  .filter(Boolean)
-                  .join(' · ')}
+            {subtitle(item, t)}
           </Text>
           {item.overdue && <Badge label={t('insights.overdue')} tone="expense" />}
           {due && !item.overdue && <Badge label={t('insights.dueToday')} tone="expense" />}
@@ -134,6 +137,18 @@ export function UpcomingRow({ item, today }: { item: UpcomingItem; today: string
       <AmountText value={amount} size="row" sign="exceptZero" />
     </Pressable>
   );
+}
+
+function subtitle(item: UpcomingItem, t: ReturnType<typeof useT>['t']) {
+  if (item.kind === 'card_due') return t('insights.toPay');
+  if (item.payment) {
+    return item.payment.total
+      ? t('insights.paymentOf', { number: item.payment.number, total: item.payment.total })
+      : t('insights.paymentNumber', { number: item.payment.number });
+  }
+  return [item.entry.category?.name, item.entry.repeat && repeatBadge(t, item.entry.repeat)]
+    .filter(Boolean)
+    .join(' · ');
 }
 
 const nameOf = (item: Extract<UpcomingItem, { kind: 'entry' }>) =>
