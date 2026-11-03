@@ -5,7 +5,13 @@ import { fxRates } from '@/infrastructure/db/schema';
 import { FakeCalendar } from './fakes/fake-calendar';
 import { FakeClock } from './fakes/fake-clock';
 import { SequentialIds } from './fakes/sequential-ids';
-import { SCENARIO_ACCOUNTS, SCENARIO_CATEGORIES, aCategory, anAccount } from './fixtures';
+import {
+  INTEREST_EARNED,
+  SCENARIO_ACCOUNTS,
+  SCENARIO_CATEGORIES,
+  aCategory,
+  anAccount,
+} from './fixtures';
 import { createTestDatabase } from './sqlite-test-database';
 
 export const TEST_CARD = 'acc-bbva-oro';
@@ -49,7 +55,10 @@ type Options = {
   fresh?: boolean;
 };
 
-/** The app's services on a fresh SQLite test database: scenario accounts + a card, categories, labels. */
+/**
+ * The app's services on a fresh SQLite test database: scenario accounts + a card, categories
+ * (with Interest earned), labels.
+ */
 export async function createTestServices({
   calendar = new FakeCalendar(),
   rates = [],
@@ -61,7 +70,7 @@ export async function createTestServices({
   if (fresh) return bindServices(repos, { ids, calendar });
   const card = anAccount({ id: TEST_CARD, name: 'BBVA Oro', type: 'credit_card', sortOrder: 3 });
   for (const account of [...SCENARIO_ACCOUNTS, card]) await repos.accounts.saveAccount(account);
-  for (const category of [...SCENARIO_CATEGORIES, ...MOVEMENT_LABELS]) {
+  for (const category of [...SCENARIO_CATEGORIES, INTEREST_EARNED, ...MOVEMENT_LABELS]) {
     await repos.categories.saveCategory(category);
   }
   for (const rate of rates)

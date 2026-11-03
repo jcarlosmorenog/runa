@@ -19,6 +19,7 @@ export const CATEGORIES = {
   salary: 'cat-salary',
   fees: 'cat-fees',
   interest: 'cat-interest',
+  interestEarned: 'cat-interest-earned',
 } as const;
 
 /** Money from major units written as in Notion, e.g. mxn(2030) = 2,030.00 MXN. */
@@ -73,6 +74,15 @@ export const SCENARIO_CATEGORIES: readonly Category[] = [
   aCategory({ id: CATEGORIES.fees, name: 'Fees', builtIn: 'fees', sortOrder: 9 }),
   aCategory({ id: CATEGORIES.interest, name: 'Interest', builtIn: 'interest', sortOrder: 10 }),
 ];
+
+/** Interest earned (R11 seed): money-lent interest; saved by the tests that need it. */
+export const INTEREST_EARNED = aCategory({
+  id: CATEGORIES.interestEarned,
+  name: 'Interest earned',
+  type: 'income',
+  seedKey: 'interest_earned',
+  sortOrder: 1,
+});
 
 export function aTransaction(
   draft: TransactionDraft,

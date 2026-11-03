@@ -175,3 +175,14 @@ export const SEED_CATEGORIES: readonly SeedCategory[] = [
     builtIn: 'balance_adjustment',
   },
 ];
+
+/** Money-lent interest goes to Interest earned (R11), else Other income, found by seed key. */
+export function interestEarnedOf<C extends { seedKey: string | null }>(
+  income: readonly C[],
+): C | null {
+  return (
+    income.find((c) => c.seedKey === 'interest_earned') ??
+    income.find((c) => c.seedKey === 'other_income') ??
+    null
+  );
+}

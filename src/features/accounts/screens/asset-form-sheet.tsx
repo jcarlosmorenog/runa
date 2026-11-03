@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActionSheetIOS, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
-import { ASSET_KIND_ICON, type AssetDraft } from '@/application/assets';
+import { ASSET_KIND_ICON } from '@/application/assets';
 import { ACCOUNT_FORM_CURRENCIES } from '@/shared/account-form';
 import { dateOfDay, dayOfDate } from '@/shared/format';
 import { useT } from '@/shared/i18n';
@@ -25,17 +25,17 @@ import {
   useTheme,
 } from '@/ui';
 
-import { type AssetFormKind, useAssetForm } from '../hooks/use-asset-form';
+import { type AssetFormKind, type AssetSubmission, useAssetForm } from '../hooks/use-asset-form';
 
 type AssetFormSheetProps = {
   nameError: string | null;
   onCancel: () => void;
-  onSubmit: (draft: AssetDraft) => void;
+  onSubmit: (submission: AssetSubmission) => void;
 };
 
-const KINDS: readonly AssetFormKind[] = ['vehicle', 'real_estate', 'other'];
+const KINDS: readonly AssetFormKind[] = ['vehicle', 'real_estate', 'lending', 'other'];
 
-/** Flow 5 B · Asset: kind, your estimate, and what it cost (optional). */
+/** Flow 5 B · Asset: kind, your estimate, and what it cost (optional); or money lent. */
 export function AssetFormSheet({ nameError, onCancel, onSubmit }: AssetFormSheetProps) {
   const { colors } = useTheme();
   const { t } = useT();
@@ -43,8 +43,19 @@ export function AssetFormSheet({ nameError, onCancel, onSubmit }: AssetFormSheet
   const { values: v, set } = form;
 
   function save() {
-    const draft = form.draft();
-    if (draft) onSubmit(draft);
+    const submission = form.draft();
+    if (submission) onSubmit(submission);
+  }
+
+  function chooseFrom() {
+    const options = [...form.sources.map((a) => a.name), t('lending.oldLoan'), t('edit.cancel')];
+    ActionSheetIOS.showActionSheetWithOptions(
+      { title: t('lending.lentFrom'), options, cancelButtonIndex: options.length - 1 },
+      (index) => {
+        if (index < form.sources.length) set.from(form.sources[index]!.id);
+        else if (index === form.sources.length) set.from(null);
+      },
+    );
   }
 
   return (
@@ -76,7 +87,7 @@ export function AssetFormSheet({ nameError, onCancel, onSubmit }: AssetFormSheet
           <TextField
             value={v.name}
             onChangeText={set.name}
-            placeholder="Mazda CX-5"
+            placeholder={form.lending ? t('lending.namePlaceholder') : 'Mazda CX-5'}
             maxLength={40}
             testID="asset-name"
           />
@@ -90,6 +101,18 @@ export function AssetFormSheet({ nameError, onCancel, onSubmit }: AssetFormSheet
             testID="asset-kind"
           />
         </FormField>
+        {form.lending && (
+          <FormField label={t('lending.borrower')} flex={0}>
+            <TextField
+              value={v.borrower}
+              onChangeText={set.borrower}
+              placeholder="Juan"
+              maxLength={40}
+              testID="lending-borrower"
+            />
+            {form.errors.borrower && <FieldError text={t('lending.borrowerRequired')} />}
+          </FormField>
+        )}
         <FormField label={t('accountForm.currency')} flex={0}>
           <SegmentedControl
             options={ACCOUNT_FORM_CURRENCIES.map((code) => ({ value: code, label: code }))}
@@ -98,41 +121,100 @@ export function AssetFormSheet({ nameError, onCancel, onSubmit }: AssetFormSheet
             testID="asset-currency"
           />
         </FormField>
-        <FormField label={t('assets.currentValue')} hint={t('assets.yourEstimate')} flex={0}>
+        <FormField
+          label={t(form.lending ? 'lending.owedToYou' : 'assets.currentValue')}
+          hint={form.lending ? undefined : t('assets.yourEstimate')}
+          flex={0}
+        >
           <AmountInput
             value={v.valueText}
             onChangeText={set.valueText}
             currency={v.currency}
-            accessibilityLabel={t('assets.currentValue')}
+            accessibilityLabel={t(form.lending ? 'lending.owedToYou' : 'assets.currentValue')}
             testID="asset-value-input"
           />
-          <Text style={[typography.subhead, { color: colors.textSecondary }]}>
-            {t('accountForm.notIncome')}
-          </Text>
+          {!form.lending && (
+            <Text style={[typography.subhead, { color: colors.textSecondary }]}>
+              {t('accountForm.notIncome')}
+            </Text>
+          )}
         </FormField>
         {form.errors.value && <FieldError text={t('assets.valueRequired')} />}
-        <FormField label={t('assets.purchasePrice')} hint={t('accountForm.optional')} flex={0}>
-          <AmountInput
-            value={v.priceText}
-            onChangeText={set.priceText}
-            currency={v.currency}
-            compact
-            accessibilityLabel={t('assets.purchasePrice')}
-            testID="asset-price"
-          />
-        </FormField>
-        {form.hasPrice && (
-          <View style={[styles.card, { backgroundColor: colors.fieldBg }]}>
-            <DetailRow icon="calendar-range" label={t('assets.acquiredOn')}>
-              <DateTimeField
-                mode="date"
-                value={dateOfDay(v.acquiredOn)}
-                label={t('assets.acquiredOn')}
-                onChange={(value) => set.acquiredOn(dayOfDate(value))}
-                testID="asset-acquired"
+        {form.lending ? (
+          <>
+            <FormField label={t('lending.rate')} hint={t('accountForm.optional')} flex={0}>
+              <TextField
+                value={v.rateText}
+                onChangeText={set.rateText}
+                placeholder="10"
+                keyboardType="decimal-pad"
+                maxLength={6}
+                testID="lending-rate"
               />
-            </DetailRow>
-          </View>
+              {form.errors.rate && <FieldError text={t('loans.rateRequired')} />}
+            </FormField>
+            <View style={[styles.card, { backgroundColor: colors.fieldBg }]}>
+              <View style={styles.toggle}>
+                <Text style={[typography.body, styles.flex, { color: colors.textPrimary }]}>
+                  {t('lending.expected')}
+                </Text>
+                <Switch
+                  value={v.expects}
+                  onValueChange={set.expects}
+                  trackColor={{ true: colors.accent }}
+                  accessibilityLabel={t('lending.expected')}
+                  testID="lending-expects"
+                />
+              </View>
+              {v.expects && (
+                <DetailRow icon="calendar-range" label={t('lending.repayOn')}>
+                  <DateTimeField
+                    mode="date"
+                    value={dateOfDay(v.repayOn)}
+                    label={t('lending.repayOn')}
+                    onChange={(value) => set.repayOn(dayOfDate(value))}
+                    testID="lending-repay-on"
+                  />
+                </DetailRow>
+              )}
+              <DetailRow
+                icon="landmark"
+                label={t('lending.lentFrom')}
+                value={form.from?.name ?? t('lending.oldLoan')}
+                onPress={chooseFrom}
+                testID="lending-from"
+              />
+            </View>
+            <Text style={[typography.subhead, { color: colors.textSecondary }]}>
+              {t(form.from ? 'lending.fromHint' : 'lending.oldLoanHint')}
+            </Text>
+          </>
+        ) : (
+          <>
+            <FormField label={t('assets.purchasePrice')} hint={t('accountForm.optional')} flex={0}>
+              <AmountInput
+                value={v.priceText}
+                onChangeText={set.priceText}
+                currency={v.currency}
+                compact
+                accessibilityLabel={t('assets.purchasePrice')}
+                testID="asset-price"
+              />
+            </FormField>
+            {form.hasPrice && (
+              <View style={[styles.card, { backgroundColor: colors.fieldBg }]}>
+                <DetailRow icon="calendar-range" label={t('assets.acquiredOn')}>
+                  <DateTimeField
+                    mode="date"
+                    value={dateOfDay(v.acquiredOn)}
+                    label={t('assets.acquiredOn')}
+                    onChange={(value) => set.acquiredOn(dayOfDate(value))}
+                    testID="asset-acquired"
+                  />
+                </DetailRow>
+              </View>
+            )}
+          </>
         )}
         <FormField label={t('accountForm.iconColor')} flex={0}>
           <View style={styles.look}>
@@ -142,13 +224,20 @@ export function AssetFormSheet({ nameError, onCancel, onSubmit }: AssetFormSheet
             </View>
           </View>
         </FormField>
-        <LinkButton
-          icon="arrow-right"
-          label={t('assets.boughtNow')}
-          onPress={() => router.replace('/asset-purchase')}
-          testID="asset-purchase-link"
+        {!form.lending && (
+          <LinkButton
+            icon="arrow-right"
+            label={t('assets.boughtNow')}
+            onPress={() => router.replace('/asset-purchase')}
+            testID="asset-purchase-link"
+          />
+        )}
+        <Button
+          label={t(form.lending ? 'lending.add' : 'assets.add')}
+          icon="plus"
+          onPress={save}
+          testID="asset-add"
         />
-        <Button label={t('assets.add')} icon="plus" onPress={save} testID="asset-add" />
       </ScrollView>
       <KeyboardDoneBar label={t('pickers.done')} testID="keyboard-done-sheet" />
     </>
@@ -170,6 +259,13 @@ const styles = StyleSheet.create({
   },
   card: {
     borderRadius: radius.field,
+  },
+  toggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    minHeight: 52,
+    paddingHorizontal: spacing.gutter,
   },
   look: {
     flexDirection: 'row',

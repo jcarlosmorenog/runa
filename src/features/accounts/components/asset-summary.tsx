@@ -6,11 +6,18 @@ import { useServices } from '@/di';
 import type { TransactionKind } from '@/domain/ledger';
 import type { AssetView } from '@/domain/ports';
 import { daysBetween } from '@/domain/time';
-import { formatAmount, formatDay, formatDayMonth, formatWholeAmount } from '@/shared/format';
+import {
+  formatAmount,
+  formatDay,
+  formatDayMonth,
+  formatRatePercent,
+  formatWholeAmount,
+} from '@/shared/format';
 import { useT } from '@/shared/i18n';
 import { useObservable } from '@/shared/use-observable';
 import {
   AmountText,
+  Button,
   CategoryIcon,
   Icon,
   ListDivider,
@@ -26,12 +33,23 @@ import { AccountAction } from './account-action';
 
 /** What each step of the value history was (the rest only appear as how it started). */
 const STEP_LABEL: Partial<
-  Record<TransactionKind, 'assets.stepBought' | 'assets.stepRevalued' | 'assets.stepSold'>
+  Record<
+    TransactionKind,
+    | 'assets.stepBought'
+    | 'assets.stepRevalued'
+    | 'assets.stepSold'
+    | 'lending.stepLent'
+    | 'lending.stepRepayment'
+  >
 > = {
   asset_purchase: 'assets.stepBought',
   revaluation: 'assets.stepRevalued',
   asset_sale: 'assets.stepSold',
+  lending: 'lending.stepLent',
+  lending_repayment: 'lending.stepRepayment',
 };
+/** Steps whose change is worth showing beside the value after them. */
+const SHOW_CHANGE = new Set<TransactionKind>(['revaluation', 'lending', 'lending_repayment']);
 
 /** Since purchase in whole percent, as in the Flow 5 G mock: −22 %. */
 const wholePercent = (share: number) => {
@@ -42,10 +60,12 @@ const wholePercent = (share: number) => {
 type AssetSummaryProps = {
   view: AssetView;
   onMore: () => void;
+  /** Money lent, fully repaid: Archive (Flow 5 G). */
+  onArchive: () => void;
 };
 
 /** Flow 5 G: What is it worth (my estimate)? Value, since purchase, history, linked loan, actions. */
-export function AssetSummary({ view, onMore }: AssetSummaryProps) {
+export function AssetSummary({ view, onMore, onArchive }: AssetSummaryProps) {
   const { colors } = useTheme();
   const { t, language } = useT();
   const services = useServices();
@@ -67,8 +87,21 @@ export function AssetSummary({ view, onMore }: AssetSummaryProps) {
     : terms?.acquiredOn
       ? t('assets.estimate', { date: formatDayMonth(terms.acquiredOn, language) })
       : t('assets.estimateNoDate');
-  const open = (pathname: '/account/revalue-asset' | '/account/sell-asset') =>
-    router.push({ pathname, params: { id: account.id } });
+  const lending = terms?.lending ?? null;
+  const repaid = !!lending && value.amountMinor <= 0;
+  const subtitle = lending
+    ? t(lending.annualRate ? 'lending.subtitleRate' : 'lending.subtitle', {
+        borrower: lending.borrower,
+        rate: lending.annualRate ? formatRatePercent(lending.annualRate) : '',
+      })
+    : `${kind} · ${account.currency}`;
+  const open = (
+    pathname:
+      | '/account/revalue-asset'
+      | '/account/sell-asset'
+      | '/account/repayment'
+      | '/account/lend-more',
+  ) => router.push({ pathname, params: { id: account.id } });
   const steps = [...view.history].reverse();
   const first = steps[0];
 
@@ -83,13 +116,13 @@ export function AssetSummary({ view, onMore }: AssetSummaryProps) {
           >
             {account.name}
           </Text>
-          <Text style={[typography.subhead, { color: colors.textSecondary }]}>
-            {kind} · {account.currency}
-          </Text>
+          <Text style={[typography.subhead, { color: colors.textSecondary }]}>{subtitle}</Text>
         </View>
       </View>
       <View style={styles.value}>
-        <Text style={[typography.label, { color: colors.textSecondary }]}>{t('assets.value')}</Text>
+        <Text style={[typography.label, { color: colors.textSecondary }]}>
+          {t(lending ? 'lending.stillOwed' : 'assets.value')}
+        </Text>
         <AmountText
           value={value}
           size="hero"
@@ -98,12 +131,58 @@ export function AssetSummary({ view, onMore }: AssetSummaryProps) {
           code="after"
           testID="asset-value"
         />
-        {!sale && (
+        {!sale && !lending && (
           <Text style={[typography.subhead, { color: colors.textSecondary }]}>{estimate}</Text>
+        )}
+        {lending?.expectedRepaymentOn && !repaid && (
+          <Text style={[typography.subhead, { color: colors.textSecondary }]}>
+            {t('lending.expectedOn', { date: formatDay(lending.expectedRepaymentOn, language) })}
+          </Text>
         )}
       </View>
 
-      {sale ? (
+      {lending ? (
+        repaid ? (
+          <Surface testID="lending-repaid">
+            <View style={styles.soldHead}>
+              <Icon name="circle-check" size={18} color={colors.income} />
+              <Text style={[typography.headline, { color: colors.textPrimary }]}>
+                {t('lending.repaid', { borrower: lending.borrower })}
+              </Text>
+            </View>
+            {!account.archived && (
+              <Button
+                label={t('lending.archive')}
+                icon="archive"
+                variant="secondary"
+                onPress={onArchive}
+                testID="lending-archive"
+              />
+            )}
+          </Surface>
+        ) : (
+          <View style={styles.actions}>
+            <AccountAction
+              icon="arrow-down-left"
+              label={t('lending.repayment')}
+              onPress={() => open('/account/repayment')}
+              testID="lending-repayment"
+            />
+            <AccountAction
+              icon="arrow-up-right"
+              label={t('lending.lendMore')}
+              onPress={() => open('/account/lend-more')}
+              testID="lending-more"
+            />
+            <AccountAction
+              icon="ellipsis"
+              label={t('invest.more')}
+              onPress={onMore}
+              testID="account-more"
+            />
+          </View>
+        )
+      ) : sale ? (
         <Surface testID="asset-sold">
           <View style={styles.soldHead}>
             <Icon name="circle-check" size={18} color={colors.income} />
@@ -164,6 +243,24 @@ export function AssetSummary({ view, onMore }: AssetSummaryProps) {
         </Surface>
       )}
 
+      {view.lending && (
+        <Surface testID="lending-totals">
+          <Text style={[typography.body, { color: colors.textPrimary }]}>
+            {t('lending.totals', {
+              lent: formatAmount(view.lending.lent, 'negativeOnly'),
+              repaid: formatAmount(view.lending.repaid, 'negativeOnly'),
+            })}
+          </Text>
+          {view.lending.interest.amountMinor > 0 && (
+            <Text style={[typography.subhead, { color: colors.income }]}>
+              {t('lending.interestReceived', {
+                amount: formatAmount(view.lending.interest, 'negativeOnly'),
+              })}
+            </Text>
+          )}
+        </Surface>
+      )}
+
       {view.history.length > 0 && (
         <Surface padded={false} testID="asset-history">
           <View style={styles.cardHead}>
@@ -203,9 +300,7 @@ export function AssetSummary({ view, onMore }: AssetSummaryProps) {
                 </View>
                 <View style={styles.right}>
                   <AmountText value={c.valueAfter} sign="negativeOnly" colored={false} />
-                  {c.kind === 'revaluation' && (
-                    <AmountText value={c.difference} sign="exceptZero" />
-                  )}
+                  {SHOW_CHANGE.has(c.kind) && <AmountText value={c.difference} sign="exceptZero" />}
                 </View>
               </View>
             </Fragment>

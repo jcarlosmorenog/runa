@@ -140,10 +140,32 @@ export function describeRepositoryContracts(name: string, create: () => Reposito
           purchasePrice: mxn(400000),
           acquiredOn: localDate('2026-10-19'),
           linkedLoanId: 'acc-loan',
+          lending: null,
         },
       });
       await repos.accounts.saveAccount(car);
       expect(await repos.accounts.getAccount('acc-car')).toEqual(car);
+    });
+
+    test('keeps money lent: borrower, yearly rate, expected repayment', async () => {
+      const juan = anAccount({
+        id: 'acc-juan',
+        name: 'Préstamo Juan',
+        type: 'asset',
+        assetTerms: {
+          kind: 'lending',
+          purchasePrice: null,
+          acquiredOn: null,
+          linkedLoanId: null,
+          lending: {
+            borrower: 'Juan',
+            annualRate: '0.1',
+            expectedRepaymentOn: localDate('2027-06-30'),
+          },
+        },
+      });
+      await repos.accounts.saveAccount(juan);
+      expect(await repos.accounts.getAccount('acc-juan')).toEqual(juan);
     });
 
     test('keeps how an investment is tracked', async () => {

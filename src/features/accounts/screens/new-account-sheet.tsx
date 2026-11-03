@@ -75,7 +75,13 @@ export function NewAccountSheet() {
       <AssetFormSheet
         nameError={nameError}
         onCancel={() => router.back()}
-        onSubmit={(draft) => submit(draft.name, () => services.createAsset(draft))}
+        onSubmit={(submission) =>
+          submit(submission.draft.name, () =>
+            submission.kind === 'lending'
+              ? services.createLending(submission.draft)
+              : services.createAsset(submission.draft),
+          )
+        }
       />
     );
   }

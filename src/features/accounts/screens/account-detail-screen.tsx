@@ -143,7 +143,7 @@ export function AccountDetailScreen({ accountId, activity }: AccountDetailScreen
             onMore={showMenu}
           />
         ) : asset ? (
-          <AssetSummary view={asset} onMore={showMenu} />
+          <AssetSummary view={asset} onMore={showMenu} onArchive={actions.archive} />
         ) : card ? (
           <CardSummary account={account} status={card} />
         ) : (

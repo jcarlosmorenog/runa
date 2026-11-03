@@ -72,6 +72,8 @@ const DAY_LIST_KINDS = [
   'investment_buy',
   'investment_sell',
   'asset_sale',
+  'lending',
+  'lending_repayment',
 ] as const;
 /** An account's activity (Flow 5 C): the day-list kinds plus balance adjustments. */
 const ACCOUNT_LIST_KINDS = [...DAY_LIST_KINDS, 'adjustment', 'revaluation'] as const;
@@ -83,6 +85,8 @@ const ASSET_HISTORY_KINDS = new Set([
   'asset_purchase',
   'revaluation',
   'asset_sale',
+  'lending',
+  'lending_repayment',
 ]);
 const localDateOrNull = (day: string | undefined) => (day ? localDate(day) : null);
 /** Kinds quick add records: the last used account comes from these. */
@@ -358,6 +362,7 @@ export class SqliteLedgerQueries implements LedgerQueries {
               ),
             }
           : null,
+        lending: account.assetTerms.lending ? lendingTotals(txs, accountId, code) : null,
       };
     });
   }
@@ -947,4 +952,22 @@ export class SqliteLedgerQueries implements LedgerQueries {
     this.queries.set(key, query);
     return query;
   }
+}
+
+/** Money lent (Flow 5 G): lent in (opening, Lent from, Lend more), principal back, interest. */
+function lendingTotals(txs: readonly Transaction[], accountId: string, code: CurrencyCode) {
+  let lent = 0;
+  let repaid = 0;
+  let interest = 0;
+  for (const t of txs) {
+    for (const p of t.postings) {
+      const mine = p.ref.type === 'account' && p.ref.id === accountId;
+      if (mine && p.amount.amountMinor > 0) lent += p.amount.amountMinor;
+      if (mine && p.amount.amountMinor < 0 && t.kind === 'lending_repayment') {
+        repaid -= p.amount.amountMinor;
+      }
+      if (t.kind === 'lending_repayment' && p.role === 'interest') interest -= p.amount.amountMinor;
+    }
+  }
+  return { lent: money(lent, code), repaid: money(repaid, code), interest: money(interest, code) };
 }

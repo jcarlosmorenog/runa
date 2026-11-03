@@ -165,6 +165,12 @@ export type AssetView = {
     readonly into: Pick<Account, 'id' | 'name'> | null;
     readonly difference: Money;
   } | null;
+  /** Money lent: everything lent, the principal repaid, and the interest received with it. */
+  readonly lending: {
+    readonly lent: Money;
+    readonly repaid: Money;
+    readonly interest: Money;
+  } | null;
 };
 
 export type SeriesView = { readonly schedule: Schedule; readonly entries: DayEntry[] };

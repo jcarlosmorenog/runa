@@ -9,6 +9,7 @@ import { buildExpense } from './expense';
 import { buildIncome } from './income';
 import { buildInvestmentBuy } from './investment-buy';
 import { buildInvestmentSell } from './investment-sell';
+import { buildLending, buildLendingRepayment } from './lending';
 import { buildLoanPayment } from './loan-payment';
 import { buildOpeningBalance } from './opening-balance';
 import { buildRevaluation } from './revaluation';
@@ -26,6 +27,8 @@ const BUILDERS = {
   loan_payment: buildLoanPayment,
   asset_purchase: buildAssetPurchase,
   asset_sale: buildAssetSale,
+  lending: buildLending,
+  lending_repayment: buildLendingRepayment,
   investment_buy: buildInvestmentBuy,
   investment_sell: buildInvestmentSell,
   revaluation: buildRevaluation,

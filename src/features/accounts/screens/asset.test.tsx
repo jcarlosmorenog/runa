@@ -13,7 +13,9 @@ import { ToastProvider } from '@/ui';
 import { AccountDetailScreen } from './account-detail-screen';
 import { AssetRevalueSheet } from './asset-revalue-sheet';
 import { AssetSaleSheet } from './asset-sale-sheet';
+import { LendMoreSheet } from './lend-more-sheet';
 import { NewAccountSheet } from './new-account-sheet';
+import { RepaymentSheet } from './repayment-sheet';
 
 const mockRouter = { back: jest.fn(), push: jest.fn(), navigate: jest.fn(), replace: jest.fn() };
 let mockParams: Record<string, string> = {};
@@ -170,4 +172,115 @@ test('a sold asset shows how it ended instead of its actions', async () => {
   expect(screen.queryByTestId('asset-revalue')).toBeNull();
   // Since purchase still compares the value before the sale.
   expect(screen.getByTestId('asset-since')).toHaveTextContent(/−22 %/);
+});
+
+/** Juan owes 20,000 at 10 % a year, lent from BBVA today. */
+async function withLoanToJuan() {
+  const services = await createTestServices({ calendar: new FakeCalendar(TODAY) });
+  await services.createLending({
+    id: 'acc-juan',
+    entryId: 'tx-lent',
+    name: 'Préstamo Juan',
+    currency: MXN,
+    amount: mxn(20000),
+    borrower: 'Juan',
+    annualRate: '0.1',
+    expectedRepaymentOn: localDate('2027-06-30'),
+    lentFromAccountId: ACCOUNTS.bbva,
+    color: 'purple',
+  });
+  return services;
+}
+
+test('Flow 5 B · Money lent: borrower, rate, Lent from BBVA; BBVA pays it today', async () => {
+  const services = await createTestServices({ calendar: new FakeCalendar(TODAY) });
+  const user = await show(services, <NewAccountSheet />);
+  await user.press(screen.getByTestId('new-asset'));
+  await user.press(screen.getByTestId('asset-kind-lending'));
+  expect(screen.queryByTestId('asset-price')).toBeNull();
+  await user.type(screen.getByTestId('asset-name'), 'Préstamo Juan');
+  await user.type(screen.getByTestId('lending-borrower'), 'Juan');
+  await user.type(screen.getByTestId('asset-value-input'), '20000');
+  await user.type(screen.getByTestId('lending-rate'), '10');
+  expect(await screen.findByTestId('lending-from')).toHaveTextContent(/Lent from.*BBVA Débito/);
+  await user.press(screen.getByTestId('asset-add'));
+  expect(mockRouter.back).toHaveBeenCalled();
+  const juan = (await services.accounts.listAccounts()).find((a) => a.name === 'Préstamo Juan')!;
+  expect(juan.assetTerms?.lending).toEqual({
+    borrower: 'Juan',
+    annualRate: '0.1',
+    expectedRepaymentOn: null,
+  });
+  const bbva = (await services.ledger.accountBalances().get()).find(
+    (b) => b.account.id === ACCOUNTS.bbva,
+  );
+  expect(bbva?.balance).toEqual(mxn(-20000));
+});
+
+test('Flow 5 G · Money lent: Lent to Juan · 10 % yearly, still owed, Repayment · Lend more', async () => {
+  const services = await withLoanToJuan();
+  await show(services, <AccountDetailScreen accountId="acc-juan" activity={null} />);
+  expect(await screen.findByText('Lent to Juan · 10 % yearly')).toBeOnTheScreen();
+  expect(screen.getByText('Still owed to you')).toBeOnTheScreen();
+  expect(screen.getByText('Expected back by 30 Jun 2027')).toBeOnTheScreen();
+  expect(screen.getByTestId('lending-totals')).toHaveTextContent('Lent 20,000.00 · repaid 0.00');
+  expect(screen.getByTestId('lending-repayment')).toBeOnTheScreen();
+  expect(screen.getByTestId('lending-more')).toBeOnTheScreen();
+  expect(screen.queryByTestId('asset-revalue')).toBeNull();
+});
+
+test('Record repayment: 5,200 with 200 interest previews owed 15,000 and income; Undo', async () => {
+  const services = await withLoanToJuan();
+  const user = await show(services, <RepaymentSheet />, { id: 'acc-juan' });
+  await user.type(await screen.findByTestId('repayment-amount'), '5200');
+  await user.type(screen.getByTestId('repayment-interest'), '200');
+  expect(screen.getByTestId('repayment-category')).toHaveTextContent(/Interest earned/);
+  expect(screen.getByTestId('repayment-preview')).toHaveTextContent(
+    /Owed 20,000.00 → 15,000.00.*200.00 interest is income in Interest earned/,
+  );
+  await user.press(screen.getByTestId('repayment-confirm'));
+  expect(await screen.findByText('Repayment recorded')).toBeOnTheScreen();
+  expect((await services.ledger.asset('acc-juan').get())?.value).toEqual(mxn(15000));
+  expect((await services.ledger.monthToDate(TODAY).get()).net).toEqual(mxn(200));
+  await user.press(screen.getByText('Undo'));
+  expect((await services.ledger.asset('acc-juan').get())?.value).toEqual(mxn(20000));
+});
+
+test('Record repayment: never more than owed; all of it shows Repaid with Archive', async () => {
+  const services = await withLoanToJuan();
+  const user = await show(services, <RepaymentSheet />, { id: 'acc-juan' });
+  await user.type(await screen.findByTestId('repayment-amount'), '20001');
+  expect(screen.getByText('More than the 20,000.00 still owed.')).toBeOnTheScreen();
+  expect(screen.getByTestId('repayment-confirm')).toBeDisabled();
+  await user.clear(screen.getByTestId('repayment-amount'));
+  await user.type(screen.getByTestId('repayment-amount'), '20000');
+  await user.press(screen.getByTestId('repayment-confirm'));
+  expect(await screen.findByText('Juan repaid everything')).toBeOnTheScreen();
+});
+
+test('a fully repaid loan shows Repaid ✓ and Archive instead of its actions', async () => {
+  const services = await withLoanToJuan();
+  await services.recordRepayment({
+    id: 'tx-repay',
+    accountId: 'acc-juan',
+    intoAccountId: ACCOUNTS.bbva,
+    amount: mxn(20000),
+    interest: mxn(0),
+    interestCategoryId: null,
+    occurredOn: TODAY,
+  });
+  await show(services, <AccountDetailScreen accountId="acc-juan" activity={null} />);
+  expect(await screen.findByTestId('lending-repaid')).toHaveTextContent(/Juan repaid everything/);
+  expect(screen.getByTestId('lending-archive')).toBeOnTheScreen();
+  expect(screen.queryByTestId('lending-repayment')).toBeNull();
+});
+
+test('Lend more: 5,000 from BBVA previews owed 25,000', async () => {
+  const services = await withLoanToJuan();
+  const user = await show(services, <LendMoreSheet />, { id: 'acc-juan' });
+  await user.type(await screen.findByTestId('lend-more-amount'), '5000');
+  expect(screen.getByTestId('lend-more-preview')).toHaveTextContent('Owed 20,000.00 → 25,000.00');
+  await user.press(screen.getByTestId('lend-more-confirm'));
+  expect(await screen.findByText('Money lent')).toBeOnTheScreen();
+  expect((await services.ledger.asset('acc-juan').get())?.value).toEqual(mxn(25000));
 });

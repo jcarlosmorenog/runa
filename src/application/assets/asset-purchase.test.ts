@@ -75,6 +75,7 @@ describe('Asset purchase (Flow 6, S4)', () => {
       purchasePrice: mxn(400000),
       acquiredOn: TODAY,
       linkedLoanId: 'acc-loan',
+      lending: null,
     });
     const loan = (await repos.accounts.getAccount('acc-loan'))!;
     expect(loan.loanTerms).toMatchObject({ payment: mxn('7058.48'), totalPayments: 60 });

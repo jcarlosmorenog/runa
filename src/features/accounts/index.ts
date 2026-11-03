@@ -15,6 +15,8 @@ export { RevalueSheet } from './screens/revalue-sheet';
 export { SellSheet } from './screens/sell-sheet';
 export { AssetRevalueSheet } from './screens/asset-revalue-sheet';
 export { AssetSaleSheet } from './screens/asset-sale-sheet';
+export { LendMoreSheet } from './screens/lend-more-sheet';
+export { RepaymentSheet } from './screens/repayment-sheet';
 export { MoveMoneySheet } from './screens/move-money-sheet';
 export { StatementAmountSheet } from './screens/statement-amount-sheet';
 export { StatementScreen } from './screens/statement-screen';

@@ -162,6 +162,31 @@ export function toDayEntry(transaction: Transaction, lookup: EntryLookup): DayEn
     };
   }
 
+  if (transaction.kind === 'lending_repayment') {
+    // What came back (neutral, like a move): From = the money lent, To = the account; the
+    // interest part is income, shown in the split.
+    const lent = accountLegs.find((p) => p.amount.amountMinor < 0)!;
+    const into = accountLegs.find((p) => p.amount.amountMinor > 0)!;
+    const interest = postings.find((p) => p.role === 'interest');
+    const zero = { ...into.amount, amountMinor: 0 };
+    return {
+      ...base,
+      amount: into.amount,
+      account: lookup.account(refId(lent)) ?? UNKNOWN,
+      toAccount: lookup.account(refId(into)) ?? UNKNOWN,
+      category: interest ? (lookup.category(refId(interest)) ?? null) : null,
+      sent: null,
+      split: {
+        principal: { ...lent.amount, amountMinor: -lent.amount.amountMinor },
+        interest: interest
+          ? { ...interest.amount, amountMinor: -interest.amount.amountMinor }
+          : zero,
+        vat: zero,
+      },
+      accountAmounts: perAccount(),
+    };
+  }
+
   if (transaction.kind === 'asset_sale') {
     // What came in for the asset (neutral, like a move): From = the asset, To = the account.
     const asset = accountLegs.find((p) => p.amount.amountMinor < 0)!;

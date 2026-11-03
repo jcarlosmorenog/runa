@@ -43,6 +43,10 @@ export const MIGRATIONS: MigrationBundle = {
       {
         "idx": 9,
         "tag": "0009_investments"
+      },
+      {
+        "idx": 10,
+        "tag": "0010_money_lent"
       }
     ]
   },
@@ -56,6 +60,7 @@ export const MIGRATIONS: MigrationBundle = {
     "m0006": "CREATE TABLE `loan_terms` (\n\t`account_id` text PRIMARY KEY NOT NULL,\n\t`annual_rate` text NOT NULL,\n\t`interest_vat_rate` text NOT NULL,\n\t`method` text DEFAULT 'fixed_payment' NOT NULL,\n\t`payment_minor` integer NOT NULL,\n\t`term_months` integer,\n\t`payments_before` integer DEFAULT 0 NOT NULL,\n\t`pay_from_account_id` text,\n\tFOREIGN KEY (`account_id`) REFERENCES `accounts`(`id`) ON UPDATE no action ON DELETE cascade,\n\tFOREIGN KEY (`pay_from_account_id`) REFERENCES `accounts`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"loan_terms_payments_before\" CHECK(\"loan_terms\".\"payments_before\" >= 0)\n);\n",
     "m0007": "PRAGMA foreign_keys=OFF;--> statement-breakpoint\nCREATE TABLE `__new_fx_rates` (\n\t`date` text NOT NULL,\n\t`base` text NOT NULL,\n\t`quote` text NOT NULL,\n\t`rate` text NOT NULL,\n\t`source` text NOT NULL,\n\t`updated_at` integer NOT NULL,\n\tPRIMARY KEY(`date`, `base`, `quote`, `source`)\n);\n--> statement-breakpoint\nINSERT INTO `__new_fx_rates`(\"date\", \"base\", \"quote\", \"rate\", \"source\", \"updated_at\") SELECT \"date\", \"base\", \"quote\", \"rate\", \"source\", \"updated_at\" FROM `fx_rates`;--> statement-breakpoint\nDROP TABLE `fx_rates`;--> statement-breakpoint\nALTER TABLE `__new_fx_rates` RENAME TO `fx_rates`;--> statement-breakpoint\nPRAGMA foreign_keys=ON;",
     "m0008": "CREATE TABLE `asset_terms` (\n\t`account_id` text PRIMARY KEY NOT NULL,\n\t`asset_kind` text NOT NULL,\n\t`purchase_price_minor` integer,\n\t`acquired_on` text,\n\t`linked_loan_id` text,\n\tFOREIGN KEY (`account_id`) REFERENCES `accounts`(`id`) ON UPDATE no action ON DELETE cascade,\n\tFOREIGN KEY (`linked_loan_id`) REFERENCES `accounts`(`id`) ON UPDATE no action ON DELETE no action\n);\n",
-    "m0009": "CREATE TABLE `investment_terms` (\n\t`account_id` text PRIMARY KEY NOT NULL,\n\t`track_by` text NOT NULL,\n\tFOREIGN KEY (`account_id`) REFERENCES `accounts`(`id`) ON UPDATE no action ON DELETE cascade\n);\n--> statement-breakpoint\nALTER TABLE `transactions` ADD `investment` text;"
+    "m0009": "CREATE TABLE `investment_terms` (\n\t`account_id` text PRIMARY KEY NOT NULL,\n\t`track_by` text NOT NULL,\n\tFOREIGN KEY (`account_id`) REFERENCES `accounts`(`id`) ON UPDATE no action ON DELETE cascade\n);\n--> statement-breakpoint\nALTER TABLE `transactions` ADD `investment` text;",
+    "m0010": "ALTER TABLE `asset_terms` ADD `borrower` text;--> statement-breakpoint\nALTER TABLE `asset_terms` ADD `lending_rate` text;--> statement-breakpoint\nALTER TABLE `asset_terms` ADD `expected_repayment_on` text;"
   }
 };

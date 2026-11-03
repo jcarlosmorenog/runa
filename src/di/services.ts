@@ -68,10 +68,16 @@ import {
   type AssetPurchaseDraft,
   type AssetPurchaseReceipt,
   type AssetDraft,
+  type LendMoreInput,
+  type LendingDraft,
+  type RepaymentInput,
   type RevalueAssetInput,
   type SellAssetInput,
   createAsset,
+  createLending,
   deletePurchase,
+  lendMore,
+  recordRepayment,
   recordAssetPurchase,
   revalueAsset,
   sellAsset,
@@ -150,6 +156,11 @@ export type Services = {
   /** Flow 5 G · Sell / close: the sale, the asset archived. Undo = undoAssetSale. */
   sellAsset(input: SellAssetInput): Promise<Transaction>;
   undoAssetSale(sale: { id: string; accountId: string }): Promise<void>;
+  /** Flow 5 B · Money lent (Lent from an account, or an old loan). */
+  createLending(draft: LendingDraft): Promise<void>;
+  /** Flow 5 G · Lend more / Record repayment. Undo = deleteEntry. */
+  lendMore(input: LendMoreInput): Promise<Transaction>;
+  recordRepayment(input: RepaymentInput): Promise<Transaction>;
   /** Flow 5 B · Investment: holdings (+ cash) or one total value. */
   createInvestment(draft: InvestmentDraft): Promise<void>;
   /** Flow 5 F · Buy (S5). Undo = deleteEntry. */
@@ -251,6 +262,9 @@ export function bindServices(
     revalueAsset: (input) => revalueAsset({ ...repos, calendar }, input),
     sellAsset: (input) => sellAsset({ ...repos, calendar }, input),
     undoAssetSale: (sale) => undoAssetSale({ ...repos, calendar }, sale),
+    createLending: (draft) => createLending({ ...repos, calendar }, draft),
+    lendMore: (input) => lendMore({ ...repos, calendar }, input),
+    recordRepayment: (input) => recordRepayment({ ...repos, calendar }, input),
     createInvestment: (draft) => createInvestment({ ...repos, calendar }, draft),
     buyHolding: (input) => buyHolding({ ...repos, calendar }, input),
     sellHolding: (input) => sellHolding({ ...repos, calendar }, input),

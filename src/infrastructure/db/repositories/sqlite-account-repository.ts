@@ -45,6 +45,16 @@ function toAssetTerms(row: AssetRow, code: CurrencyCode): AssetTerms {
     purchasePrice: row.purchasePriceMinor === null ? null : money(row.purchasePriceMinor, code),
     acquiredOn: row.acquiredOn ? localDate(row.acquiredOn) : null,
     linkedLoanId: row.linkedLoanId,
+    lending:
+      row.assetKind === 'lending'
+        ? {
+            borrower: row.borrower ?? '',
+            annualRate: row.lendingRate,
+            expectedRepaymentOn: row.expectedRepaymentOn
+              ? localDate(row.expectedRepaymentOn)
+              : null,
+          }
+        : null,
   };
 }
 
@@ -209,6 +219,9 @@ export class SqliteAccountRepository implements AccountReader, AccountWriter {
             purchasePriceMinor: asset.purchasePrice?.amountMinor ?? null,
             acquiredOn: asset.acquiredOn,
             linkedLoanId: asset.linkedLoanId,
+            borrower: asset.lending?.borrower ?? null,
+            lendingRate: asset.lending?.annualRate ?? null,
+            expectedRepaymentOn: asset.lending?.expectedRepaymentOn ?? null,
           })
           .run();
       }

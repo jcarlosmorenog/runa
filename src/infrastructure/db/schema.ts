@@ -97,6 +97,10 @@ export const assetTerms = sqliteTable('asset_terms', {
   purchasePriceMinor: integer('purchase_price_minor'),
   acquiredOn: text('acquired_on'),
   linkedLoanId: text('linked_loan_id').references(() => accounts.id),
+  /** Money lent (asset_kind lending) only: who owes it, the yearly rate, the planned repayment. */
+  borrower: text('borrower'),
+  lendingRate: text('lending_rate'),
+  expectedRepaymentOn: text('expected_repayment_on'),
 });
 
 /** Part of the account aggregate: how an investment account is tracked (schema v10, Flow 5 B). */

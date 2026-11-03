@@ -22,3 +22,12 @@ export {
   sellAsset,
   undoAssetSale,
 } from './manage-assets';
+export {
+  type LendMoreInput,
+  type LendingDeps,
+  type LendingDraft,
+  type RepaymentInput,
+  createLending,
+  lendMore,
+  recordRepayment,
+} from './lending';

@@ -18,7 +18,7 @@ export const confirmsInOneTap = (entry: DayEntry) =>
  * A scheduled row opens the Confirm sheet; its menu is Confirm · Skip once · Edit · Delete (Flow 4 E).
  */
 /** Kinds without an edit form: adjustments, posted loan payments, investment trades, revaluations,
- * asset sales. */
+ * asset sales, money lent and its repayments. */
 const NO_FORM = new Set<DayEntry['kind']>([
   'adjustment',
   'loan_payment',
@@ -26,6 +26,8 @@ const NO_FORM = new Set<DayEntry['kind']>([
   'investment_sell',
   'revaluation',
   'asset_sale',
+  'lending',
+  'lending_repayment',
 ]);
 
 export function useEntryActions() {

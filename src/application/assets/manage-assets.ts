@@ -93,6 +93,7 @@ export async function createAsset(deps: AssetDeps, draft: AssetDraft): Promise<v
       purchasePrice: draft.purchasePrice,
       acquiredOn: draft.acquiredOn,
       linkedLoanId: null,
+      lending: null,
     },
     icon: ASSET_KIND_ICON[draft.kind],
     color: draft.color,

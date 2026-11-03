@@ -8,4 +8,4 @@ export {
   categoryName,
   categoryNameKey,
 } from './category';
-export { type SeedCategory, type SeedLanguage, SEED_CATEGORIES } from './seed';
+export { type SeedCategory, type SeedLanguage, SEED_CATEGORIES, interestEarnedOf } from './seed';

@@ -201,6 +201,7 @@ export async function recordAssetPurchase(
       purchasePrice: draft.price,
       acquiredOn: draft.purchasedOn,
       linkedLoanId: loan?.id ?? null,
+      lending: null,
     },
     icon: draft.icon,
     color: draft.color,

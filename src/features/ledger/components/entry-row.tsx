@@ -176,6 +176,7 @@ export function EntryRow({
 export function rowParts(entry: DayEntry, t: Translate) {
   if (entry.kind === 'asset_purchase') return purchaseRow(entry, t);
   if (entry.kind === 'asset_sale') return saleRow(entry, t);
+  if (entry.kind === 'lending' || entry.kind === 'lending_repayment') return lendingRow(entry, t);
   if (entry.kind === 'investment_buy' || entry.kind === 'investment_sell') {
     return tradeRow(entry, t);
   }
@@ -311,6 +312,31 @@ function saleRow(entry: DayEntry, t: Translate) {
     title,
     route,
     leading: <CategoryIcon icon={asset.icon ?? 'gem'} color={asset.color ?? 'gray'} />,
+    a11y: (amount: string) => t('ledger.rowA11y', { type: title, details: route, amount }),
+  };
+}
+
+/**
+ * Flow 5 G: "Lent · BBVA Débito → Préstamo Juan" / "Repayment · Préstamo Juan → BBVA Débito ·
+ * incl. 200.00 interest"; neutral amount, like a move (only the interest is income).
+ */
+function lendingRow(entry: DayEntry, t: Translate) {
+  const repayment = entry.kind === 'lending_repayment';
+  const lent = repayment ? entry.account : entry.toAccount;
+  const interest = entry.split?.interest;
+  const title = entry.description || t(repayment ? 'lending.repaymentTitle' : 'lending.lentTitle');
+  const route = [
+    `${entry.account.name} → ${entry.toAccount?.name ?? ''}`,
+    interest && interest.amountMinor > 0
+      ? t('lending.inclInterest', { amount: formatAmount(interest, 'negativeOnly') })
+      : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  return {
+    title,
+    route,
+    leading: <CategoryIcon icon={lent?.icon ?? 'hand-coins'} color={lent?.color ?? 'gray'} />,
     a11y: (amount: string) => t('ledger.rowA11y', { type: title, details: route, amount }),
   };
 }

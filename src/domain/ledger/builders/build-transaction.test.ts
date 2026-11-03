@@ -432,3 +432,34 @@ describe('buildTransaction: asset sale (Flow 5 G)', () => {
     ).toThrow(DomainError);
   });
 });
+
+describe('buildTransaction: money lent (Flow 5 G)', () => {
+  test('lend: BBVA −20,000 · Money lent +20,000', () => {
+    expect(
+      buildTransaction('lending', {
+        fromAccountId: ACCOUNTS.bbva,
+        lentAccountId: 'acc-juan',
+        amount: mxn(20000),
+      }).postings,
+    ).toEqual([
+      posting(accountRef(ACCOUNTS.bbva), mxn(-20000)),
+      posting(accountRef('acc-juan'), mxn(20000)),
+    ]);
+  });
+
+  test('repayment 5,200 with 200 interest: BBVA +5,200 · Money lent −5,000 · Interest earned −200', () => {
+    expect(
+      buildTransaction('lending_repayment', {
+        lentAccountId: 'acc-juan',
+        intoAccountId: ACCOUNTS.bbva,
+        principal: mxn(5000),
+        interest: mxn(200),
+        interestCategoryId: 'cat-interest-earned',
+      }).postings,
+    ).toEqual([
+      posting(accountRef(ACCOUNTS.bbva), mxn(5200)),
+      posting(accountRef('acc-juan'), mxn(-5000)),
+      posting(categoryRef('cat-interest-earned'), mxn(-200), 'interest'),
+    ]);
+  });
+});
