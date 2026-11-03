@@ -1,3 +1,4 @@
+import { USER_CHOICE } from '@/domain/ai';
 import { DomainError } from '@/domain/errors';
 import {
   MAX_INSTALLMENTS,
@@ -5,10 +6,11 @@ import {
   billedInstallments,
   firstStatementFor,
 } from '@/domain/finance';
-import type { Installments, Transaction } from '@/domain/ledger';
+import { type Installments, type Transaction, changeOf } from '@/domain/ledger';
 import type {
   AccountReader,
   CategoryReader,
+  CorrectionLog,
   LocalCalendar,
   TimeOfDay,
   TransactionReader,
@@ -23,6 +25,7 @@ export type UpdateTransactionDeps = {
   categories: CategoryReader;
   transactions: TransactionReader & TransactionWriter;
   calendar: LocalCalendar;
+  corrections?: CorrectionLog;
 };
 
 /** Edit sheet (Flow 2 D, Flow 3 E): the whole entry as edited. */
@@ -53,6 +56,31 @@ export async function updateTransaction(
   if (!existing) throw new DomainError('unknown_transaction', `No transaction ${id}`);
   const { draft, labelCategoryId } = await draftFor(deps, change);
   const plan = await nextInstallments(deps, existing, change, day, installments);
+  // AI harness: a suggested category the user changes becomes their choice and a training label.
+  const before = changeOf(existing);
+  const recategorized =
+    (change.kind === 'expense' || change.kind === 'income') &&
+    before?.kind === change.kind &&
+    before.categoryId !== change.categoryId;
+  if (recategorized && existing.categorization && existing.categorization.source !== 'user') {
+    await deps.corrections?.recordCorrection({
+      transactionId: id,
+      input: {
+        kind: change.kind,
+        description: description.trim(),
+        amount: change.amount,
+        accountId: change.accountId,
+      },
+      suggestion: {
+        categoryId: before.categoryId,
+        confidence: existing.categorization.confidence ?? 0,
+        source: existing.categorization.source,
+        modelVersion: existing.categorization.modelVersion ?? '',
+      },
+      finalCategoryId: change.categoryId,
+      at: deps.calendar.atCurrentTime(deps.calendar.today()),
+    });
+  }
   return deps.transactions.saveTransaction({
     ...existing,
     ...draft,
@@ -63,6 +91,7 @@ export async function updateTransaction(
     description: description.trim(),
     labelCategoryId,
     installments: plan,
+    ...(recategorized ? { categorization: USER_CHOICE } : {}),
   });
 }
 

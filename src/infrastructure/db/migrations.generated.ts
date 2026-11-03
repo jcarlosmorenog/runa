@@ -47,6 +47,10 @@ export const MIGRATIONS: MigrationBundle = {
       {
         "idx": 10,
         "tag": "0010_money_lent"
+      },
+      {
+        "idx": 11,
+        "tag": "0011_ai_categorization"
       }
     ]
   },
@@ -61,6 +65,7 @@ export const MIGRATIONS: MigrationBundle = {
     "m0007": "PRAGMA foreign_keys=OFF;--> statement-breakpoint\nCREATE TABLE `__new_fx_rates` (\n\t`date` text NOT NULL,\n\t`base` text NOT NULL,\n\t`quote` text NOT NULL,\n\t`rate` text NOT NULL,\n\t`source` text NOT NULL,\n\t`updated_at` integer NOT NULL,\n\tPRIMARY KEY(`date`, `base`, `quote`, `source`)\n);\n--> statement-breakpoint\nINSERT INTO `__new_fx_rates`(\"date\", \"base\", \"quote\", \"rate\", \"source\", \"updated_at\") SELECT \"date\", \"base\", \"quote\", \"rate\", \"source\", \"updated_at\" FROM `fx_rates`;--> statement-breakpoint\nDROP TABLE `fx_rates`;--> statement-breakpoint\nALTER TABLE `__new_fx_rates` RENAME TO `fx_rates`;--> statement-breakpoint\nPRAGMA foreign_keys=ON;",
     "m0008": "CREATE TABLE `asset_terms` (\n\t`account_id` text PRIMARY KEY NOT NULL,\n\t`asset_kind` text NOT NULL,\n\t`purchase_price_minor` integer,\n\t`acquired_on` text,\n\t`linked_loan_id` text,\n\tFOREIGN KEY (`account_id`) REFERENCES `accounts`(`id`) ON UPDATE no action ON DELETE cascade,\n\tFOREIGN KEY (`linked_loan_id`) REFERENCES `accounts`(`id`) ON UPDATE no action ON DELETE no action\n);\n",
     "m0009": "CREATE TABLE `investment_terms` (\n\t`account_id` text PRIMARY KEY NOT NULL,\n\t`track_by` text NOT NULL,\n\tFOREIGN KEY (`account_id`) REFERENCES `accounts`(`id`) ON UPDATE no action ON DELETE cascade\n);\n--> statement-breakpoint\nALTER TABLE `transactions` ADD `investment` text;",
-    "m0010": "ALTER TABLE `asset_terms` ADD `borrower` text;--> statement-breakpoint\nALTER TABLE `asset_terms` ADD `lending_rate` text;--> statement-breakpoint\nALTER TABLE `asset_terms` ADD `expected_repayment_on` text;"
+    "m0010": "ALTER TABLE `asset_terms` ADD `borrower` text;--> statement-breakpoint\nALTER TABLE `asset_terms` ADD `lending_rate` text;--> statement-breakpoint\nALTER TABLE `asset_terms` ADD `expected_repayment_on` text;",
+    "m0011": "CREATE TABLE `category_corrections` (\n\t`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,\n\t`transaction_id` text NOT NULL,\n\t`kind` text NOT NULL,\n\t`description` text NOT NULL,\n\t`amount_minor` integer NOT NULL,\n\t`currency` text NOT NULL,\n\t`account_id` text NOT NULL,\n\t`suggested_category_id` text NOT NULL,\n\t`suggested_confidence` real NOT NULL,\n\t`model_version` text NOT NULL,\n\t`final_category_id` text NOT NULL,\n\t`created_at` integer NOT NULL\n);\n--> statement-breakpoint\nALTER TABLE `transactions` ADD `category_source` text;--> statement-breakpoint\nALTER TABLE `transactions` ADD `category_confidence` real;--> statement-breakpoint\nALTER TABLE `transactions` ADD `category_model_version` text;"
   }
 };

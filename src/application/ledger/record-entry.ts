@@ -1,9 +1,11 @@
+import { type Suggestion, categorizationOf } from '@/domain/ai';
 import { DomainError } from '@/domain/errors';
 import { MAX_INSTALLMENTS, MIN_INSTALLMENTS, firstStatementFor } from '@/domain/finance';
 import type { Installments, Transaction } from '@/domain/ledger';
 import type {
   AccountReader,
   CategoryReader,
+  CorrectionLog,
   IdGenerator,
   LocalCalendar,
   TransactionWriter,
@@ -18,6 +20,8 @@ export type RecordEntryDeps = {
   transactions: TransactionWriter;
   ids: IdGenerator;
   calendar: LocalCalendar;
+  /** AI harness: changed suggestions are logged as training labels. */
+  corrections?: CorrectionLog;
 };
 
 /** Quick add (Flow 2 B): one expense or income. */
@@ -27,6 +31,8 @@ export type RecordEntryInput = EntryFields & {
   day: LocalDate;
   /** MSI (S3): pay a card expense in this many monthly installments. */
   installments?: number;
+  /** The category suggestion that was shown (AI harness), if any. */
+  suggestion?: Suggestion | null;
 };
 
 /**
@@ -35,11 +41,11 @@ export type RecordEntryInput = EntryFields & {
  */
 export async function recordEntry(
   deps: RecordEntryDeps,
-  { description, day, installments, ...entry }: RecordEntryInput,
+  { description, day, installments, suggestion, ...entry }: RecordEntryInput,
 ): Promise<Transaction> {
   const { draft } = await draftFor(deps, entry);
   const plan = installments ? await installmentPlan(deps, entry, day, installments) : null;
-  return deps.transactions.saveTransaction({
+  const saved = await deps.transactions.saveTransaction({
     ...draft,
     id: deps.ids.next(),
     seq: null,
@@ -52,7 +58,23 @@ export async function recordEntry(
     source: 'manual',
     scheduleId: null,
     installments: plan,
+    categorization: categorizationOf(suggestion, entry.categoryId),
   });
+  if (suggestion && suggestion.categoryId !== entry.categoryId) {
+    await deps.corrections?.recordCorrection({
+      transactionId: saved.id,
+      input: {
+        kind: entry.kind,
+        description: description.trim(),
+        amount: entry.amount,
+        accountId: entry.accountId,
+      },
+      suggestion,
+      finalCategoryId: entry.categoryId,
+      at: deps.calendar.atCurrentTime(deps.calendar.today()),
+    });
+  }
+  return saved;
 }
 
 /**

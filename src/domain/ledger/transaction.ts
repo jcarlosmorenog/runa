@@ -1,3 +1,4 @@
+import type { Categorization } from '../ai/categorize';
 import type { FxRate } from '../money';
 import type { LocalDate } from '../time/local-date';
 import type { InvestmentDetail } from './investment';
@@ -64,4 +65,6 @@ export type Transaction = TransactionDraft & {
   readonly installments: Installments | null;
   /** Investment buys, sells, revaluations and opening holdings only (Flow 5 F). */
   readonly investment?: InvestmentDetail | null;
+  /** Expense / income: who chose the category (AI harness); absent on older entries. */
+  readonly categorization?: Categorization | null;
 };

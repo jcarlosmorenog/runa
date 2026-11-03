@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 
+import type { Suggestion } from '@/domain/ai';
 import type { LocalDate } from '@/domain/time';
 
 import { type Draft, EMPTY_DRAFT, draftActions } from './draft';
@@ -12,6 +13,9 @@ type LedgerState = Draft & {
   selectDay(day: LocalDate | null): void;
   /** After Add: clear the amounts and choices; keep type and accounts (Flow 2 B). */
   resetAfterAdd(accountId: string): void;
+  /** The category suggestion on screen (AI harness): saved with the entry, or logged if changed. */
+  suggestion: Suggestion | null;
+  setSuggestion(suggestion: Suggestion | null): void;
 };
 
 /** The Ledger's UI state: selected day + the quick add draft. Nothing here is saved until Add. */
@@ -20,6 +24,8 @@ export const useLedgerStore = create<LedgerState>()((set) => ({
   ...draftActions(set),
   selectedDay: null,
   selectDay: (selectedDay) => set({ selectedDay }),
+  suggestion: null,
+  setSuggestion: (suggestion) => set({ suggestion }),
   resetAfterAdd: (accountId) =>
     set({
       amountText: '',
@@ -32,5 +38,6 @@ export const useLedgerStore = create<LedgerState>()((set) => ({
       label: null,
       installments: null,
       repeat: null,
+      suggestion: null,
     }),
 }));

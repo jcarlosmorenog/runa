@@ -366,6 +366,15 @@ export const en = {
     paymentNumber: 'payment {{number}}',
     shareOf: '{{percent}} of {{type}}',
   },
+  ai: {
+    section: 'Smart features',
+    tag: 'Suggested · {{percent}} %',
+    suggestionA11y:
+      'Suggested category {{name}}, {{percent}} percent sure, from your history. Double tap to use it.',
+    toggle: 'Category suggestions',
+    caption:
+      'Runa suggests a category from your own history. It never saves anything by itself, and nothing leaves this iPhone.',
+  },
   signIn: {
     invite: 'Invite-only access',
     title: 'Sign in',

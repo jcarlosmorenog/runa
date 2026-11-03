@@ -84,6 +84,7 @@ export function useQuickAdd() {
         description: draft.description,
         day,
         installments: months ?? undefined,
+        suggestion: draft.suggestion,
       });
       draft.resetAfterAdd(account.id);
       feedback.saved(savedMessage, saved.id);

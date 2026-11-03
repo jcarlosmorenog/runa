@@ -32,6 +32,8 @@ export type Settings = {
   restorePending: boolean;
   /** Flow 9 B · Profile name (this device for now). */
   profileName: string;
+  /** AI harness guardrail: category suggestions on (default) or off. */
+  aiSuggestions: boolean;
 };
 
 export type ThemePreference = 'system' | 'light' | 'dark';

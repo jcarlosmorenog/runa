@@ -276,3 +276,37 @@ test('Flow 4 E: Delete on a scheduled series row offers Skip this one · Delete 
   expect(await services.ledger.dayEntries(localDate('2026-10-05')).get()).toEqual([]);
   sheet.mockRestore();
 });
+
+test('AI harness: a typed description suggests its past category; tapping it fills Category', async () => {
+  const user = userEvent.setup();
+  const services = await createTestServices();
+  const today = services.calendar.today();
+  await services.recordEntry({
+    kind: 'expense',
+    accountId: ACCOUNTS.bbva,
+    categoryId: CATEGORIES.food,
+    amount: mxn(250),
+    day: today,
+    description: 'Tacos El Güero',
+  });
+  await renderLedger(services);
+  await user.type(screen.getByLabelText('Amount'), '90');
+  await user.type(screen.getByPlaceholderText('Description (optional)'), 'tacos el guero');
+  const chip = await screen.findByTestId('category-suggestion');
+  expect(chip).toHaveAccessibleName(
+    'Suggested category Food, 100 percent sure, from your history. Double tap to use it.',
+  );
+  await user.press(chip);
+  expect(screen.getByRole('button', { name: 'Category, Food' })).toBeOnTheScreen();
+  expect(screen.queryByTestId('category-suggestion')).toBeNull();
+  await user.press(screen.getByRole('button', { name: 'Add expense' }));
+  await screen.findByText('2 entries');
+  const [latest] = await services.ledger.dayEntries(today).get();
+  expect((await services.ledger.transaction(latest!.id).get())?.transaction.categorization).toEqual(
+    {
+      source: 'rule',
+      confidence: 1,
+      modelVersion: 'rules-1',
+    },
+  );
+});

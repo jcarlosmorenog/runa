@@ -77,6 +77,15 @@ export function toTransaction(row: TransactionRow, postingRows: PostingRow[]): T
         : null,
     // Only investment entries carry it (the field is optional on Transaction).
     ...(row.investment ? { investment: JSON.parse(row.investment) as InvestmentDetail } : {}),
+    ...(row.categorySource
+      ? {
+          categorization: {
+            source: row.categorySource,
+            confidence: row.categoryConfidence,
+            modelVersion: row.categoryModelVersion,
+          },
+        }
+      : {}),
   };
 }
 
@@ -256,6 +265,7 @@ export class SqliteTransactionRepository implements TransactionReader, Transacti
       seq: _seq,
       installments,
       investment,
+      categorization,
       ...fields
     } = transaction;
 
@@ -280,6 +290,9 @@ export class SqliteTransactionRepository implements TransactionReader, Transacti
         installmentMonths: installments?.months ?? null,
         installmentFirstStatement: installments?.firstStatement ?? null,
         investment: investment ? JSON.stringify(investment) : null,
+        categorySource: categorization?.source ?? null,
+        categoryConfidence: categorization?.confidence ?? null,
+        categoryModelVersion: categorization?.modelVersion ?? null,
       };
       tx.insert(transactions)
         .values({ id, ...values, createdAt: now, updatedAt: now })

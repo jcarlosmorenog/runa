@@ -19,6 +19,7 @@ import {
   useTheme,
 } from '@/ui';
 
+import { useCategorySuggestion } from '../hooks/use-category-suggestion';
 import { useLedgerDay } from '../hooks/use-ledger-day';
 import { useQuickAdd } from '../hooks/use-quick-add';
 import { useSeriesAdd } from '../hooks/use-series-add';
@@ -72,6 +73,7 @@ export function QuickAddCard() {
         maxLength={DESCRIPTION_MAX}
         testID="description"
       />
+      {!isTransfer && <SuggestionChip />}
       {/* Repeat and MSI don't mix (Flow 4 D). */}
       {!isTransfer && entry.msi?.months ? (
         <Chip
@@ -156,6 +158,25 @@ function EntryFields({ focusKey }: { focusKey: number }) {
         />
       )}
     </>
+  );
+}
+
+/** AI harness: the suggested category with where it came from and how sure; tap = use it. */
+function SuggestionChip() {
+  const { t } = useT();
+  const { visible, suggestion, category, apply } = useCategorySuggestion();
+  if (!visible || !suggestion || !category) return null;
+  const percent = Math.round(suggestion.confidence * 100);
+  return (
+    <Chip
+      label={category.name}
+      tile={{ icon: category.icon, color: category.color }}
+      tag={t('ai.tag', { percent })}
+      accessibilityLabel={t('ai.suggestionA11y', { name: category.name, percent })}
+      opensChoice={false}
+      onPress={apply}
+      testID="category-suggestion"
+    />
   );
 }
 

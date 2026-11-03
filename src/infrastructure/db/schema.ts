@@ -4,6 +4,7 @@ import {
   index,
   integer,
   primaryKey,
+  real,
   sqliteTable,
   text,
   uniqueIndex,
@@ -188,6 +189,10 @@ export const transactions = sqliteTable(
     installmentFirstStatement: text('installment_first_statement'),
     /** Investments (Flow 5 F): trades and price updates as JSON; holdings are folded from them. */
     investment: text('investment'),
+    /** AI harness: who chose the category (user · rule · model), how sure, which rules / model. */
+    categorySource: text('category_source', { enum: ['user', 'rule', 'model'] }),
+    categoryConfidence: real('category_confidence'),
+    categoryModelVersion: text('category_model_version'),
     ...synced,
   },
   (t) => [
@@ -257,6 +262,25 @@ export const changeLog = sqliteTable(
   },
   (t) => [index('change_log_unsynced_idx').on(t.syncedAt)],
 );
+
+/**
+ * AI harness · correction log: a suggested category the user changed (the training labels).
+ * This iPhone only for now (not in the change log).
+ */
+export const categoryCorrections = sqliteTable('category_corrections', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  transactionId: text('transaction_id').notNull(),
+  kind: text('kind', { enum: ['expense', 'income'] }).notNull(),
+  description: text('description').notNull(),
+  amountMinor: integer('amount_minor').notNull(),
+  currency: text('currency').notNull(),
+  accountId: text('account_id').notNull(),
+  suggestedCategoryId: text('suggested_category_id').notNull(),
+  suggestedConfidence: real('suggested_confidence').notNull(),
+  modelVersion: text('model_version').notNull(),
+  finalCategoryId: text('final_category_id').notNull(),
+  createdAt: integer('created_at').notNull(),
+});
 
 /** Device settings as JSON values (base currency, setup progress). Not in the change log. */
 export const appSettings = sqliteTable('app_settings', {

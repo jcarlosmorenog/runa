@@ -28,6 +28,7 @@ export function SettingsScreen() {
   const { ledger, settings } = services;
   const baseCurrency = useObservable(settings.setting('baseCurrency')) ?? BASE_CURRENCY;
   const hideAmounts = !!useObservable(settings.setting('hideAmounts'));
+  const aiSuggestions = useObservable(settings.setting('aiSuggestions')) !== false;
   const reminders = useObservable(settings.setting('reminders')) ?? DEFAULT_REMINDERS;
   const theme = useObservable(settings.setting('theme')) ?? 'system';
   const permission = useNotificationPermission().status;
@@ -161,6 +162,22 @@ export function SettingsScreen() {
       </Surface>
       <Text style={[typography.subhead, styles.caption, { color: colors.textSecondary }]}>
         {t('security.hideCaption')}
+      </Text>
+
+      <SectionLabel>{t('ai.section')}</SectionLabel>
+      <Surface padded={false}>
+        <DetailRow icon="sparkles" tile="purple" label={t('ai.toggle')}>
+          <Switch
+            value={aiSuggestions}
+            onValueChange={(on) => void services.setAiSuggestions(on)}
+            trackColor={{ true: colors.accent }}
+            accessibilityLabel={t('ai.toggle')}
+            testID="settings-ai-suggestions"
+          />
+        </DetailRow>
+      </Surface>
+      <Text style={[typography.subhead, styles.caption, { color: colors.textSecondary }]}>
+        {t('ai.caption')}
       </Text>
 
       <SectionLabel>{t('sync.account')}</SectionLabel>

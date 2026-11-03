@@ -1,5 +1,14 @@
 export type { AccountReader, AccountWriter } from './account-repository';
 export type {
+  Advice,
+  Advisor,
+  CategoryCorrection,
+  CorrectionLog,
+  LabeledHistory,
+  PatternDetector,
+  TransactionCategorizer,
+} from './ai';
+export type {
   AuthUser,
   Clipboard,
   Connectivity,

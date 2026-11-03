@@ -121,6 +121,9 @@ create table public.transactions (
   installment_months integer,
   installment_first_statement text,
   investment text,
+  category_source text,
+  category_confidence double precision,
+  category_model_version text,
   created_at bigint not null,
   updated_at bigint not null,
   deleted_at bigint,
@@ -305,14 +308,16 @@ begin
           (data->'row') || jsonb_build_object('owner_id', me, 'server_seq', nextval('public.sync_seq')))).*
       on conflict (id) do update set (seq, kind, occurred_on, occurred_at, time_zone, status,
         description, label_category_id, fx_base, fx_quote, fx_rate, source, schedule_id,
-        installment_months, installment_first_statement, investment, created_at, updated_at,
-        deleted_at, server_seq) =
+        installment_months, installment_first_statement, investment, category_source,
+        category_confidence, category_model_version, created_at, updated_at, deleted_at,
+        server_seq) =
         (excluded.seq, excluded.kind, excluded.occurred_on, excluded.occurred_at,
          excluded.time_zone, excluded.status, excluded.description, excluded.label_category_id,
          excluded.fx_base, excluded.fx_quote, excluded.fx_rate, excluded.source,
          excluded.schedule_id, excluded.installment_months, excluded.installment_first_statement,
-         excluded.investment, excluded.created_at, excluded.updated_at, excluded.deleted_at,
-         excluded.server_seq)
+         excluded.investment, excluded.category_source, excluded.category_confidence,
+         excluded.category_model_version, excluded.created_at, excluded.updated_at,
+         excluded.deleted_at, excluded.server_seq)
         where transactions.owner_id = me;
       delete from public.postings where transaction_id = rec_id;
       insert into public.postings

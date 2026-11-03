@@ -8,6 +8,7 @@ import { SqliteFxRateRepository } from './repositories/sqlite-fx-rate-repository
 import { SqliteScheduleRepository } from './repositories/sqlite-schedule-repository';
 import { SqliteSettingsRepository } from './repositories/sqlite-settings-repository';
 import { SqliteTransactionRepository } from './repositories/sqlite-transaction-repository';
+import { SqliteAiStore } from './sqlite-ai-store';
 import { SqliteLedgerQueries } from './sqlite-ledger-queries';
 import { SqliteSyncStore } from './sqlite-sync-store';
 
@@ -33,5 +34,6 @@ export function createSqliteRepositories(
     transactions: new SqliteTransactionRepository(db, clock, ids, changes),
     ledger: new SqliteLedgerQueries(db, changes),
     sync: new SqliteSyncStore(db, clock, changes),
+    ai: new SqliteAiStore(db, clock),
   };
 }

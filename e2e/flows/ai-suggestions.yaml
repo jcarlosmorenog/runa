@@ -1,0 +1,52 @@
+appId: com.cmoreno-9930.runa
+name: AI harness v1 - category suggestions
+---
+# Notion page 4 (AI harness): after one Tacos expense in Food, typing "tacos" again suggests
+# Food with its source and confidence; tapping it fills Category. Settings can turn it off.
+- runFlow: ../subflows/launch.yaml
+- extendedWaitUntil:
+    visible:
+      id: home-mark
+    timeout: 60000
+- tapOn:
+    id: amount
+- inputText: '250'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- tapOn:
+    id: pick-category
+- tapOn:
+    id: category-Food
+- tapOn:
+    id: description
+- inputText: Tacos El Guero
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- tapOn:
+    id: add-entry
+- assertVisible: Expense added
+- tapOn:
+    id: amount
+- inputText: '90'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- tapOn:
+    id: description
+- inputText: tacos el guero
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- extendedWaitUntil:
+    visible:
+      id: category-suggestion
+    timeout: 5000
+- assertVisible: 'Suggested category Food, 100 percent sure.*'
+- takeScreenshot: ai-1-suggestion
+- waitForAnimationToEnd
+- tapOn:
+    id: category-suggestion
+- assertVisible: 'Category, Food'
+- assertNotVisible:
+    id: category-suggestion
+- takeScreenshot: ai-2-applied
+- tapOn:
+    id: tab-settings
+- scrollUntilVisible:
+    element:
+      id: settings-ai-suggestions
+- takeScreenshot: ai-3-settings

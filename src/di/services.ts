@@ -122,6 +122,14 @@ import {
   showAmounts,
 } from '@/application/security';
 import { finishSetup, leaveSetup, saveSetupProgress } from '@/application/setup';
+import {
+  type LedgerQueryApi,
+  createLedgerQueryApi,
+  evaluateRules,
+  exportGoldenSet,
+  setAiSuggestions,
+  suggestCategory,
+} from '@/application/ai';
 import { restoreData, saveProfileName, verifySignIn } from '@/application/sync/session';
 import {
   type SyncProgress,
@@ -130,12 +138,17 @@ import {
   syncNow,
 } from '@/application/sync/sync-now';
 import type { AccountDraft } from '@/domain/accounts';
+import type { CategorizationInput, LabeledEntry, Suggestion } from '@/domain/ai';
+import { RuleCategorizer } from '@/infrastructure/ai/rule-categorizer';
+import { RulePatternDetector } from '@/infrastructure/ai/rule-pattern-detector';
 import type { Category, SeedLanguage } from '@/domain/categories';
 import type { DatedRate } from '@/domain/finance';
 import type { Transaction } from '@/domain/ledger';
 import type { Money } from '@/domain/money';
 import type {
   AccountReader,
+  CorrectionLog,
+  LabeledHistory,
   SendCodeResult,
   VerifyCodeResult,
   Clipboard,
@@ -205,6 +218,14 @@ export type Services = {
   /** Flow 1 · 3 Restoring; `restored` = data came down (returning user). */
   restoreData(onProgress?: (progress: SyncProgress) => void): Promise<{ restored: boolean }>;
   saveProfileName(name: string | null): Promise<void>;
+  /** AI harness: category hints for a draft (none when AI is off). */
+  suggestCategory(input: CategorizationInput): Promise<Suggestion[]>;
+  setAiSuggestions(on: boolean): Promise<void>;
+  /** AI harness · Ledger Query API (read-only; v2 tools). */
+  readonly queryApi: LedgerQueryApi;
+  /** AI harness · eval: the labeled history and the v1 rules' accuracy / top-3 on it. */
+  exportGoldenSet(): Promise<{ entries: LabeledEntry[]; corrections: number }>;
+  evaluateRules(): Promise<{ total: number; accuracy: number; top3: number; covered: number }>;
   /** A client-generated UUIDv7, for drafts that must keep their id until saved (setup accounts). */
   newId(): string;
   createAccount(draft: AccountDraft): Promise<void>;
@@ -334,6 +355,7 @@ export type Backend = {
 
 export type Repositories = {
   sync: SyncOutbox & SyncInbox & LocalDataEraser;
+  ai: LabeledHistory & CorrectionLog;
   rates: FxRateReader & FxRateWriter;
   schedules: ScheduleReader & ScheduleWriter;
   settings: SettingsReader & SettingsWriter;
@@ -369,6 +391,10 @@ export function bindServices(
   },
 ): Services {
   const security = { settings: repos.settings, deviceAuth };
+  // AI harness v1: rules over this iPhone's own history (v2 swaps in on-device models).
+  const categorizer = new RuleCategorizer(repos.ai);
+  const patterns = new RulePatternDetector(repos.ai);
+  const golden = { history: repos.ai, corrections: repos.ai };
   const sync = backend && {
     outbox: repos.sync,
     inbox: repos.sync,
@@ -406,6 +432,11 @@ export function bindServices(
         ? restoreData({ ...sync, accounts: repos.accounts, calendar }, onProgress)
         : { restored: false },
     saveProfileName: (name) => saveProfileName(repos, name),
+    suggestCategory: (input) => suggestCategory({ ...repos, categorizer }, input),
+    setAiSuggestions: (on) => setAiSuggestions(repos, on),
+    queryApi: createLedgerQueryApi({ ledger: repos.ledger, patterns, calendar }),
+    exportGoldenSet: () => exportGoldenSet(golden),
+    evaluateRules: () => evaluateRules(golden),
     newId: () => ids.next(),
     createAccount: (draft) => createAccount({ ...repos, calendar }, draft),
     createLoan: (draft) => createLoan({ ...repos, ids, calendar }, draft),
@@ -454,7 +485,7 @@ export function bindServices(
     finishSetup: (progress, language) =>
       finishSetup({ ...repos, ids, calendar }, progress, language),
     leaveSetup: () => leaveSetup({ ...repos, calendar }),
-    recordEntry: (input) => recordEntry({ ...repos, ids, calendar }, input),
+    recordEntry: (input) => recordEntry({ ...repos, ids, calendar, corrections: repos.ai }, input),
     recordTransfer: (input) => recordTransfer({ ...repos, ids, calendar }, input),
     recordSeries: (input) => recordSeries({ ...repos, ids, calendar }, input),
     extendSeries: () => extendSeries({ ...repos, ids, calendar }),
@@ -470,7 +501,8 @@ export function bindServices(
     editThisAndFuture: (input) => editThisAndFuture({ ...repos, ids, calendar }, input),
     updateSeries: (input) => updateSeries({ ...repos, ids, calendar }, input),
     restoreSeries: (undo) => restoreSeries(repos, undo),
-    updateTransaction: (input) => updateTransaction({ ...repos, calendar }, input),
+    updateTransaction: (input) =>
+      updateTransaction({ ...repos, calendar, corrections: repos.ai }, input),
     duplicateTransaction: (id) => duplicateTransaction({ ...repos, ids, calendar }, id),
     createCategory: (input) => createCategory({ ...repos, ids }, input),
     updateCategory: (id, input) => updateCategory({ ...repos, ids }, id, input),

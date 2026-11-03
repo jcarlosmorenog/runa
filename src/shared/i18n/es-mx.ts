@@ -370,6 +370,15 @@ export const esMX: Translations = {
     paymentNumber: 'pago {{number}}',
     shareOf: '{{percent}} de {{type}}',
   },
+  ai: {
+    section: 'Funciones inteligentes',
+    tag: 'Sugerida · {{percent}} %',
+    suggestionA11y:
+      'Categoría sugerida {{name}}, {{percent}} por ciento de certeza, según tu historial. Toca dos veces para usarla.',
+    toggle: 'Sugerencias de categoría',
+    caption:
+      'Runa sugiere una categoría según tu propio historial. Nunca guarda nada por sí sola y nada sale de este iPhone.',
+  },
   signIn: {
     invite: 'Acceso solo por invitación',
     title: 'Inicia sesión',
