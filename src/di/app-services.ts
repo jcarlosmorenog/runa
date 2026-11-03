@@ -1,6 +1,7 @@
 import { getRandomBytes } from 'expo-crypto';
 
 import { adoptExistingData, leaveSetup } from '@/application/setup';
+import { ensureInstallId } from '@/application/sync/session';
 import { createSqliteRepositories } from '@/infrastructure/db';
 import { openDatabase } from '@/infrastructure/db/open-database';
 import { DeviceCalendar, SystemClock } from '@/infrastructure/device/device-calendar';
@@ -25,11 +26,11 @@ import { type Backend, type Services, bindServices } from './services';
  * EXPO_PUBLIC_RUNA_BACKEND=demo runs an in-memory server (code 123456) to try sign-in and sync;
  * otherwise Runa stays on this iPhone (no sign-in, no sync).
  */
-function createBackend(): Backend {
+function createBackend(installId: () => Promise<string>): Backend {
   const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
   const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   if (url && key) {
-    const client = createSupabaseClient(url, key);
+    const client = createSupabaseClient(url, key, installId());
     return {
       kind: 'supabase',
       transport: new SupabaseSyncTransport(client),
@@ -56,7 +57,7 @@ export function createAppServices(): Services {
     deviceAuth: new LocalAuthentication(),
     files: new ShareSheetExporter(),
     notifier: new LocalNotifications(),
-    backend: createBackend(),
+    backend: createBackend(() => ensureInstallId({ settings: repos.settings, ids })),
     connectivity: new NetInfoConnectivity(),
     clipboard: new SystemClipboard(),
   });

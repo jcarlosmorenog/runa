@@ -2,6 +2,7 @@ import { leaveSetup } from '@/application/setup';
 import type {
   AccountReader,
   EmailAuth,
+  IdGenerator,
   LocalCalendar,
   SettingsReader,
   SettingsWriter,
@@ -45,6 +46,18 @@ export async function restoreData(
   if (restored) await leaveSetup(deps);
   await deps.settings.saveSetting('restorePending', null);
   return { restored };
+}
+
+/** This install's id, made on the first launch (see `Settings.installId`). */
+export async function ensureInstallId(deps: {
+  settings: SettingsReader & SettingsWriter;
+  ids: IdGenerator;
+}): Promise<string> {
+  const existing = await deps.settings.getSetting('installId');
+  if (existing) return existing;
+  const id = deps.ids.next();
+  await deps.settings.saveSetting('installId', id);
+  return id;
 }
 
 /** Flow 9 B · Profile name; null clears it. */

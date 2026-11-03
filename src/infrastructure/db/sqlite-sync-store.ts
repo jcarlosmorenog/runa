@@ -1,4 +1,4 @@
-import { and, eq, getTableColumns, inArray, isNull, sql } from 'drizzle-orm';
+import { and, eq, getTableColumns, inArray, isNull, ne, sql } from 'drizzle-orm';
 import type { SQLiteTable } from 'drizzle-orm/sqlite-core';
 
 import type {
@@ -190,10 +190,11 @@ export class SqliteSyncStore implements SyncOutbox, SyncInbox, LocalDataEraser {
         categories,
         fxRates,
         changeLog,
-        appSettings,
       ]) {
         tx.delete(table).run();
       }
+      // The install id stays: the next sign-in's session is stored under it.
+      tx.delete(appSettings).where(ne(appSettings.key, 'installId')).run();
     });
     this.changes.notify();
   }

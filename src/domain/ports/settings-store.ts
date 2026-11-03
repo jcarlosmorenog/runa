@@ -36,6 +36,11 @@ export type Settings = {
   aiSuggestions: boolean;
   /** Flow 8 E: Insights in the base currency (default) or Original; remembered. */
   insightsCurrency: 'base' | 'original';
+  /**
+   * This install of Runa. The Keychain outlives deleting the app, so the session is stored under
+   * this id: a reinstall gets a new one and signs in again (Flow 1 · Restoring). Kept on sign out.
+   */
+  installId: string;
 };
 
 export type ThemePreference = 'system' | 'light' | 'dark';
