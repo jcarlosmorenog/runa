@@ -2,6 +2,7 @@ import type { CurrencyCode } from '../money';
 import type { ReminderSettings } from '../reminders';
 import type { AppLock } from '../security';
 import type { SetupProgress } from '../setup';
+import type { SyncRejection } from '../sync';
 import type { Query } from './ledger-queries';
 
 /** Settings kept on this device (synced with Flow 9). */
@@ -19,6 +20,12 @@ export type Settings = {
   reminders: ReminderSettings;
   /** Flow 9 G: System · Light · Dark, applied at once; this device only. */
   theme: ThemePreference;
+  /** Flow 9 H: where the last pull stopped; this device only. */
+  syncCursor: string;
+  /** Flow 9 H: when sync last finished without an error (epoch ms). */
+  lastSyncedAt: number;
+  /** Flow 9 H: changes the server refused; they stay here until retried or discarded. */
+  syncRejected: readonly SyncRejection[];
 };
 
 export type ThemePreference = 'system' | 'light' | 'dark';

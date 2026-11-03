@@ -118,6 +118,8 @@ export interface LedgerQueries {
     month: LocalDate,
     today: LocalDate,
   ): Query<CategoryInsightView | null>;
+  /** Entries with changes not synced yet, newest first (Flow 9 H · Waiting changes). */
+  unsyncedEntries(): Query<DayEntry[]>;
   /** Posted day-list entries from `from` to `to`, newest first (Flow 8 drill-downs). */
   periodEntries(from: LocalDate, to: LocalDate): Query<DayEntry[]>;
 }

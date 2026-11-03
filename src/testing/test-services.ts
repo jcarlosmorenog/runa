@@ -1,5 +1,6 @@
-import { type Services, bindServices } from '@/di';
+import { type Backend, type Services, bindServices } from '@/di';
 import { createSqliteRepositories } from '@/infrastructure/db';
+import { StaticConnectivity } from '@/infrastructure/device/static-connectivity';
 import { fxRates } from '@/infrastructure/db/schema';
 
 import { FakeCalendar } from './fakes/fake-calendar';
@@ -62,6 +63,9 @@ type Options = {
   files?: FakeFileExporter;
   /** Local reminders: permission granted unless the test says otherwise. */
   notifier?: FakeNotifier;
+  /** A server to sync with (an InMemorySyncServer + DemoEmailAuth); none by default. */
+  backend?: Backend;
+  connectivity?: StaticConnectivity;
 };
 
 /**
@@ -75,12 +79,24 @@ export async function createTestServices({
   deviceAuth = new FakeDeviceAuth(),
   files = new FakeFileExporter(),
   notifier = new FakeNotifier(),
+  backend = null,
+  connectivity = new StaticConnectivity(),
 }: Options = {}): Promise<Services> {
   const ids = new SequentialIds('id');
   const clock = new FakeClock();
   const db = createTestDatabase();
   const repos = createSqliteRepositories(db, { clock, ids });
-  if (fresh) return bindServices(repos, { ids, calendar, clock, deviceAuth, files, notifier });
+  if (fresh)
+    return bindServices(repos, {
+      ids,
+      calendar,
+      clock,
+      deviceAuth,
+      files,
+      notifier,
+      backend,
+      connectivity,
+    });
   const card = anAccount({ id: TEST_CARD, name: 'BBVA Oro', type: 'credit_card', sortOrder: 3 });
   for (const account of [...SCENARIO_ACCOUNTS, card]) await repos.accounts.saveAccount(account);
   for (const category of [...SCENARIO_CATEGORIES, INTEREST_EARNED, ...MOVEMENT_LABELS]) {
@@ -90,5 +106,14 @@ export async function createTestServices({
     db.insert(fxRates)
       .values({ ...rate, source: 'banxico', updatedAt: 0 })
       .run();
-  return bindServices(repos, { ids, calendar, clock, deviceAuth, files, notifier });
+  return bindServices(repos, {
+    ids,
+    calendar,
+    clock,
+    deviceAuth,
+    files,
+    notifier,
+    backend,
+    connectivity,
+  });
 }

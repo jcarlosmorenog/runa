@@ -122,6 +122,12 @@ import {
   showAmounts,
 } from '@/application/security';
 import { finishSetup, leaveSetup, saveSetupProgress } from '@/application/setup';
+import {
+  type SyncProgress,
+  type SyncSummary,
+  discardRejected,
+  syncNow,
+} from '@/application/sync/sync-now';
 import type { AccountDraft } from '@/domain/accounts';
 import type { Category, SeedLanguage } from '@/domain/categories';
 import type { DatedRate } from '@/domain/finance';
@@ -129,6 +135,12 @@ import type { Transaction } from '@/domain/ledger';
 import type { Money } from '@/domain/money';
 import type {
   AccountReader,
+  Connectivity,
+  EmailAuth,
+  LocalDataEraser,
+  SyncInbox,
+  SyncOutbox,
+  SyncTransport,
   AccountWriter,
   CategoryReader,
   CategoryWriter,
@@ -154,6 +166,7 @@ import type {
 import type { ReminderSettings } from '@/domain/reminders';
 import type { RequireAfter } from '@/domain/security';
 import type { SetupProgress } from '@/domain/setup';
+import type { SyncRejection } from '@/domain/sync';
 import type { LocalDate } from '@/domain/time';
 
 /** What features may use: ports and bound use cases, never adapters (Build plan §3, D). */
@@ -167,6 +180,19 @@ export type Services = {
   readonly deviceAuth: DeviceAuth;
   /** Local reminders: permission and taps (Flow 9 F). */
   readonly notifier: Notifier;
+  /** Which server this build syncs with; 'none' = this iPhone only (no sign-in, no sync). */
+  readonly backend: BackendKind;
+  /** Email code sign-in (Flow 1); null without a backend. */
+  readonly auth: EmailAuth | null;
+  readonly connectivity: Connectivity;
+  /** Aggregates waiting to sync, live (sync chip, Sync & backup). */
+  readonly sync: Pick<SyncOutbox, 'pendingCount'>;
+  /** Architecture · Sync: push then pull. Throws a SyncError; null without a backend. */
+  syncNow(onProgress?: (progress: SyncProgress) => void): Promise<SyncSummary | null>;
+  /** Flow 9 H · Discard change. */
+  discardRejected(rejection: Pick<SyncRejection, 'entity' | 'id'>): Promise<void>;
+  /** Flow 9 K: clears this iPhone and signs out (server data stays). */
+  signOut(): Promise<void>;
   /** A client-generated UUIDv7, for drafts that must keep their id until saved (setup accounts). */
   newId(): string;
   createAccount(draft: AccountDraft): Promise<void>;
@@ -285,7 +311,17 @@ export type Services = {
   restoreEntry(id: string): Promise<void>;
 };
 
+export type BackendKind = 'none' | 'demo' | 'supabase';
+
+/** A server to sync with and its sign-in; null = this iPhone only. */
+export type Backend = {
+  readonly kind: Exclude<BackendKind, 'none'>;
+  readonly transport: SyncTransport;
+  readonly auth: EmailAuth;
+} | null;
+
 export type Repositories = {
+  sync: SyncOutbox & SyncInbox & LocalDataEraser;
   rates: FxRateReader & FxRateWriter;
   schedules: ScheduleReader & ScheduleWriter;
   settings: SettingsReader & SettingsWriter;
@@ -305,6 +341,8 @@ export function bindServices(
     deviceAuth,
     files,
     notifier,
+    backend = null,
+    connectivity,
   }: {
     ids: IdGenerator;
     calendar: LocalCalendar;
@@ -312,9 +350,18 @@ export function bindServices(
     deviceAuth: DeviceAuth;
     files: FileExporter;
     notifier: Notifier;
+    backend?: Backend;
+    connectivity: Connectivity;
   },
 ): Services {
   const security = { settings: repos.settings, deviceAuth };
+  const sync = backend && {
+    outbox: repos.sync,
+    inbox: repos.sync,
+    transport: backend.transport,
+    settings: repos.settings,
+    clock,
+  };
   return {
     ledger: repos.ledger,
     accounts: repos.accounts,
@@ -323,6 +370,16 @@ export function bindServices(
     calendar,
     deviceAuth,
     notifier,
+    backend: backend?.kind ?? 'none',
+    auth: backend?.auth ?? null,
+    connectivity,
+    sync: repos.sync,
+    syncNow: async (onProgress) => (sync ? syncNow(sync, onProgress) : null),
+    discardRejected: (rejection) => discardRejected({ ...repos, outbox: repos.sync }, rejection),
+    signOut: async () => {
+      await repos.sync.eraseAll();
+      await backend?.auth.signOut();
+    },
     newId: () => ids.next(),
     createAccount: (draft) => createAccount({ ...repos, calendar }, draft),
     createLoan: (draft) => createLoan({ ...repos, ids, calendar }, draft),

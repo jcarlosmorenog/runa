@@ -75,7 +75,15 @@ import { toCategory } from './repositories/sqlite-category-repository';
 import { toTransaction } from './repositories/sqlite-transaction-repository';
 import { toSchedule } from './repositories/sqlite-schedule-repository';
 import { toDatedRate } from './repositories/sqlite-fx-rate-repository';
-import { accounts, categories, fxRates, postings, schedules, transactions } from './schema';
+import {
+  accounts,
+  categories,
+  changeLog,
+  fxRates,
+  postings,
+  schedules,
+  transactions,
+} from './schema';
 
 /** Statuses that count toward balances (Data model · Invariants 5). */
 const COUNTED = ['cleared', 'pending'] as const;
@@ -1002,6 +1010,25 @@ export class SqliteLedgerQueries implements LedgerQueries {
         months: months.map((m, i) => ({ month: m, total: totals[i]! })),
         subcategories: subcategoryShares(legs, periods.current, categoryId, categoryInfo, rates),
       };
+    });
+  }
+
+  unsyncedEntries(): Query<DayEntry[]> {
+    return this.live('unsynced', () => {
+      const ids = this.db
+        .selectDistinct({ id: changeLog.entityId })
+        .from(changeLog)
+        .where(and(eq(changeLog.entity, 'transaction'), isNull(changeLog.syncedAt)))
+        .all()
+        .map((row) => row.id);
+      if (ids.length === 0) return [];
+      const rows = this.db
+        .select()
+        .from(transactions)
+        .where(and(inArray(transactions.id, ids), isNull(transactions.deletedAt)))
+        .orderBy(desc(transactions.occurredAt), desc(transactions.seq))
+        .all();
+      return this.toEntries(rows);
     });
   }
 

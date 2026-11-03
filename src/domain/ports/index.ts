@@ -1,4 +1,5 @@
 export type { AccountReader, AccountWriter } from './account-repository';
+export type { AuthUser, Connectivity, EmailAuth, SendCodeResult, VerifyCodeResult } from './auth';
 export type { CategoryReader, CategoryWriter } from './category-repository';
 export type { Clock } from './clock';
 export type { DeviceAuth, DeviceAuthKind, DeviceAuthResult } from './device-auth';
@@ -35,4 +36,5 @@ export type {
   SettingsWriter,
   ThemePreference,
 } from './settings-store';
+export type { LocalDataEraser, OutboxBatch, SyncInbox, SyncOutbox, SyncTransport } from './sync';
 export type { CategoryMoves, TransactionReader, TransactionWriter } from './transaction-repository';

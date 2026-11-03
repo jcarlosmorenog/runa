@@ -9,6 +9,7 @@ import { SqliteScheduleRepository } from './repositories/sqlite-schedule-reposit
 import { SqliteSettingsRepository } from './repositories/sqlite-settings-repository';
 import { SqliteTransactionRepository } from './repositories/sqlite-transaction-repository';
 import { SqliteLedgerQueries } from './sqlite-ledger-queries';
+import { SqliteSyncStore } from './sqlite-sync-store';
 
 export { ChangeFeed } from './change-feed';
 export type { RunaDatabase } from './database';
@@ -31,5 +32,6 @@ export function createSqliteRepositories(
     settings: new SqliteSettingsRepository(db, clock, changes),
     transactions: new SqliteTransactionRepository(db, clock, ids, changes),
     ledger: new SqliteLedgerQueries(db, changes),
+    sync: new SqliteSyncStore(db, clock, changes),
   };
 }
