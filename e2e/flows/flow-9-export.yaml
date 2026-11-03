@@ -1,7 +1,7 @@
 appId: com.cmoreno-9930.runa
 name: Flow 9 I - Export
 ---
-# Notion Flow 9 I: Settings → Data → Export. CSV all time previews the file (sample data has
+# Notion Flow 9 I: Settings → Sync & backup → Export. CSV all time previews the file (sample data has
 # entries); JSON shows everything and Custom becomes CSV only. Export itself asks Face ID and
 # opens the share sheet (checked by hand: Maestro can't answer the system prompt).
 - runFlow: ../subflows/launch.yaml
@@ -13,9 +13,11 @@ name: Flow 9 I - Export
     id: tab-settings
 - scrollUntilVisible:
     element:
-      id: settings-export
+      id: settings-sync
 - tapOn:
-    id: settings-export
+    id: settings-sync
+- tapOn:
+    id: sync-export
 - assertVisible: 'runa-.*\.csv'
 - assertVisible: '0 entries · 0 accounts'
 - takeScreenshot: export-1-csv

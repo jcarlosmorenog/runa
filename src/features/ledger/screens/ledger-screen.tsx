@@ -6,6 +6,7 @@ import { DateNavigator } from '../components/date-navigator';
 import { DayList } from '../components/day-list';
 import { NetBalanceCard } from '../components/net-balance-card';
 import { QuickAddCard } from '../components/quick-add-card';
+import { SessionBanner } from '../components/session-banner';
 import { ToConfirmBanner } from '../components/to-confirm-banner';
 
 /** Flow 2 A: the home tab. Everything reads live from the local database, so no spinners. */
@@ -23,6 +24,7 @@ export function LedgerScreen() {
       >
         <DateNavigator />
         <HiddenAmountsBanner />
+        <SessionBanner />
         <NetBalanceCard />
         <QuickAddCard />
         <ToConfirmBanner />

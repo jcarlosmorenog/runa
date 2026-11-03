@@ -13,3 +13,4 @@ export { ReviewSheet } from './screens/review-sheet';
 export { SeriesSheet } from './screens/series-sheet';
 export { StatementEntries } from './components/statement-entries';
 export { UncategorizedScreen } from './screens/uncategorized-screen';
+export { UnsyncedEntries } from './components/unsynced-entries';

@@ -26,6 +26,8 @@ type DetailRowProps = {
   onPress?: () => void;
   /** Error under the row: icon + text, never color alone (Flow 2 D). */
   error?: string;
+  /** Red label and value: Sign out, a sync problem (Flow 9 A). */
+  danger?: boolean;
   testID?: string;
 };
 
@@ -39,9 +41,11 @@ export function DetailRow({
   leading,
   onPress,
   error,
+  danger = false,
   testID,
 }: DetailRowProps) {
   const { colors } = useTheme();
+  const red = !!error || danger;
   const content = (
     <>
       <View
@@ -55,10 +59,10 @@ export function DetailRow({
         <Icon
           name={icon}
           size={17}
-          color={error ? colors.expense : tile ? colors.onColor : colors.textSecondary}
+          color={red && !tile ? colors.expense : tile ? colors.onColor : colors.textSecondary}
         />
       </View>
-      <Text style={[styles.label, { color: error ? colors.expense : colors.textSecondary }]}>
+      <Text style={[styles.label, { color: red ? colors.expense : colors.textSecondary }]}>
         {label}
       </Text>
       <View style={styles.value}>
@@ -66,7 +70,7 @@ export function DetailRow({
         {value !== undefined && (
           <Text
             numberOfLines={1}
-            style={[styles.valueText, { color: error ? colors.expense : colors.textPrimary }]}
+            style={[styles.valueText, { color: red ? colors.expense : colors.textPrimary }]}
           >
             {value}
           </Text>

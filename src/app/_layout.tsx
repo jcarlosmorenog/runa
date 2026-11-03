@@ -4,10 +4,18 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { createAppServices } from '@/di/app-services';
 import { ServicesProvider } from '@/di';
-import { AppLockGate, HideAmountsSync, RemindersSync, ThemeSync } from '@/features/settings';
+import {
+  AppLockGate,
+  HideAmountsSync,
+  RemindersSync,
+  SyncAgent,
+  ThemeSync,
+} from '@/features/settings';
 import { useT } from '@/shared/i18n';
 import { useObservable } from '@/shared/use-observable';
 import { HeaderButton, KeyboardDoneBar, ToastProvider, useTheme } from '@/ui';
+
+const SIGNED_OUT = { get: async () => null, observe: () => () => {} };
 
 export default function RootLayout() {
   const [services] = useState(createAppServices);
@@ -16,6 +24,12 @@ export default function RootLayout() {
   // undefined while loading; null until Flow 1 setup ends on this device.
   const setupCompletedAt = useObservable(services.settings.setting('setupCompletedAt'));
   const ready = setupCompletedAt != null;
+  // Flow 1: with a backend, a signed-out iPhone with nothing set up signs in first (then
+  // Restoring). A session that ends later keeps the data: Flow 9 L signs in again from inside.
+  const user = useObservable(services.auth?.user() ?? SIGNED_OUT);
+  const restorePending = useObservable(services.settings.setting('restorePending'));
+  const needsSignIn = services.backend !== 'none' && !ready && (user === null || !!restorePending);
+  const loaded = setupCompletedAt !== undefined && user !== undefined;
   const sheet = {
     presentation: 'formSheet',
     sheetAllowedDetents: [0.6, 1] as number[],
@@ -31,9 +45,14 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ServicesProvider services={services}>
         <ToastProvider>
-          {setupCompletedAt !== undefined && (
+          {loaded && (
             <Stack screenOptions={{ headerShown: false }}>
-              <Stack.Protected guard={!ready}>
+              <Stack.Protected guard={needsSignIn}>
+                <Stack.Screen name="sign-in/index" />
+                <Stack.Screen name="sign-in/verify" />
+                <Stack.Screen name="sign-in/restoring" options={{ gestureEnabled: false }} />
+              </Stack.Protected>
+              <Stack.Protected guard={!ready && !needsSignIn}>
                 <Stack.Screen name="setup/index" />
                 <Stack.Screen
                   name="setup/account"
@@ -45,6 +64,36 @@ export default function RootLayout() {
               </Stack.Protected>
               <Stack.Protected guard={ready}>
                 <Stack.Screen name="(tabs)" />
+                <Stack.Screen
+                  name="reauth/index"
+                  options={{
+                    presentation: 'modal',
+                    contentStyle: { backgroundColor: colors.screenBg },
+                  }}
+                />
+                <Stack.Screen
+                  name="reauth/verify"
+                  options={{ contentStyle: { backgroundColor: colors.screenBg } }}
+                />
+                <Stack.Screen
+                  name="sync-status"
+                  options={{
+                    ...sheet,
+                    title: t('sync.statusTitle'),
+                    headerStyle: { backgroundColor: colors.surface },
+                    sheetAllowedDetents: [0.5, 1],
+                    contentStyle: { backgroundColor: colors.surface },
+                  }}
+                />
+                <Stack.Screen
+                  name="sign-out"
+                  options={{
+                    ...sheet,
+                    headerShown: false,
+                    sheetAllowedDetents: [0.5, 1],
+                    contentStyle: { backgroundColor: colors.surface },
+                  }}
+                />
                 <Stack.Screen
                   name="entry/[id]"
                   options={{
@@ -279,6 +328,7 @@ export default function RootLayout() {
           <HideAmountsSync />
           <ThemeSync />
           {ready && <RemindersSync />}
+          {ready && <SyncAgent />}
         </ToastProvider>
       </ServicesProvider>
     </GestureHandlerRootView>

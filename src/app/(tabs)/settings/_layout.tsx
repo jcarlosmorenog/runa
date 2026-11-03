@@ -28,6 +28,8 @@ export default function SettingsLayout() {
       <Stack.Screen name="notifications" options={{ title: t('notifications.title') }} />
       <Stack.Screen name="theme" options={{ title: t('settings.theme') }} />
       <Stack.Screen name="uncategorized" options={{ title: t('categories.uncategorized') }} />
+      <Stack.Screen name="sync" options={{ title: t('sync.title') }} />
+      <Stack.Screen name="profile" options={{ title: t('sync.profile') }} />
     </Stack>
   );
 }

@@ -7,10 +7,11 @@ import { useT } from '@/shared/i18n';
 import { spacing, typography, useTheme } from '../tokens';
 import { Icon } from '../primitives/icon';
 import { BrandMark } from './brand-mark';
+import { SyncChip } from './sync-chip';
 
 /**
  * ᚠ mark + Runa wordmark on the tab screens (Ledger, Accounts). Long press = Hide amounts quick
- * toggle (Flow 9 design decision). The sync chip joins with sync (M3).
+ * toggle (Flow 9 design decision). The sync chip sits on the right once sync is on.
  */
 export function AppHeader() {
   const { colors } = useTheme();
@@ -56,12 +57,16 @@ export function AppHeader() {
         </View>
         <Text style={[typography.title, { color: colors.textPrimary }]}>Runa</Text>
       </Pressable>
+      <SyncChip />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     paddingHorizontal: 20,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
@@ -78,6 +83,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
   },
   brand: {
+    flexShrink: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,

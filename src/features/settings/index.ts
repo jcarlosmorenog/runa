@@ -1,11 +1,16 @@
 export { AppLockGate } from './components/app-lock-gate';
 export { HideAmountsSync } from './components/hide-amounts-sync';
 export { RemindersSync } from './components/reminders-sync';
+export { SyncAgent } from './components/sync-agent';
 export { ThemeSync } from './components/theme-sync';
 export { AppLockScreen } from './screens/app-lock-screen';
 export { AddRateSheet } from './screens/add-rate-sheet';
 export { ExchangeRatesScreen } from './screens/exchange-rates-screen';
 export { ExportScreen } from './screens/export-screen';
 export { NotificationsScreen } from './screens/notifications-screen';
+export { ProfileScreen } from './screens/profile-screen';
 export { SettingsScreen } from './screens/settings-screen';
+export { SignOutSheet } from './screens/sign-out-sheet';
+export { SyncBackupScreen } from './screens/sync-backup-screen';
+export { SyncStatusSheet } from './screens/sync-status-sheet';
 export { ThemeScreen } from './screens/theme-screen';

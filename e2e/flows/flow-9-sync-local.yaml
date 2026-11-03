@@ -1,0 +1,29 @@
+appId: com.cmoreno-9930.runa
+name: Flow 9 H - Sync & backup (this iPhone only)
+---
+# Notion Flow 9 H on a build without a backend: no sign-in, no sync chip; Settings → Account →
+# Sync & backup says "On this iPhone only" and keeps Export. Sign-in and sync states are covered
+# by Jest (in-memory server) until the Supabase project exists (Build plan §7).
+- runFlow: ../subflows/launch.yaml
+- extendedWaitUntil:
+    visible:
+      id: home-mark
+    timeout: 60000
+- assertNotVisible:
+    id: sync-chip
+- tapOn:
+    id: tab-settings
+- scrollUntilVisible:
+    element:
+      id: settings-sync
+- assertVisible: 'Sync & backup, On this iPhone only'
+- assertNotVisible:
+    id: settings-sign-out
+- takeScreenshot: sync-local-1-settings
+- tapOn:
+    id: settings-sync
+- assertVisible:
+    id: sync-local
+- assertVisible:
+    id: sync-export
+- takeScreenshot: sync-local-2-screen

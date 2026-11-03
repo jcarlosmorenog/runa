@@ -7,6 +7,7 @@ export {
   formatDayRange,
   formatMonth,
   formatMonthLong,
+  formatMoment,
   formatMonthYear,
   formatShortDay,
   formatWeekday,

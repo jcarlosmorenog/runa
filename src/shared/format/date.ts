@@ -69,3 +69,17 @@ export function dayOfDate(value: Date): LocalDate {
   const pad = (n: number) => String(n).padStart(2, '0');
   return localDate(`${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}`);
 }
+
+/** "12:41" today, else "14 Oct 12:41" (24-hour, this iPhone's time zone): Last synced. */
+export function formatMoment(at: number, today: LocalDate, language: AppLanguage): string {
+  const date = new Date(at);
+  const time = new Intl.DateTimeFormat(LOCALE[language], {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(date);
+  const day = localDate(
+    `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`,
+  );
+  return day === today ? time : `${formatDayMonth(day, language)} ${time}`;
+}

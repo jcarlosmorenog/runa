@@ -1,6 +1,6 @@
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
-import { Linking, ScrollView, StyleSheet, Switch, Text } from 'react-native';
+import { Linking, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { useDeviceAuthKind, useServices } from '@/di';
 import { BASE_CURRENCY } from '@/domain/finance';
@@ -8,16 +8,18 @@ import { DEFAULT_REMINDERS } from '@/domain/reminders';
 import { seriesProgress } from '@/domain/schedules';
 import { authPrompt } from '@/shared/auth-prompt';
 import { useT } from '@/shared/i18n';
+import { syncChipState, useSyncStatus } from '@/shared/sync-status';
 import { useObservable } from '@/shared/use-observable';
 import { DetailRow, ListDivider, SectionLabel, Surface, spacing, typography, useTheme } from '@/ui';
 
+import { ProfileCard } from '../components/profile-card';
 import { useNotificationPermission } from '../hooks/use-notification-permission';
 
 const DIVIDER = spacing.gutter + 30 + spacing.xl;
 
 /**
- * Settings (Flow 9 A): General · Privacy & security · Data · Appearance, then the version. Profile,
- * Sync & backup, Devices and Sign out join with sign-in and sync (M3.2).
+ * Settings (Flow 9 A): Profile · General · Privacy & security · Account (Sync & backup, Sign out) ·
+ * Appearance, then the version. Devices waits for the server (Build plan §7).
  */
 export function SettingsScreen() {
   const { colors } = useTheme();
@@ -48,6 +50,12 @@ export function SettingsScreen() {
   const manualRates = (useObservable(ledger.rates()) ?? []).filter(
     (r) => r.source === 'manual',
   ).length;
+  const sync = useSyncStatus();
+  const signedIn = !!useObservable(services.auth?.user() ?? NONE);
+  const syncValue =
+    services.backend === 'none'
+      ? t('sync.localTitle')
+      : t(`sync.chip_${syncChipState(sync)}`, { count: sync.waiting });
 
   return (
     <ScrollView
@@ -56,6 +64,9 @@ export function SettingsScreen() {
       contentContainerStyle={styles.content}
       testID="settings"
     >
+      <View style={styles.profile}>
+        <ProfileCard />
+      </View>
       <SectionLabel>{t('settings.general')}</SectionLabel>
       <Surface padded={false}>
         <DetailRow
@@ -152,16 +163,29 @@ export function SettingsScreen() {
         {t('security.hideCaption')}
       </Text>
 
-      <SectionLabel>{t('export.data')}</SectionLabel>
+      <SectionLabel>{t('sync.account')}</SectionLabel>
       <Surface padded={false}>
         <DetailRow
-          icon="share"
-          tile="blue"
-          label={t('export.title')}
-          value={t('export.rowValue')}
-          onPress={() => router.push('/settings/export')}
-          testID="settings-export"
+          icon={sync.problem ? 'cloud-alert' : 'cloud-check'}
+          tile={sync.problem ? 'pink' : 'teal'}
+          label={t('sync.title')}
+          value={syncValue}
+          danger={!!sync.problem}
+          onPress={() => router.push('/settings/sync')}
+          testID="settings-sync"
         />
+        {signedIn && (
+          <>
+            <ListDivider inset={DIVIDER} />
+            <DetailRow
+              icon="log-out"
+              label={t('sync.signOut')}
+              danger
+              onPress={() => router.push('/sign-out')}
+              testID="settings-sign-out"
+            />
+          </>
+        )}
       </Surface>
 
       <SectionLabel>{t('settings.appearance')}</SectionLabel>
@@ -192,7 +216,12 @@ export function SettingsScreen() {
   );
 }
 
+const NONE = { get: async () => null, observe: () => () => {} };
+
 const styles = StyleSheet.create({
+  profile: {
+    paddingTop: spacing.lg,
+  },
   content: {
     paddingHorizontal: spacing.gutter,
     paddingBottom: spacing.gutter * 4,

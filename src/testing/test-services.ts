@@ -4,6 +4,7 @@ import { StaticConnectivity } from '@/infrastructure/device/static-connectivity'
 import { fxRates } from '@/infrastructure/db/schema';
 
 import { FakeCalendar } from './fakes/fake-calendar';
+import { FakeClipboard } from './fakes/fake-clipboard';
 import { FakeClock } from './fakes/fake-clock';
 import { FakeDeviceAuth } from './fakes/fake-device-auth';
 import { FakeFileExporter } from './fakes/fake-file-exporter';
@@ -66,6 +67,7 @@ type Options = {
   /** A server to sync with (an InMemorySyncServer + DemoEmailAuth); none by default. */
   backend?: Backend;
   connectivity?: StaticConnectivity;
+  clipboard?: FakeClipboard;
 };
 
 /**
@@ -81,6 +83,7 @@ export async function createTestServices({
   notifier = new FakeNotifier(),
   backend = null,
   connectivity = new StaticConnectivity(),
+  clipboard = new FakeClipboard(),
 }: Options = {}): Promise<Services> {
   const ids = new SequentialIds('id');
   const clock = new FakeClock();
@@ -96,6 +99,7 @@ export async function createTestServices({
       notifier,
       backend,
       connectivity,
+      clipboard,
     });
   const card = anAccount({ id: TEST_CARD, name: 'BBVA Oro', type: 'credit_card', sortOrder: 3 });
   for (const account of [...SCENARIO_ACCOUNTS, card]) await repos.accounts.saveAccount(account);
@@ -115,5 +119,6 @@ export async function createTestServices({
     notifier,
     backend,
     connectivity,
+    clipboard,
   });
 }

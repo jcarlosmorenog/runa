@@ -1,5 +1,12 @@
 export type { AccountReader, AccountWriter } from './account-repository';
-export type { AuthUser, Connectivity, EmailAuth, SendCodeResult, VerifyCodeResult } from './auth';
+export type {
+  AuthUser,
+  Clipboard,
+  Connectivity,
+  EmailAuth,
+  SendCodeResult,
+  VerifyCodeResult,
+} from './auth';
 export type { CategoryReader, CategoryWriter } from './category-repository';
 export type { Clock } from './clock';
 export type { DeviceAuth, DeviceAuthKind, DeviceAuthResult } from './device-auth';

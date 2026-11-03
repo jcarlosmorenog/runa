@@ -44,12 +44,17 @@ import CirclePlus from 'lucide-react-native/icons/circle-plus';
 import CircleX from 'lucide-react-native/icons/circle-x';
 import Clock from 'lucide-react-native/icons/clock';
 import Cloud from 'lucide-react-native/icons/cloud';
+import CloudAlert from 'lucide-react-native/icons/cloud-alert';
+import CloudCheck from 'lucide-react-native/icons/cloud-check';
 import CloudOff from 'lucide-react-native/icons/cloud-off';
+import CloudUpload from 'lucide-react-native/icons/cloud-upload';
 import Coffee from 'lucide-react-native/icons/coffee';
 import Coins from 'lucide-react-native/icons/coins';
 import Contrast from 'lucide-react-native/icons/contrast';
+import Copy from 'lucide-react-native/icons/copy';
 import CornerDownRight from 'lucide-react-native/icons/corner-down-right';
 import CreditCard from 'lucide-react-native/icons/credit-card';
+import DatabaseBackup from 'lucide-react-native/icons/database-backup';
 import Droplets from 'lucide-react-native/icons/droplets';
 import Dumbbell from 'lucide-react-native/icons/dumbbell';
 import Ellipsis from 'lucide-react-native/icons/ellipsis';
@@ -85,6 +90,8 @@ import Landmark from 'lucide-react-native/icons/landmark';
 import Leaf from 'lucide-react-native/icons/leaf';
 import Lightbulb from 'lucide-react-native/icons/lightbulb';
 import Lock from 'lucide-react-native/icons/lock';
+import LogOut from 'lucide-react-native/icons/log-out';
+import Mail from 'lucide-react-native/icons/mail';
 import MapPin from 'lucide-react-native/icons/map-pin';
 import Minus from 'lucide-react-native/icons/minus';
 import Palette from 'lucide-react-native/icons/palette';
@@ -191,12 +198,17 @@ export const icons = {
   'circle-x': CircleX,
   clock: Clock,
   cloud: Cloud,
+  'cloud-alert': CloudAlert,
+  'cloud-check': CloudCheck,
   'cloud-off': CloudOff,
+  'cloud-upload': CloudUpload,
   coffee: Coffee,
   coins: Coins,
   contrast: Contrast,
+  copy: Copy,
   'corner-down-right': CornerDownRight,
   'credit-card': CreditCard,
+  'database-backup': DatabaseBackup,
   droplets: Droplets,
   dumbbell: Dumbbell,
   ellipsis: Ellipsis,
@@ -232,6 +244,8 @@ export const icons = {
   leaf: Leaf,
   lightbulb: Lightbulb,
   lock: Lock,
+  'log-out': LogOut,
+  mail: Mail,
   'map-pin': MapPin,
   minus: Minus,
   palette: Palette,

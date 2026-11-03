@@ -24,6 +24,8 @@ const config: ExpoConfig = {
       'expo-local-authentication',
       { faceIDPermission: 'Runa uses Face ID to keep your finances private.' },
     ],
+    // The sign-in session lives in the Keychain (Architecture · Security).
+    'expo-secure-store',
   ],
   experiments: {
     typedRoutes: true,

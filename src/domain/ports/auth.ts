@@ -27,3 +27,8 @@ export interface EmailAuth {
 export interface Connectivity {
   online(): Query<boolean>;
 }
+
+/** Copy text for the user (Flow 9 H · Copy details). */
+export interface Clipboard {
+  copy(text: string): Promise<void>;
+}

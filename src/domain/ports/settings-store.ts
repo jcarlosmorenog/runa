@@ -26,6 +26,12 @@ export type Settings = {
   lastSyncedAt: number;
   /** Flow 9 H: changes the server refused; they stay here until retried or discarded. */
   syncRejected: readonly SyncRejection[];
+  /** Flow 9 L: the email signed in on this iPhone, for signing in again (locked). */
+  signedInEmail: string;
+  /** Flow 1 · 3: a code was verified and Restoring hasn't finished yet. */
+  restorePending: boolean;
+  /** Flow 9 B · Profile name (this device for now). */
+  profileName: string;
 };
 
 export type ThemePreference = 'system' | 'light' | 'dark';

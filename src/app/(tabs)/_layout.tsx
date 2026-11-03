@@ -2,6 +2,7 @@ import { Tabs } from 'expo-router';
 
 import { useServices } from '@/di';
 import { useT } from '@/shared/i18n';
+import { useSyncStatus } from '@/shared/sync-status';
 import { useObservable } from '@/shared/use-observable';
 import { Icon, type IconName, useTheme } from '@/ui';
 
@@ -23,6 +24,8 @@ export default function TabsLayout() {
   const services = useServices();
   // The Ledger tab shows how many scheduled entries are due (Flow 4 A).
   const due = useObservable(services.ledger.dueEntries(services.calendar.today()))?.length ?? 0;
+  // Flow 9 A: a red dot on Settings until a sync problem is fixed.
+  const syncProblem = useSyncStatus((s) => s.problem !== null);
   return (
     <Tabs
       screenOptions={{
@@ -40,7 +43,12 @@ export default function TabsLayout() {
           options={{
             title: t(`tabs.${tab.title}`),
             tabBarButtonTestID: `tab-${tab.title}`,
-            tabBarBadge: tab.name === 'index' && due > 0 ? due : undefined,
+            tabBarBadge:
+              tab.name === 'index' && due > 0
+                ? due
+                : tab.name === 'settings' && syncProblem
+                  ? ''
+                  : undefined,
             tabBarIcon: ({ color }) => <Icon name={tab.icon} size={24} color={String(color)} />,
           }}
         />

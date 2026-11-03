@@ -15,7 +15,13 @@ type TextFieldProps = {
   /** `surface`: white box on the gray screen (Edit sheet); default sits on a card. */
   background?: 'field' | 'surface';
   /** `number-pad` for digits only (a card's last 4); `decimal-pad` for a rate. */
-  keyboardType?: 'default' | 'number-pad' | 'decimal-pad';
+  keyboardType?: 'default' | 'number-pad' | 'decimal-pad' | 'email-address';
+  /** iOS autofill: Keychain / Contacts email (Flow 1 · Welcome). */
+  textContentType?: 'emailAddress' | 'name';
+  /** Read-only (Flow 9 L: the email signing in again is locked). */
+  editable?: boolean;
+  autoFocus?: boolean;
+  onSubmitEditing?: () => void;
   /** `characters` for tickers (NVDA): the keyboard capitalizes, the text isn't rewritten. */
   autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters';
   testID?: string;
@@ -32,6 +38,10 @@ export function TextField({
   background = 'field',
   keyboardType = 'default',
   autoCapitalize,
+  textContentType,
+  editable = true,
+  autoFocus,
+  onSubmitEditing,
   testID,
 }: TextFieldProps) {
   const { colors } = useTheme();
@@ -53,9 +63,18 @@ export function TextField({
         multiline={multiline}
         keyboardType={keyboardType}
         autoCapitalize={autoCapitalize}
+        autoCorrect={keyboardType === 'email-address' ? false : undefined}
+        textContentType={textContentType}
+        editable={editable}
+        autoFocus={autoFocus}
+        onSubmitEditing={onSubmitEditing}
         returnKeyType={multiline ? 'default' : 'done'}
         testID={testID}
-        style={[typography.field, styles.input, { color: colors.textPrimary }]}
+        style={[
+          typography.field,
+          styles.input,
+          { color: editable ? colors.textPrimary : colors.textSecondary },
+        ]}
       />
     </View>
   );

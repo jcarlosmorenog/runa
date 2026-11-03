@@ -122,6 +122,7 @@ import {
   showAmounts,
 } from '@/application/security';
 import { finishSetup, leaveSetup, saveSetupProgress } from '@/application/setup';
+import { restoreData, saveProfileName, verifySignIn } from '@/application/sync/session';
 import {
   type SyncProgress,
   type SyncSummary,
@@ -135,6 +136,9 @@ import type { Transaction } from '@/domain/ledger';
 import type { Money } from '@/domain/money';
 import type {
   AccountReader,
+  SendCodeResult,
+  VerifyCodeResult,
+  Clipboard,
   Connectivity,
   EmailAuth,
   LocalDataEraser,
@@ -185,6 +189,8 @@ export type Services = {
   /** Email code sign-in (Flow 1); null without a backend. */
   readonly auth: EmailAuth | null;
   readonly connectivity: Connectivity;
+  /** Flow 9 H · Copy details. */
+  readonly clipboard: Clipboard;
   /** Aggregates waiting to sync, live (sync chip, Sync & backup). */
   readonly sync: Pick<SyncOutbox, 'pendingCount'>;
   /** Architecture · Sync: push then pull. Throws a SyncError; null without a backend. */
@@ -193,6 +199,12 @@ export type Services = {
   discardRejected(rejection: Pick<SyncRejection, 'entity' | 'id'>): Promise<void>;
   /** Flow 9 K: clears this iPhone and signs out (server data stays). */
   signOut(): Promise<void>;
+  /** Flow 1 · 1: always moves on to Enter code (never says who is invited). */
+  sendSignInCode(email: string): Promise<SendCodeResult>;
+  verifySignIn(email: string, code: string): Promise<VerifyCodeResult>;
+  /** Flow 1 · 3 Restoring; `restored` = data came down (returning user). */
+  restoreData(onProgress?: (progress: SyncProgress) => void): Promise<{ restored: boolean }>;
+  saveProfileName(name: string | null): Promise<void>;
   /** A client-generated UUIDv7, for drafts that must keep their id until saved (setup accounts). */
   newId(): string;
   createAccount(draft: AccountDraft): Promise<void>;
@@ -343,6 +355,7 @@ export function bindServices(
     notifier,
     backend = null,
     connectivity,
+    clipboard,
   }: {
     ids: IdGenerator;
     calendar: LocalCalendar;
@@ -352,6 +365,7 @@ export function bindServices(
     notifier: Notifier;
     backend?: Backend;
     connectivity: Connectivity;
+    clipboard: Clipboard;
   },
 ): Services {
   const security = { settings: repos.settings, deviceAuth };
@@ -373,6 +387,7 @@ export function bindServices(
     backend: backend?.kind ?? 'none',
     auth: backend?.auth ?? null,
     connectivity,
+    clipboard,
     sync: repos.sync,
     syncNow: async (onProgress) => (sync ? syncNow(sync, onProgress) : null),
     discardRejected: (rejection) => discardRejected({ ...repos, outbox: repos.sync }, rejection),
@@ -380,6 +395,17 @@ export function bindServices(
       await repos.sync.eraseAll();
       await backend?.auth.signOut();
     },
+    sendSignInCode: async (email) =>
+      backend ? backend.auth.sendCode(email.trim().toLowerCase()) : 'offline',
+    verifySignIn: async (email, code) =>
+      backend
+        ? verifySignIn({ auth: backend.auth, settings: repos.settings }, email, code)
+        : 'offline',
+    restoreData: async (onProgress) =>
+      sync
+        ? restoreData({ ...sync, accounts: repos.accounts, calendar }, onProgress)
+        : { restored: false },
+    saveProfileName: (name) => saveProfileName(repos, name),
     newId: () => ids.next(),
     createAccount: (draft) => createAccount({ ...repos, calendar }, draft),
     createLoan: (draft) => createLoan({ ...repos, ids, calendar }, draft),
