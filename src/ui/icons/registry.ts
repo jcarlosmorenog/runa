@@ -12,6 +12,8 @@ import Banknote from 'lucide-react-native/icons/banknote';
 import Bath from 'lucide-react-native/icons/bath';
 import Bed from 'lucide-react-native/icons/bed';
 import Beer from 'lucide-react-native/icons/beer';
+import Bell from 'lucide-react-native/icons/bell';
+import BellOff from 'lucide-react-native/icons/bell-off';
 import Bike from 'lucide-react-native/icons/bike';
 import BookOpen from 'lucide-react-native/icons/book-open';
 import Braces from 'lucide-react-native/icons/braces';
@@ -19,6 +21,7 @@ import Briefcase from 'lucide-react-native/icons/briefcase';
 import Building from 'lucide-react-native/icons/building';
 import Bus from 'lucide-react-native/icons/bus';
 import CakeSlice from 'lucide-react-native/icons/cake-slice';
+import CalendarClock from 'lucide-react-native/icons/calendar-clock';
 import CalendarRange from 'lucide-react-native/icons/calendar-range';
 import CalendarX from 'lucide-react-native/icons/calendar-x';
 import Camera from 'lucide-react-native/icons/camera';
@@ -49,6 +52,7 @@ import CreditCard from 'lucide-react-native/icons/credit-card';
 import Droplets from 'lucide-react-native/icons/droplets';
 import Dumbbell from 'lucide-react-native/icons/dumbbell';
 import Ellipsis from 'lucide-react-native/icons/ellipsis';
+import ExternalLink from 'lucide-react-native/icons/external-link';
 import Eye from 'lucide-react-native/icons/eye';
 import EyeOff from 'lucide-react-native/icons/eye-off';
 import FileSpreadsheet from 'lucide-react-native/icons/file-spreadsheet';
@@ -154,6 +158,8 @@ export const icons = {
   bath: Bath,
   bed: Bed,
   beer: Beer,
+  bell: Bell,
+  'bell-off': BellOff,
   bike: Bike,
   'book-open': BookOpen,
   braces: Braces,
@@ -161,6 +167,7 @@ export const icons = {
   building: Building,
   bus: Bus,
   'cake-slice': CakeSlice,
+  'calendar-clock': CalendarClock,
   'calendar-range': CalendarRange,
   'calendar-x': CalendarX,
   camera: Camera,
@@ -191,6 +198,7 @@ export const icons = {
   droplets: Droplets,
   dumbbell: Dumbbell,
   ellipsis: Ellipsis,
+  'external-link': ExternalLink,
   eye: Eye,
   'eye-off': EyeOff,
   'file-spreadsheet': FileSpreadsheet,

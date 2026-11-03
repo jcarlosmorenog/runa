@@ -18,6 +18,8 @@ const config: ExpoConfig = {
     'expo-router',
     'expo-sqlite',
     'expo-localization',
+    // Local reminders only: no push, so no APNs entitlement.
+    ['expo-notifications', { enableRemoteNotifications: false }],
     [
       'expo-local-authentication',
       { faceIDPermission: 'Runa uses Face ID to keep your finances private.' },

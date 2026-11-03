@@ -3,11 +3,14 @@ import { router } from 'expo-router';
 import { ScrollView, StyleSheet, Switch, Text } from 'react-native';
 
 import { useDeviceAuthKind, useServices } from '@/di';
+import { DEFAULT_REMINDERS } from '@/domain/reminders';
 import { authPrompt } from '@/shared/auth-prompt';
 import { seriesProgress } from '@/domain/schedules';
 import { useT } from '@/shared/i18n';
 import { useObservable } from '@/shared/use-observable';
 import { DetailRow, ListDivider, SectionLabel, Surface, spacing, typography, useTheme } from '@/ui';
+
+import { useNotificationPermission } from '../hooks/use-notification-permission';
 
 /**
  * Settings (Flow 9 A): General (Categories, Recurring, Exchange rates) and Privacy & security (App
@@ -19,6 +22,10 @@ export function SettingsScreen() {
   const services = useServices();
   const { ledger, settings } = services;
   const hideAmounts = !!useObservable(settings.setting('hideAmounts'));
+  const reminders = useObservable(settings.setting('reminders')) ?? DEFAULT_REMINDERS;
+  const permission = useNotificationPermission().status;
+  const remindersOn =
+    permission === 'granted' && (reminders.dueDay.enabled || reminders.card.enabled);
   const kind = useDeviceAuthKind();
   const appLock = useObservable(settings.setting('appLock'));
   const method = t(
@@ -104,6 +111,14 @@ export function SettingsScreen() {
             testID="settings-hide-amounts"
           />
         </DetailRow>
+        <ListDivider inset={spacing.gutter + 30 + spacing.xl} />
+        <DetailRow
+          icon="bell"
+          label={t('notifications.title')}
+          value={t(remindersOn ? 'notifications.on' : 'notifications.off')}
+          onPress={() => router.push('/settings/notifications')}
+          testID="settings-notifications"
+        />
       </Surface>
       <Text style={[typography.subhead, styles.caption, { color: colors.textSecondary }]}>
         {t('security.hideCaption')}

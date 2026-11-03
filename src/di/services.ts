@@ -108,6 +108,11 @@ import {
 } from '@/application/export';
 import { addManualRate, deleteManualRate } from '@/application/rates';
 import {
+  type ReminderCopy,
+  saveReminderSettings,
+  scheduleReminders,
+} from '@/application/reminders';
+import {
   type AuthPrompt,
   disableAppLock,
   enableAppLock,
@@ -135,6 +140,7 @@ import type {
   IdGenerator,
   LedgerQueries,
   LocalCalendar,
+  Notifier,
   RateKey,
   ScheduleReader,
   ScheduleWriter,
@@ -143,6 +149,7 @@ import type {
   TransactionReader,
   TransactionWriter,
 } from '@/domain/ports';
+import type { ReminderSettings } from '@/domain/reminders';
 import type { RequireAfter } from '@/domain/security';
 import type { SetupProgress } from '@/domain/setup';
 import type { LocalDate } from '@/domain/time';
@@ -156,6 +163,8 @@ export type Services = {
   readonly calendar: LocalCalendar;
   /** Face ID / passcode prompts (App lock, Hide amounts, Export). */
   readonly deviceAuth: DeviceAuth;
+  /** Local reminders: permission and taps (Flow 9 F). */
+  readonly notifier: Notifier;
   /** A client-generated UUIDv7, for drafts that must keep their id until saved (setup accounts). */
   newId(): string;
   createAccount(draft: AccountDraft): Promise<void>;
@@ -225,6 +234,9 @@ export type Services = {
     prompt: AuthPrompt,
   ): Promise<DeviceAuthResult | 'shared' | 'cancelled'>;
   exportPreview(format: ExportInput['format'], range: ExportRange): Promise<ExportPreview>;
+  /** Flow 9 F: re-plans every reminder; nothing without iOS permission. */
+  scheduleReminders(copy: ReminderCopy): Promise<number>;
+  saveReminderSettings(settings: ReminderSettings): Promise<void>;
   finishSetup(progress: SetupProgress, language: SeedLanguage): Promise<void>;
   leaveSetup(): Promise<void>;
   /** Development builds only: skips setup with the mocks' sample accounts. */
@@ -288,12 +300,14 @@ export function bindServices(
     clock,
     deviceAuth,
     files,
+    notifier,
   }: {
     ids: IdGenerator;
     calendar: LocalCalendar;
     clock: Clock;
     deviceAuth: DeviceAuth;
     files: FileExporter;
+    notifier: Notifier;
   },
 ): Services {
   const security = { settings: repos.settings, deviceAuth };
@@ -304,6 +318,7 @@ export function bindServices(
     settings: repos.settings,
     calendar,
     deviceAuth,
+    notifier,
     newId: () => ids.next(),
     createAccount: (draft) => createAccount({ ...repos, calendar }, draft),
     createLoan: (draft) => createLoan({ ...repos, ids, calendar }, draft),
@@ -346,6 +361,8 @@ export function bindServices(
     exportData: (input, prompt) =>
       exportData({ ...repos, calendar, clock, deviceAuth, files }, input, prompt),
     exportPreview: (format, range) => exportPreview({ ...repos, calendar, clock }, format, range),
+    scheduleReminders: (copy) => scheduleReminders({ ...repos, calendar, clock, notifier }, copy),
+    saveReminderSettings: (settings) => saveReminderSettings(repos, settings),
     finishSetup: (progress, language) =>
       finishSetup({ ...repos, ids, calendar }, progress, language),
     leaveSetup: () => leaveSetup({ ...repos, calendar }),

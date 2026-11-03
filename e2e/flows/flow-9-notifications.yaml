@@ -1,0 +1,34 @@
+appId: com.cmoreno-9930.runa
+name: Flow 9 F - Notifications
+---
+# Notion Flow 9 F: Settings → Notifications (asks iOS once when needed): due-day reminders at
+# 9:00 and card reminders 3 days before and on the due day; 5 days before is saved and the
+# example follows.
+- runFlow: ../subflows/launch.yaml
+- extendedWaitUntil:
+    visible:
+      id: home-mark
+    timeout: 60000
+- tapOn:
+    id: tab-settings
+- tapOn:
+    id: settings-notifications
+# Maestro's launch grants permissions; on a phone Allow asks iOS once.
+- runFlow:
+    when:
+      visible:
+        id: notifications-allow
+    commands:
+      - tapOn:
+          id: notifications-allow
+      - tapOn: Allow
+- assertVisible: '.*due in 3 days\.'
+- takeScreenshot: notif-1-allowed
+- tapOn:
+    id: notifications-days-5
+- assertVisible: '.*due in 5 days\.'
+- takeScreenshot: notif-2-five-days
+- tapOn: Settings
+- assertVisible:
+    id: settings-notifications
+    text: '.*On.*'

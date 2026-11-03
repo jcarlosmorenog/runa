@@ -1,4 +1,5 @@
 import type { CurrencyCode } from '../money';
+import type { ReminderSettings } from '../reminders';
 import type { AppLock } from '../security';
 import type { SetupProgress } from '../setup';
 import type { Query } from './ledger-queries';
@@ -14,6 +15,8 @@ export type Settings = {
   appLock: AppLock;
   /** Flow 9 E: amounts show ••••• until Face ID; this device only. */
   hideAmounts: boolean;
+  /** Flow 9 F: due-day and card reminders; this device only. */
+  reminders: ReminderSettings;
 };
 export type SettingKey = keyof Settings;
 

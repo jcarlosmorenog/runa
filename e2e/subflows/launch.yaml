@@ -29,5 +29,15 @@ appId: com.cmoreno-9930.runa
           visible:
             id: setup-sample-data
           timeout: 60000
+      # After a fresh build the dev menu can open late, over setup: close it again.
+      - waitForAnimationToEnd
+      - runFlow:
+          when:
+            visible:
+              id: xmark
+          commands:
+            - tapOn:
+                id: xmark
+            - waitForAnimationToEnd
       - tapOn:
           id: setup-sample-data

@@ -5,6 +5,7 @@ import { createSqliteRepositories } from '@/infrastructure/db';
 import { openDatabase } from '@/infrastructure/db/open-database';
 import { DeviceCalendar, SystemClock } from '@/infrastructure/device/device-calendar';
 import { LocalAuthentication } from '@/infrastructure/device/local-authentication';
+import { LocalNotifications } from '@/infrastructure/device/local-notifications';
 import { ShareSheetExporter } from '@/infrastructure/device/share-file';
 import { UuidV7Generator } from '@/infrastructure/device/uuid-v7';
 import { type AppLanguage, i18n } from '@/shared/i18n';
@@ -25,6 +26,7 @@ export function createAppServices(): Services {
     clock,
     deviceAuth: new LocalAuthentication(),
     files: new ShareSheetExporter(),
+    notifier: new LocalNotifications(),
   });
   // Open-ended series stay a year ahead (Flow 4 E).
   void services.extendSeries();

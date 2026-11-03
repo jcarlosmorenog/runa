@@ -6,6 +6,7 @@ import { FakeCalendar } from './fakes/fake-calendar';
 import { FakeClock } from './fakes/fake-clock';
 import { FakeDeviceAuth } from './fakes/fake-device-auth';
 import { FakeFileExporter } from './fakes/fake-file-exporter';
+import { FakeNotifier } from './fakes/fake-notifier';
 import { SequentialIds } from './fakes/sequential-ids';
 import {
   INTEREST_EARNED,
@@ -59,6 +60,8 @@ type Options = {
   deviceAuth?: FakeDeviceAuth;
   /** The share sheet: keeps what was exported. */
   files?: FakeFileExporter;
+  /** Local reminders: permission granted unless the test says otherwise. */
+  notifier?: FakeNotifier;
 };
 
 /**
@@ -71,12 +74,13 @@ export async function createTestServices({
   fresh = false,
   deviceAuth = new FakeDeviceAuth(),
   files = new FakeFileExporter(),
+  notifier = new FakeNotifier(),
 }: Options = {}): Promise<Services> {
   const ids = new SequentialIds('id');
   const clock = new FakeClock();
   const db = createTestDatabase();
   const repos = createSqliteRepositories(db, { clock, ids });
-  if (fresh) return bindServices(repos, { ids, calendar, clock, deviceAuth, files });
+  if (fresh) return bindServices(repos, { ids, calendar, clock, deviceAuth, files, notifier });
   const card = anAccount({ id: TEST_CARD, name: 'BBVA Oro', type: 'credit_card', sortOrder: 3 });
   for (const account of [...SCENARIO_ACCOUNTS, card]) await repos.accounts.saveAccount(account);
   for (const category of [...SCENARIO_CATEGORIES, INTEREST_EARNED, ...MOVEMENT_LABELS]) {
@@ -86,5 +90,5 @@ export async function createTestServices({
     db.insert(fxRates)
       .values({ ...rate, source: 'banxico', updatedAt: 0 })
       .run();
-  return bindServices(repos, { ids, calendar, clock, deviceAuth, files });
+  return bindServices(repos, { ids, calendar, clock, deviceAuth, files, notifier });
 }
