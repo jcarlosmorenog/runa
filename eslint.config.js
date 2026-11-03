@@ -107,7 +107,15 @@ const NO_FRAMEWORK = {
 };
 
 module.exports = defineConfig([
-  globalIgnores(['dist/*', 'ios/*', 'coverage/*', '.expo/*', 'expo-env.d.ts']),
+  // Edge Functions run on Deno (Build plan §4): not the app's lint.
+  globalIgnores([
+    'dist/*',
+    'ios/*',
+    'coverage/*',
+    '.expo/*',
+    'expo-env.d.ts',
+    'supabase/functions/*',
+  ]),
   expoConfig,
   prettierRecommended,
   {

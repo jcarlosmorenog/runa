@@ -400,3 +400,8 @@ end $$;
 
 grant execute on function public.push_changes(jsonb, int) to authenticated;
 grant execute on function public.pull_changes(bigint, int, int) to authenticated;
+
+-- The FX Edge Function (service role) stamps each rate with the next sync position.
+create or replace function public.next_sync_seq() returns bigint
+language sql as $$ select nextval('public.sync_seq') $$;
+revoke execute on function public.next_sync_seq() from public, anon, authenticated;
