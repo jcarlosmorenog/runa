@@ -118,6 +118,7 @@ import {
   enableAppLock,
   hideAmounts,
   setRequireAfter,
+  setTheme,
   showAmounts,
 } from '@/application/security';
 import { finishSetup, leaveSetup, saveSetupProgress } from '@/application/setup';
@@ -148,6 +149,7 @@ import type {
   SettingsWriter,
   TransactionReader,
   TransactionWriter,
+  ThemePreference,
 } from '@/domain/ports';
 import type { ReminderSettings } from '@/domain/reminders';
 import type { RequireAfter } from '@/domain/security';
@@ -228,6 +230,8 @@ export type Services = {
   /** Flow 9 E · Hide amounts: on right away; off asks Face ID. */
   hideAmounts(): Promise<void>;
   showAmounts(prompt: AuthPrompt): Promise<DeviceAuthResult>;
+  /** Flow 9 G · Theme, applied at once. */
+  setTheme(theme: ThemePreference): Promise<void>;
   /** Flow 9 I · Export: Face ID, then the CSV / JSON file in the share sheet. */
   exportData(
     input: ExportInput,
@@ -358,6 +362,7 @@ export function bindServices(
     setRequireAfter: (requireAfter) => setRequireAfter(security, requireAfter),
     hideAmounts: () => hideAmounts(security),
     showAmounts: (prompt) => showAmounts(security, prompt),
+    setTheme: (theme) => setTheme(security, theme),
     exportData: (input, prompt) =>
       exportData({ ...repos, calendar, clock, deviceAuth, files }, input, prompt),
     exportPreview: (format, range) => exportPreview({ ...repos, calendar, clock }, format, range),

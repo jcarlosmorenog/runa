@@ -26,5 +26,11 @@ export type {
 export type { LocalCalendar, TimeOfDay } from './local-calendar';
 export type { LocalNotification, NotificationPermission, Notifier } from './notifier';
 export type { ScheduleReader, ScheduleWriter } from './schedule-repository';
-export type { SettingKey, Settings, SettingsReader, SettingsWriter } from './settings-store';
+export type {
+  SettingKey,
+  Settings,
+  SettingsReader,
+  SettingsWriter,
+  ThemePreference,
+} from './settings-store';
 export type { CategoryMoves, TransactionReader, TransactionWriter } from './transaction-repository';

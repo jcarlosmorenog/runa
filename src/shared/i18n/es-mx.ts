@@ -175,6 +175,18 @@ export const esMX: Translations = {
     rates: 'Tipos de cambio',
     privacy: 'Privacidad y seguridad',
     version: 'Runa {{version}}',
+    appearance: 'Apariencia',
+    language: 'Idioma',
+    language_en: 'English',
+    'language_es-MX': 'Español (MX)',
+    theme: 'Tema',
+    theme_system: 'Sistema',
+    theme_light: 'Claro',
+    theme_dark: 'Oscuro',
+    themeCaption:
+      'Sistema sigue la apariencia de tu iPhone. Los cambios se aplican al momento, sin reiniciar.',
+    baseCurrency: 'Moneda base',
+    accounts: 'Cuentas',
   },
   export: {
     title: 'Exportar',

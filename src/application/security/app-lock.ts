@@ -1,4 +1,10 @@
-import type { DeviceAuth, DeviceAuthResult, SettingsReader, SettingsWriter } from '@/domain/ports';
+import type {
+  DeviceAuth,
+  DeviceAuthResult,
+  SettingsReader,
+  SettingsWriter,
+  ThemePreference,
+} from '@/domain/ports';
 import { APP_LOCK_OFF, type RequireAfter } from '@/domain/security';
 
 export type AppLockDeps = {
@@ -33,6 +39,14 @@ export async function setRequireAfter(
 ): Promise<void> {
   const current = (await deps.settings.getSetting('appLock')) ?? APP_LOCK_OFF;
   await deps.settings.saveSetting('appLock', { ...current, requireAfter });
+}
+
+/** Flow 9 G · Theme: System · Light · Dark. */
+export async function setTheme(
+  deps: Pick<AppLockDeps, 'settings'>,
+  theme: ThemePreference,
+): Promise<void> {
+  await deps.settings.saveSetting('theme', theme);
 }
 
 /** Flow 9 E · Hide amounts on: no prompt (it only hides). */

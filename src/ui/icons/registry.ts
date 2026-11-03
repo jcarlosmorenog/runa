@@ -47,6 +47,7 @@ import Cloud from 'lucide-react-native/icons/cloud';
 import CloudOff from 'lucide-react-native/icons/cloud-off';
 import Coffee from 'lucide-react-native/icons/coffee';
 import Coins from 'lucide-react-native/icons/coins';
+import Contrast from 'lucide-react-native/icons/contrast';
 import CornerDownRight from 'lucide-react-native/icons/corner-down-right';
 import CreditCard from 'lucide-react-native/icons/credit-card';
 import Droplets from 'lucide-react-native/icons/droplets';
@@ -193,6 +194,7 @@ export const icons = {
   'cloud-off': CloudOff,
   coffee: Coffee,
   coins: Coins,
+  contrast: Contrast,
   'corner-down-right': CornerDownRight,
   'credit-card': CreditCard,
   droplets: Droplets,

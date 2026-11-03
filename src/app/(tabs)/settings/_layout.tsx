@@ -26,6 +26,7 @@ export default function SettingsLayout() {
       <Stack.Screen name="app-lock" options={{ title: t('security.appLock') }} />
       <Stack.Screen name="export" options={{ title: t('export.title') }} />
       <Stack.Screen name="notifications" options={{ title: t('notifications.title') }} />
+      <Stack.Screen name="theme" options={{ title: t('settings.theme') }} />
       <Stack.Screen name="uncategorized" options={{ title: t('categories.uncategorized') }} />
     </Stack>
   );

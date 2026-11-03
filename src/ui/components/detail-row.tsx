@@ -3,10 +3,19 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { IconName } from '../icons/registry';
 import { Icon } from '../primitives/icon';
-import { MIN_TOUCH_TARGET, radius, spacing, useTheme } from '../tokens';
+import {
+  MIN_TOUCH_TARGET,
+  categoryColors,
+  isCategoryColor,
+  radius,
+  spacing,
+  useTheme,
+} from '../tokens';
 
 type DetailRowProps = {
   icon: IconName;
+  /** A category color for a colored icon tile (Settings rows); gray otherwise. */
+  tile?: string;
   label: string;
   /** Text value, or a custom control (a date picker). */
   value?: string;
@@ -23,6 +32,7 @@ type DetailRowProps = {
 /** A row of the Edit sheet's details card: icon · label · value ›. */
 export function DetailRow({
   icon,
+  tile,
   label,
   value,
   children,
@@ -34,8 +44,19 @@ export function DetailRow({
   const { colors } = useTheme();
   const content = (
     <>
-      <View style={[styles.iconWrap, { backgroundColor: colors.fieldBg }]}>
-        <Icon name={icon} size={17} color={error ? colors.expense : colors.textSecondary} />
+      <View
+        style={[
+          styles.iconWrap,
+          {
+            backgroundColor: tile && isCategoryColor(tile) ? categoryColors[tile] : colors.fieldBg,
+          },
+        ]}
+      >
+        <Icon
+          name={icon}
+          size={17}
+          color={error ? colors.expense : tile ? colors.onColor : colors.textSecondary}
+        />
       </View>
       <Text style={[styles.label, { color: error ? colors.expense : colors.textSecondary }]}>
         {label}

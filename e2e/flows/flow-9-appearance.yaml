@@ -1,0 +1,36 @@
+appId: com.cmoreno-9930.runa
+name: Flow 9 A/G - Settings home and Theme
+---
+# Notion Flow 9 A + G: the Settings home sections, then Theme → Dark switches the whole app at
+# once (no restart) and System follows the iPhone again.
+- runFlow: ../subflows/launch.yaml
+- extendedWaitUntil:
+    visible:
+      id: home-mark
+    timeout: 60000
+- tapOn:
+    id: tab-settings
+- assertVisible:
+    id: settings-base-currency
+- takeScreenshot: appearance-1-settings
+- scrollUntilVisible:
+    element:
+      id: settings-theme
+- assertVisible:
+    id: settings-theme
+    text: '.*System.*'
+- takeScreenshot: appearance-2-settings-end
+- tapOn:
+    id: settings-theme
+- tapOn:
+    id: theme-dark
+- takeScreenshot: appearance-3-dark
+- tapOn: Settings
+- assertVisible:
+    id: settings-theme
+    text: '.*Dark.*'
+- takeScreenshot: appearance-4-settings-dark
+- tapOn:
+    id: settings-theme
+- tapOn:
+    id: theme-system

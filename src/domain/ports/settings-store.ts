@@ -17,7 +17,11 @@ export type Settings = {
   hideAmounts: boolean;
   /** Flow 9 F: due-day and card reminders; this device only. */
   reminders: ReminderSettings;
+  /** Flow 9 G: System · Light · Dark, applied at once; this device only. */
+  theme: ThemePreference;
 };
+
+export type ThemePreference = 'system' | 'light' | 'dark';
 export type SettingKey = keyof Settings;
 
 export interface SettingsReader {

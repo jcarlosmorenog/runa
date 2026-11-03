@@ -5,5 +5,6 @@ export {
   enableAppLock,
   hideAmounts,
   setRequireAfter,
+  setTheme,
   showAmounts,
 } from './app-lock';
