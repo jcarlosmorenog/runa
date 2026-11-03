@@ -52,8 +52,8 @@ function toSyncError(error: NonNullable<RpcError>): SyncError {
 }
 
 /**
- * SyncTransport over the `push_changes` / `pull_changes` RPCs (supabase/migrations). Not yet run
- * against a real project (Build plan §7): the in-memory server passes the same contract.
+ * SyncTransport over the `push_changes` / `pull_changes` RPCs (supabase/migrations). Tested live
+ * against runa-dev (`pnpm test:supabase`); the in-memory server passes the same contract.
  */
 export class SupabaseSyncTransport implements SyncTransport {
   constructor(private readonly client: SupabaseClient) {}

@@ -1,12 +1,15 @@
 # Runa backend (Supabase)
 
-Schema, RLS and the sync RPCs the app calls (`push_changes`, `pull_changes`). Not yet run against
-a database: the owner setup in Notion → Build plan §1 / §7 comes first.
+Schema, RLS and the sync RPCs the app calls (`push_changes`, `pull_changes`). Two projects:
+**runa-dev** (linked, us-east-1) and **runa-prod** (later, Notion → Build plan §1).
 
-1. Install the Supabase CLI and start Docker; `supabase init` here if `config.toml` is missing.
-2. `supabase start`, then `supabase db reset` applies `migrations/`.
-3. In the dashboard: Auth → Email → turn off sign-ups, set a custom SMTP sender, OTP expiry 600 s,
-   and paste the code email from Notion (Flow 1 · Email).
+1. Local: Docker running, `supabase start`, then `supabase db reset` applies `migrations/`.
+2. A project: `supabase link --project-ref <ref>`, `supabase db push --remote`, and
+   `supabase config push` (Auth: sign-ups off, 6-digit codes, OTP expiry 600 s; check
+   `supabase config diff` first). For prod also set a custom SMTP sender and paste the code email
+   from Notion (Flow 1 · Email).
+3. Live tests: `pnpm test:supabase` runs `src/**/*-live.test.ts` against the linked project with
+   its keys from the CLI (a throwaway user per run, deleted at the end).
 4. Invite the owner (Auth → Users → Invite).
 5. Put `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in `.env.local`
    (never the secret key) and restart Metro.
