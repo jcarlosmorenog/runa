@@ -9,12 +9,14 @@ type InvestmentTx = Pick<Transaction, 'occurredOn' | 'occurredAt' | 'status' | '
 
 const COUNTED = new Set(['cleared', 'pending']);
 
+/** A sale seen while folding: the day and what it realized (proceeds − average cost). */
+type Sale = { readonly occurredOn: string; readonly realizedMinor: number };
+
 /**
- * The holdings an investment account has today, folded from its transactions in date order: buys
- * add quantity and cost, sells take cost out at the average cost, and trades and revaluations
- * set the last price. Holdings sold to zero drop out.
+ * Folds an investment account's transactions in date order: buys add quantity and cost, sells
+ * take cost out at the average cost, and trades and revaluations set the last price.
  */
-export function holdingsOf(transactions: readonly InvestmentTx[]): Holding[] {
+function fold(transactions: readonly InvestmentTx[], onSale?: (sale: Sale) => void) {
   const held = new Map<string, Holding>();
   const ordered = transactions
     .filter((t) => t.investment && COUNTED.has(t.status))
@@ -32,7 +34,12 @@ export function holdingsOf(transactions: readonly InvestmentTx[]): Holding[] {
       const q = new Dec(trade.quantity);
       let costMinor = (now?.costMinor ?? 0) + (q.isPositive() ? trade.costMinor : 0);
       // Average cost: the part sold takes its share of the cost basis.
-      if (q.isNegative() && now) costMinor -= soldCost(now, q.negated().toString());
+      if (q.isNegative() && now) {
+        const cost = soldCost(now, q.negated().toString());
+        costMinor -= cost;
+        // A sell trade stores its proceeds as costMinor.
+        onSale?.({ occurredOn: t.occurredOn, realizedMinor: trade.costMinor - cost });
+      }
       held.set(trade.symbol, {
         symbol: trade.symbol,
         quantity: quantity.plus(q).toString(),
@@ -46,7 +53,25 @@ export function holdingsOf(transactions: readonly InvestmentTx[]): Holding[] {
       if (now) held.set(update.symbol, { ...now, price: update.price, pricedOn: t.occurredOn });
     }
   }
-  return [...held.values()].filter((h) => new Dec(h.quantity).greaterThan(0));
+  return held;
+}
+
+/** The holdings an investment account has today. Holdings sold to zero drop out. */
+export function holdingsOf(transactions: readonly InvestmentTx[]): Holding[] {
+  return [...fold(transactions).values()].filter((h) => new Dec(h.quantity).greaterThan(0));
+}
+
+/** Flow 8 · Realized gains of the sells between two days (inclusive), in minor units. */
+export function realizedBetween(
+  transactions: readonly InvestmentTx[],
+  from: string,
+  to: string,
+): number {
+  let total = 0;
+  fold(transactions, (sale) => {
+    if (sale.occurredOn >= from && sale.occurredOn <= to) total += sale.realizedMinor;
+  });
+  return total;
 }
 
 /** The cost basis that leaves with `quantity` units sold, at the average cost (minor units). */

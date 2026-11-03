@@ -28,15 +28,30 @@ import {
   monthTotals,
   netWorth,
   ratesOn,
+  realizedBetween,
   valueHistory,
 } from '@/domain/finance';
-import { type CurrencyCode, currency, money } from '@/domain/money';
+import {
+  type CardToPay,
+  type InsightLeg,
+  UPCOMING_DAYS,
+  balancesAt,
+  categoryShares,
+  insightPeriods,
+  lastDayOf,
+  monthEnds,
+  periodTotals,
+  shiftMonth,
+  upcoming,
+} from '@/domain/insights';
+import { type CurrencyCode, type Money, convert, currency, money } from '@/domain/money';
 import { type DayEntry, type Transaction, toDayEntry } from '@/domain/ledger';
 import type {
   AccountBalance,
   AccountDetail,
   AccountMonth,
   CategoryUsage,
+  InsightsView,
   LedgerQueries,
   MonthToDate,
   Query,
@@ -47,7 +62,7 @@ import type {
   SeriesView,
   StoredTransaction,
 } from '@/domain/ports';
-import { type LocalDate, firstOfMonth, localDate } from '@/domain/time';
+import { type LocalDate, addDays, firstOfMonth, localDate } from '@/domain/time';
 
 import type { ChangeFeed } from './change-feed';
 import type { RunaDatabase } from './database';
@@ -274,49 +289,51 @@ export class SqliteLedgerQueries implements LedgerQueries {
   }
 
   investment(accountId: string): Query<InvestmentView | null> {
-    return this.live(`investment:${accountId}`, () => {
-      const row = this.db
-        .select()
-        .from(accounts)
-        .where(and(eq(accounts.id, accountId), isNull(accounts.deletedAt)))
-        .get();
-      const account = row ? withCardTerms(this.db, [row])[0]! : null;
-      if (!account?.investmentTerms) return null;
-      const code = account.currency;
-      const txs = this.postedTransactions(accountId);
-      const value = money(this.accountTotals(accountId).get(accountId) ?? 0, code);
-      const held = holdingsOf(txs);
-      const summary = investmentSummary(value, held);
+    return this.live(`investment:${accountId}`, () => this.investmentOf(accountId));
+  }
 
-      // Revaluations: each with the value after it; `revalued` = all their Unrealized G/L legs.
-      const history = valueHistory(txs, accountId, code);
-      const revalued = history.revalued.amountMinor;
-      const revaluations: InvestmentView['revaluations'] = history.changes
-        .filter((c) => c.kind === 'revaluation')
-        .map(({ id, occurredOn, valueAfter, difference }) => ({
-          id,
-          occurredOn,
-          valueAfter,
-          difference,
-        }));
-      const holdingsMode = account.investmentTerms.trackBy === 'holdings';
-      const gain = holdingsMode ? summary.gain : money(revalued, code);
-      const cost = holdingsMode ? summary.costMinor : value.amountMinor - revalued;
-      return {
-        account,
-        trackBy: account.investmentTerms.trackBy,
-        value,
-        holdings: held.map((h) => {
-          const worth = holdingValue(h, code);
-          return { ...h, value: worth, gain: money(worth.amountMinor - h.costMinor, code) };
-        }),
-        cash: summary.cash,
-        gain,
-        gainShare: cost > 0 ? gain.amountMinor / cost : null,
-        lastRevaluedOn: revaluations[0]?.occurredOn ?? null,
-        revaluations,
-      };
-    });
+  private investmentOf(accountId: string): InvestmentView | null {
+    const row = this.db
+      .select()
+      .from(accounts)
+      .where(and(eq(accounts.id, accountId), isNull(accounts.deletedAt)))
+      .get();
+    const account = row ? withCardTerms(this.db, [row])[0]! : null;
+    if (!account?.investmentTerms) return null;
+    const code = account.currency;
+    const txs = this.postedTransactions(accountId);
+    const value = money(this.accountTotals(accountId).get(accountId) ?? 0, code);
+    const held = holdingsOf(txs);
+    const summary = investmentSummary(value, held);
+
+    // Revaluations: each with the value after it; `revalued` = all their Unrealized G/L legs.
+    const history = valueHistory(txs, accountId, code);
+    const revalued = history.revalued.amountMinor;
+    const revaluations: InvestmentView['revaluations'] = history.changes
+      .filter((c) => c.kind === 'revaluation')
+      .map(({ id, occurredOn, valueAfter, difference }) => ({
+        id,
+        occurredOn,
+        valueAfter,
+        difference,
+      }));
+    const holdingsMode = account.investmentTerms.trackBy === 'holdings';
+    const gain = holdingsMode ? summary.gain : money(revalued, code);
+    const cost = holdingsMode ? summary.costMinor : value.amountMinor - revalued;
+    return {
+      account,
+      trackBy: account.investmentTerms.trackBy,
+      value,
+      holdings: held.map((h) => {
+        const worth = holdingValue(h, code);
+        return { ...h, value: worth, gain: money(worth.amountMinor - h.costMinor, code) };
+      }),
+      cash: summary.cash,
+      gain,
+      gainShare: cost > 0 ? gain.amountMinor / cost : null,
+      lastRevaluedOn: revaluations[0]?.occurredOn ?? null,
+      revaluations,
+    };
   }
 
   asset(accountId: string): Query<AssetView | null> {
@@ -730,54 +747,56 @@ export class SqliteLedgerQueries implements LedgerQueries {
   }
 
   cardStatus(accountId: string, day: LocalDate): Query<CardStatus | null> {
-    return this.live(`card:${accountId}:${day}`, () => {
-      const row = this.db
-        .select()
-        .from(accounts)
-        .where(and(eq(accounts.id, accountId), isNull(accounts.deletedAt)))
-        .get();
-      const [account] = row ? withCardTerms(this.db, [row]) : [];
-      if (!account?.cardTerms) return null;
-      const movements = this.db
-        .select({
-          transactionId: transactions.id,
-          occurredOn: transactions.occurredOn,
-          kind: transactions.kind,
-          amountMinor: postings.amountMinor,
-          installmentMonths: transactions.installmentMonths,
-          installmentFirstStatement: transactions.installmentFirstStatement,
-        })
-        .from(postings)
-        .innerJoin(transactions, eq(transactions.id, postings.transactionId))
-        .where(
-          and(
-            eq(postings.accountId, accountId),
-            isNull(transactions.deletedAt),
-            inArray(transactions.status, COUNTED),
-          ),
-        )
-        .all()
-        .map((m) => ({
-          transactionId: m.transactionId,
-          occurredOn: localDate(m.occurredOn),
-          kind: m.kind,
-          amount: money(m.amountMinor, account.currency),
-          installments:
-            m.installmentMonths && m.installmentFirstStatement
-              ? {
-                  months: m.installmentMonths,
-                  firstStatement: localDate(m.installmentFirstStatement),
-                }
-              : null,
-        }));
-      const balance = money(this.accountTotals(accountId).get(accountId) ?? 0, account.currency);
-      return cardStatus({
-        terms: account.cardTerms,
-        currency: account.currency,
-        balance,
-        movements,
-        today: day,
-      });
+    return this.live(`card:${accountId}:${day}`, () => this.cardStatusOf(accountId, day));
+  }
+
+  private cardStatusOf(accountId: string, day: LocalDate): CardStatus | null {
+    const row = this.db
+      .select()
+      .from(accounts)
+      .where(and(eq(accounts.id, accountId), isNull(accounts.deletedAt)))
+      .get();
+    const [account] = row ? withCardTerms(this.db, [row]) : [];
+    if (!account?.cardTerms) return null;
+    const movements = this.db
+      .select({
+        transactionId: transactions.id,
+        occurredOn: transactions.occurredOn,
+        kind: transactions.kind,
+        amountMinor: postings.amountMinor,
+        installmentMonths: transactions.installmentMonths,
+        installmentFirstStatement: transactions.installmentFirstStatement,
+      })
+      .from(postings)
+      .innerJoin(transactions, eq(transactions.id, postings.transactionId))
+      .where(
+        and(
+          eq(postings.accountId, accountId),
+          isNull(transactions.deletedAt),
+          inArray(transactions.status, COUNTED),
+        ),
+      )
+      .all()
+      .map((m) => ({
+        transactionId: m.transactionId,
+        occurredOn: localDate(m.occurredOn),
+        kind: m.kind,
+        amount: money(m.amountMinor, account.currency),
+        installments:
+          m.installmentMonths && m.installmentFirstStatement
+            ? {
+                months: m.installmentMonths,
+                firstStatement: localDate(m.installmentFirstStatement),
+              }
+            : null,
+      }));
+    const balance = money(this.accountTotals(accountId).get(accountId) ?? 0, account.currency);
+    return cardStatus({
+      terms: account.cardTerms,
+      currency: account.currency,
+      balance,
+      movements,
+      today: day,
     });
   }
 
@@ -942,6 +961,166 @@ export class SqliteLedgerQueries implements LedgerQueries {
    * Synchronous drivers: `get` runs now, `observe` re-runs after every write. One object per key,
    * so screens can call a query in render and hand it straight to useObservable.
    */
+  insights(month: LocalDate, today: LocalDate): Query<InsightsView> {
+    return this.live(`insights:${firstOfMonth(month)}:${today}`, () =>
+      this.insightsOf(month, today),
+    );
+  }
+
+  private insightsOf(month: LocalDate, today: LocalDate): InsightsView {
+    const periods = insightPeriods(month, today);
+    const end = periods.current.to;
+    const legs: InsightLeg[] = this.db
+      .select({
+        accountId: postings.accountId,
+        categoryId: postings.categoryId,
+        amountMinor: postings.amountMinor,
+        currency: postings.currency,
+        baseAmountMinor: postings.amountBaseMinor,
+        occurredOn: transactions.occurredOn,
+      })
+      .from(postings)
+      .innerJoin(transactions, eq(transactions.id, postings.transactionId))
+      .where(and(isNull(transactions.deletedAt), inArray(transactions.status, COUNTED)))
+      .all()
+      .map((row) => ({
+        accountId: row.accountId,
+        categoryId: row.categoryId,
+        amount: money(row.amountMinor, currency(row.currency)),
+        occurredOn: localDate(row.occurredOn),
+        baseAmountMinor: row.baseAmountMinor,
+      }));
+    const allAccounts = withCardTerms(
+      this.db,
+      this.db
+        .select()
+        .from(accounts)
+        .where(isNull(accounts.deletedAt))
+        .orderBy(asc(accounts.sortOrder), asc(accounts.name))
+        .all(),
+    );
+    const categoryInfo = new Map(
+      this.db
+        .select({
+          id: categories.id,
+          type: categories.type,
+          parentId: categories.parentId,
+          deletedAt: categories.deletedAt,
+        })
+        .from(categories)
+        .all()
+        .map((c) => [
+          c.id,
+          { id: c.id, type: c.type as CategoryType, parentId: c.parentId, deleted: !!c.deletedAt },
+        ]),
+    );
+    const rates = this.allRates();
+    const firstDay = legs.reduce<LocalDate | null>(
+      (min, leg) => (!min || leg.occurredOn < min ? leg.occurredOn : min),
+      null,
+    );
+    const firstMonth = firstDay ? firstOfMonth(firstDay) : null;
+    // Archived accounts count only while they still had money that day.
+    const worthAt = (day: LocalDate) =>
+      netWorth(
+        balancesAt(legs, allAccounts, day).filter(
+          (b) => !b.account.archived || b.balance.amountMinor !== 0,
+        ),
+        ratesOn(rates, BASE_CURRENCY, day),
+      );
+    const previousMonth = shiftMonth(periods.current.from, -1);
+    const toBase = (value: Money) => {
+      if (value.currency === BASE_CURRENCY) return value.amountMinor;
+      const rate = ratesOn(rates, BASE_CURRENCY, end).get(value.currency);
+      return rate ? convert(value, rate).amountMinor : 0;
+    };
+    const open = allAccounts.filter((a) => !a.archived);
+    const investments = open.filter((a) => a.type === 'investment');
+    const yearStart = localDate(`${end.slice(0, 4)}-01-01`);
+    const cards = open.filter((a) => a.type === 'credit_card');
+    const statuses = periods.isCurrent
+      ? cards.flatMap((card) => {
+          const status = this.cardStatusOf(card.id, today);
+          return status
+            ? [{ account: card, toPay: status.toPay, dueOn: status.statement.dueOn } as CardToPay]
+            : [];
+        })
+      : [];
+    const unpaid = statuses.filter((c) => c.toPay.amountMinor > 0);
+    const hasPrevious = !!firstMonth && firstMonth <= previousMonth;
+    return {
+      isCurrent: periods.isCurrent,
+      period: periods.current,
+      previousPeriod: periods.previous,
+      firstMonth,
+      netWorth: worthAt(end),
+      previousNetWorth: hasPrevious ? worthAt(lastDayOf(previousMonth)).total : null,
+      history: monthEnds(end, 12, firstMonth).map((day) => ({ day, total: worthAt(day).total })),
+      investments: {
+        unrealized: periods.isCurrent
+          ? money(
+              investments.reduce(
+                (sum, a) => sum + toBase(this.investmentOf(a.id)?.gain ?? money(0, a.currency)),
+                0,
+              ),
+              BASE_CURRENCY,
+            )
+          : null,
+        realizedThisYear: money(
+          investments.reduce(
+            (sum, a) =>
+              sum +
+              toBase(
+                money(realizedBetween(this.postedTransactions(a.id), yearStart, end), a.currency),
+              ),
+            0,
+          ),
+          BASE_CURRENCY,
+        ),
+      },
+      cards: {
+        count: cards.length,
+        toPay: periods.isCurrent
+          ? money(
+              unpaid.reduce((sum, c) => sum + toBase(c.toPay), 0),
+              BASE_CURRENCY,
+            )
+          : null,
+        dueOn: unpaid.reduce<LocalDate | null>(
+          (min, c) => (!min || c.dueOn < min ? c.dueOn : min),
+          null,
+        ),
+      },
+      totals: periodTotals(legs, periods.current, categoryInfo, rates),
+      previousTotals: hasPrevious
+        ? periodTotals(legs, periods.previous, categoryInfo, rates)
+        : null,
+      expenseShares: categoryShares(legs, periods.current, 'expense', categoryInfo, rates),
+      incomeShares: categoryShares(legs, periods.current, 'income', categoryInfo, rates),
+      upcoming: periods.isCurrent
+        ? upcoming(this.scheduledThrough(addDays(today, UPCOMING_DAYS - 1)), statuses, today, rates)
+        : null,
+    };
+  }
+
+  /** Scheduled entries on or before `day`, oldest first (overdue ones included). */
+  private scheduledThrough(day: LocalDate): DayEntry[] {
+    const rows = this.db
+      .select()
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.status, 'scheduled'),
+          lte(transactions.occurredOn, day),
+          isNull(transactions.deletedAt),
+          inArray(transactions.kind, DAY_LIST_KINDS),
+        ),
+      )
+      .orderBy(asc(transactions.occurredOn), asc(transactions.occurredAt), asc(transactions.seq))
+      .all();
+    return this.toEntries(rows);
+  }
+
   private live<T>(key: string, run: () => T): Query<T> {
     const cached = this.queries.get(key) as Query<T> | undefined;
     if (cached) return cached;

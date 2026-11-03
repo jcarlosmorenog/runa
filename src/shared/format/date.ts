@@ -52,6 +52,12 @@ export function formatMonthYear(day: LocalDate, language: AppLanguage): string {
   return noDots(format(day, language, { month: 'short', year: 'numeric' }));
 }
 
+/** October 2026 / octubre 2026: the Insights month picker (Flow 8 B). */
+export function formatMonthLong(day: LocalDate, language: AppLanguage): string {
+  const text = format(day, language, { month: 'long', year: 'numeric' }).replace(' de ', ' ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 /** A day as a native picker's Date: noon in the phone's time zone, so it never shifts a day. */
 export function dateOfDay(day: LocalDate): Date {
   const { year, month, day: date } = dateParts(day);

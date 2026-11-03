@@ -2,10 +2,12 @@ import type { Account } from '../accounts/account';
 import type { LoanTerms } from '../accounts/loan-terms';
 import type { Category, CategoryType } from '../categories/category';
 import type { CardStatus } from '../finance/card-statement';
+import type { MonthTotals } from '../finance/month-to-date';
 import type { NetWorth } from '../finance/net-worth';
 import type { DatedRate } from '../finance/rates';
 import type { ValueChange } from '../finance/value-history';
 import type { DayEntry } from '../ledger/day-entry';
+import type { CategoryShare, Period, UpcomingItem } from '../insights/insights';
 import type { Holding } from '../ledger/investment';
 import type { Transaction } from '../ledger/transaction';
 import type { CurrencyCode, FxRate, Money } from '../money';
@@ -108,7 +110,40 @@ export interface LedgerQueries {
   rates(): Query<DatedRate[]>;
   /** Newest cached Banxico rate between two currencies, either direction; null offline-only. */
   referenceRate(base: CurrencyCode, quote: CurrencyCode): Query<ReferenceRate | null>;
+  /** Flow 8 · Insights for the month of `month` as of `today`, in the base currency. */
+  insights(month: LocalDate, today: LocalDate): Query<InsightsView>;
 }
+
+/** Flow 8 · Insights: worth, this month, by category and what's coming. */
+export type InsightsView = {
+  readonly isCurrent: boolean;
+  /** 1st–today (current month) or the full month; previous = the same days or the full month. */
+  readonly period: Period;
+  readonly previousPeriod: Period;
+  /** The first month with any entry; null on an empty ledger. */
+  readonly firstMonth: LocalDate | null;
+  /** At the end of the period. */
+  readonly netWorth: NetWorth;
+  /** Net worth at the end of the previous month; null before the first month. */
+  readonly previousNetWorth: Money | null;
+  /** Month-end net worth for up to 12 months, oldest first, ending at the period end. */
+  readonly history: readonly { readonly day: LocalDate; readonly total: Money }[];
+  /** Unrealized gain today (current month only) and gains realized this year to the period end. */
+  readonly investments: { readonly unrealized: Money | null; readonly realizedThisYear: Money };
+  /** Credit cards: To pay and the nearest due day (current month only). */
+  readonly cards: {
+    readonly count: number;
+    readonly toPay: Money | null;
+    readonly dueOn: LocalDate | null;
+  };
+  readonly totals: MonthTotals;
+  /** null when the previous period is before the first month ("— first month"). */
+  readonly previousTotals: MonthTotals | null;
+  readonly expenseShares: readonly CategoryShare[];
+  readonly incomeShares: readonly CategoryShare[];
+  /** Next 30 days (current month only). */
+  readonly upcoming: { readonly items: readonly UpcomingItem[]; readonly setAside: Money } | null;
+};
 
 /** A loan as the Accounts row and Loan detail show it (Flow 5 A, E). */
 export type LoanView = {

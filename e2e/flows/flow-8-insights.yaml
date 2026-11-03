@@ -1,0 +1,73 @@
+appId: com.cmoreno-9930.runa
+name: Flow 8 A-D - Insights home, Upcoming, Set aside
+---
+# Notion page 7, Flow 8: a food expense today and Rent scheduled in 5 days. Insights shows this
+# month, By category and Upcoming; the Set aside chip opens the sheet (outgoing vs liquid now).
+- runFlow: ../subflows/launch.yaml
+- extendedWaitUntil:
+    visible:
+      id: home-mark
+    timeout: 60000
+- tapOn:
+    id: amount
+- inputText: '250'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- tapOn:
+    id: pick-category
+- tapOn:
+    id: category-Food
+- tapOn:
+    id: add-entry
+- assertVisible: Expense added
+- repeat:
+    times: 5
+    commands:
+      - tapOn:
+          id: next-day
+- tapOn:
+    id: amount
+- inputText: '1800'
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- tapOn:
+    id: pick-category
+- tapOn:
+    id: category-Food
+- tapOn:
+    id: description
+- inputText: Rent
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- scrollUntilVisible:
+    element:
+      id: add-entry
+    centerElement: true
+- tapOn:
+    id: add-entry
+- assertVisible: Expense scheduled
+
+- tapOn:
+    id: tab-insights
+- extendedWaitUntil:
+    visible:
+      id: insights-month
+    timeout: 10000
+- assertVisible:
+    id: insights-next
+    enabled: false
+- takeScreenshot: insights-1-top
+- scrollUntilVisible:
+    element:
+      id: insights-upcoming
+    centerElement: true
+- assertVisible: 'Set aside 1,800.00'
+- assertVisible: '.*Rent.*'
+- takeScreenshot: insights-2-upcoming
+- tapOn:
+    id: insights-set-aside
+- assertVisible:
+    id: set-aside
+- assertVisible: 'Next 30 days · outgoing'
+- takeScreenshot: insights-3-set-aside
+- tapOn:
+    id: set-aside-done
+- assertVisible:
+    id: insights-upcoming

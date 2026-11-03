@@ -1,4 +1,4 @@
-import { Stack } from 'expo-router';
+import { Stack, router } from 'expo-router';
 import { useState } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
@@ -7,7 +7,7 @@ import { ServicesProvider } from '@/di';
 import { AppLockGate, HideAmountsSync, RemindersSync, ThemeSync } from '@/features/settings';
 import { useT } from '@/shared/i18n';
 import { useObservable } from '@/shared/use-observable';
-import { KeyboardDoneBar, ToastProvider, useTheme } from '@/ui';
+import { HeaderButton, KeyboardDoneBar, ToastProvider, useTheme } from '@/ui';
 
 export default function RootLayout() {
   const [services] = useState(createAppServices);
@@ -183,6 +183,23 @@ export default function RootLayout() {
                   options={{
                     presentation: 'modal',
                     contentStyle: { backgroundColor: colors.screenBg },
+                  }}
+                />
+                <Stack.Screen
+                  name="set-aside"
+                  options={{
+                    ...sheet,
+                    title: t('insights.setAsideTitle'),
+                    headerStyle: { backgroundColor: colors.surface },
+                    headerRight: () => (
+                      <HeaderButton
+                        label={t('insights.done')}
+                        onPress={() => router.back()}
+                        testID="set-aside-done"
+                      />
+                    ),
+                    sheetAllowedDetents: [0.75, 1],
+                    contentStyle: { backgroundColor: colors.surface },
                   }}
                 />
                 <Stack.Screen

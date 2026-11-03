@@ -1,13 +1,3 @@
-import { useT } from '@/shared/i18n';
-import { PlaceholderScreen } from '@/ui';
+import { InsightsScreen } from '@/features/insights';
 
-export default function InsightsTab() {
-  const { t } = useT();
-  return (
-    <PlaceholderScreen
-      icon="chart-column"
-      title={t('tabs.insights')}
-      message={t('tabs.comingSoon')}
-    />
-  );
-}
+export default InsightsScreen;

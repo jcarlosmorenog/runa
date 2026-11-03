@@ -67,6 +67,7 @@ export {
   investmentSummary,
   parsePositiveDecimal,
   parseSymbol,
+  realizedBetween,
   realizedGain,
   revaluationOf,
   soldCost,

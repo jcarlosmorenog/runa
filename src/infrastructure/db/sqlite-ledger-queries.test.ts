@@ -243,3 +243,58 @@ describe('categories screen queries (Flow 7)', () => {
     );
   });
 });
+
+describe('insights (Flow 8)', () => {
+  test('net worth with last month and a history; this month vs the same days; by category; upcoming', async () => {
+    const { repos, record } = await setup();
+    await repos.transactions.saveTransaction(
+      aTransaction(
+        buildTransaction('opening_balance', { accountId: ACCOUNTS.bbva, balance: mxn(10000) }),
+        {
+          id: 'open',
+          occurredOn: localDate('2026-09-01'),
+          occurredAt: Date.parse('2026-09-01T12:00:00Z'),
+        },
+      ),
+    );
+    await record({ day: localDate('2026-09-10'), amount: mxn(400) });
+    await record({
+      kind: 'income',
+      categoryId: CATEGORIES.salary,
+      amount: mxn(2000),
+      day: localDate('2026-10-02'),
+    });
+    await record({ amount: mxn(250), day: localDate('2026-10-05') });
+    await record({ description: 'Rent', amount: mxn(1800), day: localDate('2026-10-20') });
+
+    const view = await repos.ledger.insights(TODAY, TODAY).get();
+    expect(view).toMatchObject({
+      isCurrent: true,
+      period: { from: '2026-10-01', to: '2026-10-14' },
+      previousPeriod: { from: '2026-09-01', to: '2026-09-14' },
+      firstMonth: '2026-09-01',
+      previousNetWorth: mxn(9600),
+    });
+    expect(view.netWorth.total).toEqual(mxn(11350));
+    expect(view.history.map((p) => [p.day, p.total.amountMinor])).toEqual([
+      ['2026-09-30', 960000],
+      ['2026-10-14', 1135000],
+    ]);
+    expect(view.totals).toMatchObject({ income: mxn(2000), expenses: mxn(250), net: mxn(1750) });
+    expect(view.previousTotals).toMatchObject({ expenses: mxn(400) });
+    expect(view.expenseShares).toEqual([
+      { categoryId: CATEGORIES.food, total: mxn(250), share: 1 },
+    ]);
+    expect(view.upcoming?.items.map((i) => i.day)).toEqual(['2026-10-20']);
+    expect(view.upcoming?.setAside).toEqual(mxn(1800));
+
+    const september = await repos.ledger.insights(localDate('2026-09-15'), TODAY).get();
+    expect(september).toMatchObject({
+      isCurrent: false,
+      previousNetWorth: null,
+      previousTotals: null,
+      upcoming: null,
+    });
+    expect(september.netWorth.total).toEqual(mxn(9600));
+  });
+});

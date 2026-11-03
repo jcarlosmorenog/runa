@@ -6,10 +6,11 @@ export {
   formatDayMonth,
   formatDayRange,
   formatMonth,
+  formatMonthLong,
   formatMonthYear,
   formatShortDay,
   formatWeekday,
 } from './date';
 export { type AmountSign, MINUS, formatAmount, formatWholeAmount, spokenAmount } from './money';
-export { formatRatePercent } from './percent';
+export { formatPercent, formatRatePercent } from './percent';
 export { formatDecimal, formatQuantity } from './decimal';

@@ -33,6 +33,10 @@ const light = {
   toastAction: '#86EFAC',
   toastActionBg: '#FFFFFF1F',
   shadow: '#00000033',
+  /** Insights assets bar (Flow 8): validated categorical set, Liquid · Investments · Other. */
+  chartLiquid: '#1C7C3F',
+  chartInvest: '#2a78d6',
+  chartOther: '#eda100',
   /** App lock cover (Flow 1 · 11): the same opaque green in light and dark. */
   lockBg: '#0F2A1A',
   lockText: '#FFFFFF',
@@ -73,6 +77,10 @@ const dark: ThemeColors = {
   toastAction: '#86EFAC',
   toastActionBg: '#FFFFFF1F',
   shadow: '#00000080',
+  /** Insights assets bar: the dark steps of the same set (validated on #1a1a19). */
+  chartLiquid: '#239B4B',
+  chartInvest: '#3987e5',
+  chartOther: '#c98500',
   /** App lock cover (Flow 1 · 11): the same opaque green in light and dark. */
   lockBg: '#0F2A1A',
   lockText: '#FFFFFF',
