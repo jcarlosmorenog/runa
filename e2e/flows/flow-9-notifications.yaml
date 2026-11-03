@@ -24,8 +24,11 @@ name: Flow 9 F - Notifications
       - tapOn: Allow
 - assertVisible: '.*due in 3 days\.'
 - takeScreenshot: notif-1-allowed
+# The first tap after the iOS permission prompt can be lost.
+- waitForAnimationToEnd
 - tapOn:
     id: notifications-days-5
+    retryTapIfNoChange: true
 - assertVisible: '.*due in 5 days\.'
 - takeScreenshot: notif-2-five-days
 - tapOn: Settings
