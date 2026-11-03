@@ -16,15 +16,23 @@ const toUser = (session: Session | null): AuthUser | null =>
       }
     : null;
 
+/** `auth.email.otp_expiry` in supabase/config.toml. */
+const CODE_LIFETIME_MS = 600_000;
+
 /**
  * Email OTP over Supabase Auth (R1): sign-ups are off, so `shouldCreateUser: false`; any refusal
- * other than rate limits still reads "sent" (Flow 1 · 1 never says who is invited). Not yet run
- * against a real project (Build plan §7).
+ * other than rate limits still reads "sent" (Flow 1 · 1 never says who is invited). Tested live
+ * against runa-dev (`pnpm test:supabase`).
  */
 export class SupabaseEmailAuth implements EmailAuth {
   private readonly query: Query<AuthUser | null>;
+  /** When each email's last code went out, to tell a typo from an expired code. */
+  private readonly sentAt = new Map<string, number>();
 
-  constructor(private readonly client: SupabaseClient) {
+  constructor(
+    private readonly client: SupabaseClient,
+    private readonly now: () => number = Date.now,
+  ) {
     this.query = {
       get: async () => toUser((await client.auth.getSession()).data.session),
       observe: (listener) => {
@@ -45,7 +53,10 @@ export class SupabaseEmailAuth implements EmailAuth {
       email,
       options: { shouldCreateUser: false },
     });
-    if (!error) return 'sent';
+    if (!error) {
+      this.sentAt.set(email, this.now());
+      return 'sent';
+    }
     if (isNetwork(error)) return 'offline';
     if (error.status === 429) return 'rate_limited';
     return 'sent';
@@ -56,8 +67,9 @@ export class SupabaseEmailAuth implements EmailAuth {
     if (!error) return 'ok';
     if (isNetwork(error)) return 'offline';
     if (error.status === 429) return 'locked';
-    if (/expired/i.test(error.message)) return 'expired';
-    return 'invalid';
+    // Supabase answers "Token has expired or is invalid" to both: only the age of the code tells.
+    const sentAt = this.sentAt.get(email);
+    return sentAt !== undefined && this.now() - sentAt >= CODE_LIFETIME_MS ? 'expired' : 'invalid';
   }
 
   async signOut(): Promise<void> {
