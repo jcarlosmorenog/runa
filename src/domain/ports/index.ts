@@ -2,6 +2,7 @@ export type { AccountReader, AccountWriter } from './account-repository';
 export type { CategoryReader, CategoryWriter } from './category-repository';
 export type { Clock } from './clock';
 export type { DeviceAuth, DeviceAuthKind, DeviceAuthResult } from './device-auth';
+export type { ExportFile, FileExporter } from './file-exporter';
 export type { FxRateReader, FxRateWriter, RateKey } from './fx-rate-repository';
 export type { IdGenerator } from './id-generator';
 export type {

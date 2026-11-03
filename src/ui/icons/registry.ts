@@ -14,6 +14,7 @@ import Bed from 'lucide-react-native/icons/bed';
 import Beer from 'lucide-react-native/icons/beer';
 import Bike from 'lucide-react-native/icons/bike';
 import BookOpen from 'lucide-react-native/icons/book-open';
+import Braces from 'lucide-react-native/icons/braces';
 import Briefcase from 'lucide-react-native/icons/briefcase';
 import Building from 'lucide-react-native/icons/building';
 import Bus from 'lucide-react-native/icons/bus';
@@ -50,6 +51,7 @@ import Dumbbell from 'lucide-react-native/icons/dumbbell';
 import Ellipsis from 'lucide-react-native/icons/ellipsis';
 import Eye from 'lucide-react-native/icons/eye';
 import EyeOff from 'lucide-react-native/icons/eye-off';
+import FileSpreadsheet from 'lucide-react-native/icons/file-spreadsheet';
 import FileText from 'lucide-react-native/icons/file-text';
 import Film from 'lucide-react-native/icons/film';
 import FingerprintPattern from 'lucide-react-native/icons/fingerprint-pattern';
@@ -103,6 +105,7 @@ import Scissors from 'lucide-react-native/icons/scissors';
 import Search from 'lucide-react-native/icons/search';
 import Settings from 'lucide-react-native/icons/settings';
 import Shapes from 'lucide-react-native/icons/shapes';
+import Share from 'lucide-react-native/icons/share';
 import Shield from 'lucide-react-native/icons/shield';
 import Ship from 'lucide-react-native/icons/ship';
 import Shirt from 'lucide-react-native/icons/shirt';
@@ -153,6 +156,7 @@ export const icons = {
   beer: Beer,
   bike: Bike,
   'book-open': BookOpen,
+  braces: Braces,
   briefcase: Briefcase,
   building: Building,
   bus: Bus,
@@ -189,6 +193,7 @@ export const icons = {
   ellipsis: Ellipsis,
   eye: Eye,
   'eye-off': EyeOff,
+  'file-spreadsheet': FileSpreadsheet,
   'file-text': FileText,
   film: Film,
   'fingerprint-pattern': FingerprintPattern,
@@ -242,6 +247,7 @@ export const icons = {
   search: Search,
   settings: Settings,
   shapes: Shapes,
+  share: Share,
   shield: Shield,
   ship: Ship,
   shirt: Shirt,

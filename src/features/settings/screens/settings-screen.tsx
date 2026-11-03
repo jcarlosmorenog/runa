@@ -108,6 +108,17 @@ export function SettingsScreen() {
       <Text style={[typography.subhead, styles.caption, { color: colors.textSecondary }]}>
         {t('security.hideCaption')}
       </Text>
+
+      <SectionLabel>{t('export.data')}</SectionLabel>
+      <Surface padded={false}>
+        <DetailRow
+          icon="share"
+          label={t('export.title')}
+          value={t('export.rowValue')}
+          onPress={() => router.push('/settings/export')}
+          testID="settings-export"
+        />
+      </Surface>
       <Text style={[typography.subhead, styles.footer, { color: colors.textSecondary }]}>
         {t('settings.version', { version: Constants.expoConfig?.version ?? '' })}
       </Text>

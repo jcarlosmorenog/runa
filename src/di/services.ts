@@ -99,6 +99,13 @@ import {
   sellHolding,
   updateInvestment,
 } from '@/application/investments';
+import {
+  type ExportInput,
+  type ExportPreview,
+  type ExportRange,
+  exportData,
+  exportPreview,
+} from '@/application/export';
 import { addManualRate, deleteManualRate } from '@/application/rates';
 import {
   type AuthPrompt,
@@ -119,8 +126,10 @@ import type {
   AccountWriter,
   CategoryReader,
   CategoryWriter,
+  Clock,
   DeviceAuth,
   DeviceAuthResult,
+  FileExporter,
   FxRateReader,
   FxRateWriter,
   IdGenerator,
@@ -210,6 +219,12 @@ export type Services = {
   /** Flow 9 E · Hide amounts: on right away; off asks Face ID. */
   hideAmounts(): Promise<void>;
   showAmounts(prompt: AuthPrompt): Promise<DeviceAuthResult>;
+  /** Flow 9 I · Export: Face ID, then the CSV / JSON file in the share sheet. */
+  exportData(
+    input: ExportInput,
+    prompt: AuthPrompt,
+  ): Promise<DeviceAuthResult | 'shared' | 'cancelled'>;
+  exportPreview(format: ExportInput['format'], range: ExportRange): Promise<ExportPreview>;
   finishSetup(progress: SetupProgress, language: SeedLanguage): Promise<void>;
   leaveSetup(): Promise<void>;
   /** Development builds only: skips setup with the mocks' sample accounts. */
@@ -270,8 +285,16 @@ export function bindServices(
   {
     ids,
     calendar,
+    clock,
     deviceAuth,
-  }: { ids: IdGenerator; calendar: LocalCalendar; deviceAuth: DeviceAuth },
+    files,
+  }: {
+    ids: IdGenerator;
+    calendar: LocalCalendar;
+    clock: Clock;
+    deviceAuth: DeviceAuth;
+    files: FileExporter;
+  },
 ): Services {
   const security = { settings: repos.settings, deviceAuth };
   return {
@@ -320,6 +343,9 @@ export function bindServices(
     setRequireAfter: (requireAfter) => setRequireAfter(security, requireAfter),
     hideAmounts: () => hideAmounts(security),
     showAmounts: (prompt) => showAmounts(security, prompt),
+    exportData: (input, prompt) =>
+      exportData({ ...repos, calendar, clock, deviceAuth, files }, input, prompt),
+    exportPreview: (format, range) => exportPreview({ ...repos, calendar, clock }, format, range),
     finishSetup: (progress, language) =>
       finishSetup({ ...repos, ids, calendar }, progress, language),
     leaveSetup: () => leaveSetup({ ...repos, calendar }),

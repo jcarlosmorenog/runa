@@ -136,6 +136,12 @@ export class InMemoryTransactionRepository implements TransactionReader, Transac
       .sort((a, b) => a.occurredAt - b.occurredAt || (a.seq ?? 0) - (b.seq ?? 0));
   }
 
+  async allTransactions() {
+    return [...this.rows.values()]
+      .filter((t) => !this.deleted.has(t.id))
+      .sort((a, b) => a.occurredAt - b.occurredAt || (a.seq ?? 0) - (b.seq ?? 0));
+  }
+
   async seriesTransactions(scheduleId: string) {
     return [...this.rows.values()]
       .filter((t) => !this.deleted.has(t.id) && t.scheduleId === scheduleId)

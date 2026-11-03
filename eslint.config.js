@@ -97,7 +97,7 @@ const NO_FRAMEWORK = {
         'react-native',
         'react-native*',
         'expo',
-        'expo*',
+        'expo-*',
         '@expo/*',
         '@react-native*',
       ],

@@ -6,6 +6,8 @@ export interface TransactionReader {
   countCategoryUses(categoryIds: readonly string[]): Promise<number>;
   /** Live transactions with a posting on this account, oldest first. */
   accountTransactions(accountId: string): Promise<Transaction[]>;
+  /** Every live transaction, oldest first (Export, sync). */
+  allTransactions(): Promise<Transaction[]>;
   /** Live occurrences of a series, oldest first. */
   seriesTransactions(scheduleId: string): Promise<Transaction[]>;
 }

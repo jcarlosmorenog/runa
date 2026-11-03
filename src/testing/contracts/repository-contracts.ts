@@ -356,6 +356,7 @@ export function describeRepositoryContracts(name: string, create: () => Reposito
         (await repos.transactions.accountTransactions(ACCOUNTS.cash)).map((t) => t.id),
       ).toEqual(['t-1', 't-2']);
       expect(await repos.transactions.accountTransactions(ACCOUNTS.wiseUsd)).toEqual([]);
+      expect((await repos.transactions.allTransactions()).map((t) => t.id)).toEqual(['t-1', 't-2']);
     });
 
     test('keeps an investment’s trades and prices with the transaction', async () => {

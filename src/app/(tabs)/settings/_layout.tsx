@@ -24,6 +24,7 @@ export default function SettingsLayout() {
       <Stack.Screen name="recurring" options={{ title: t('recurring.title') }} />
       <Stack.Screen name="rates" options={{ title: t('rates.title') }} />
       <Stack.Screen name="app-lock" options={{ title: t('security.appLock') }} />
+      <Stack.Screen name="export" options={{ title: t('export.title') }} />
       <Stack.Screen name="uncategorized" options={{ title: t('categories.uncategorized') }} />
     </Stack>
   );
