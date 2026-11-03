@@ -79,7 +79,7 @@ export function SetAsideSheet() {
         <Icon
           name={short ? 'triangle-alert' : 'circle-check'}
           size={18}
-          color={short ? colors.expense : colors.income}
+          color={short ? colors.warningText : colors.income}
         />
         <View style={styles.flex}>
           <Text style={[typography.body, { color: colors.textPrimary }]}>
