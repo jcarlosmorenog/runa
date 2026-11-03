@@ -196,7 +196,7 @@ grant usage on sequence public.sync_seq to authenticated;
 
 -- The oldest app protocol the server accepts (Flow 9 H · App too old).
 create or replace function public.check_protocol(protocol int) returns void
-language plpgsql as $$
+language plpgsql immutable as $$
 begin
   if protocol < 1 then
     raise exception 'runa_protocol: update Runa to keep syncing';
@@ -211,7 +211,7 @@ create or replace function public.push_changes(batch jsonb, protocol int) return
 language plpgsql security invoker as $$
 declare
   rec jsonb;
-  entity text;
+  rec_entity text;
   rec_id text;
   stamp bigint;
   data jsonb;
@@ -224,13 +224,13 @@ begin
   end if;
   perform public.check_protocol(protocol);
   for rec in select * from jsonb_array_elements(batch) loop
-    entity := rec->>'entity';
+    rec_entity := rec->>'entity';
     rec_id := rec->>'id';
     stamp := (rec->>'updated_at')::bigint;
-    data := rec->'data';
+    data := nullif(rec->'data', 'null'::jsonb);  -- a delete sends JSON null
 
     -- Last write wins: an older version than the server's changes nothing.
-    existing := case entity
+    existing := case rec_entity
       when 'category' then (select updated_at from public.categories where id = rec_id)
       when 'account' then (select updated_at from public.accounts where id = rec_id)
       when 'schedule' then (select updated_at from public.schedules where id = rec_id)
@@ -242,15 +242,15 @@ begin
       continue;
     end if;
 
-    if entity = 'transaction' and data is not null and exists (
+    if rec_entity = 'transaction' and data is not null and exists (
       select 1 from jsonb_to_recordset(data->'postings') as p(currency text, amount_minor bigint)
       group by p.currency having sum(p.amount_minor) <> 0
     ) then
-      rejected := rejected || jsonb_build_object('entity', entity, 'id', rec_id, 'code', 'unbalanced');
+      rejected := rejected || jsonb_build_object('entity', rec_entity, 'id', rec_id, 'code', 'unbalanced');
       continue;
     end if;
 
-    if entity = 'category' then
+    if rec_entity = 'category' then
       insert into public.categories
         select (jsonb_populate_record(null::public.categories,
           (data->'row') || jsonb_build_object('owner_id', me, 'server_seq', nextval('public.sync_seq')))).*
@@ -260,7 +260,7 @@ begin
          excluded.color, excluded.hidden, excluded.sort_order, excluded.built_in, excluded.seed_key,
          excluded.created_at, excluded.updated_at, excluded.deleted_at, excluded.server_seq)
         where categories.owner_id = me;
-    elsif entity = 'account' then
+    elsif rec_entity = 'account' then
       insert into public.accounts
         select (jsonb_populate_record(null::public.accounts,
           (data->'row') || jsonb_build_object('owner_id', me, 'server_seq', nextval('public.sync_seq')))).*
@@ -290,7 +290,7 @@ begin
         insert into public.investment_terms select (jsonb_populate_record(
           null::public.investment_terms, (data->'investment_terms') || jsonb_build_object('owner_id', me))).*;
       end if;
-    elsif entity = 'schedule' then
+    elsif rec_entity = 'schedule' then
       insert into public.schedules
         select (jsonb_populate_record(null::public.schedules,
           (data->'row') || jsonb_build_object('owner_id', me, 'server_seq', nextval('public.sync_seq')))).*
@@ -302,7 +302,7 @@ begin
          excluded.start_on, excluded.next_index, excluded.next_date, excluded.created_at,
          excluded.updated_at, excluded.deleted_at, excluded.server_seq)
         where schedules.owner_id = me;
-    elsif entity = 'transaction' then
+    elsif rec_entity = 'transaction' then
       insert into public.transactions
         select (jsonb_populate_record(null::public.transactions,
           (data->'row') || jsonb_build_object('owner_id', me, 'server_seq', nextval('public.sync_seq')))).*
@@ -323,7 +323,7 @@ begin
       insert into public.postings
         select (jsonb_populate_record(null::public.postings, p || jsonb_build_object('owner_id', me))).*
         from jsonb_array_elements(coalesce(data->'postings', '[]'::jsonb)) as p;
-    elsif entity = 'fx_rate' then
+    elsif rec_entity = 'fx_rate' then
       if data is null then
         delete from public.fx_rates
           where owner_id = me and date || ':' || base || ':' || quote || ':' || source = rec_id;
