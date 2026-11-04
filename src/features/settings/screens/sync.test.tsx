@@ -38,7 +38,7 @@ async function setup({ signedIn = true } = {}) {
   const clipboard = new FakeClipboard();
   const services = await createTestServices({
     calendar: new FakeCalendar(TODAY),
-    backend: { kind: 'demo', transport: server, auth },
+    backend: { kind: 'demo', transport: server, auth, devices: server },
     connectivity,
     clipboard,
   });

@@ -1,4 +1,4 @@
-import type { SyncTransport } from '@/domain/ports';
+import type { DeviceDirectory, SignedInDevice, SyncTransport } from '@/domain/ports';
 import {
   type PullPage,
   type PushResult,
@@ -18,13 +18,16 @@ function balances(record: SyncRecord): boolean {
   return [...totals.values()].every((total) => total === 0);
 }
 
+type DeviceRow = SignedInDevice & { signedOutAt: number | null };
+
 /**
  * The sync server in memory, with the same rules as the Supabase RPCs: idempotent upserts by id,
- * last write wins per aggregate, transactions must balance, pull pages by a growing cursor.
- * Backs the transport contract tests, two-device tests and the app's demo backend.
+ * last write wins per aggregate, transactions must balance, pull pages by a growing cursor; and
+ * the signed-in devices (Flow 9 J). Backs the contract tests, two-device tests and the demo backend.
  */
-export class InMemorySyncServer implements SyncTransport {
+export class InMemorySyncServer implements SyncTransport, DeviceDirectory {
   private readonly records = new Map<string, { record: SyncRecord; seq: number }>();
+  private readonly devices = new Map<string, DeviceRow>();
   private seq = 0;
   /** The next calls fail with this (Flow 9 H error states). */
   failure: SyncErrorCode | null = null;
@@ -59,6 +62,50 @@ export class InMemorySyncServer implements SyncTransport {
       cursor: last ? String(last.seq) : cursor,
       hasMore: newer.length > page.length,
     };
+  }
+
+  async register(device: { id: string; name: string }): Promise<void> {
+    this.check();
+    const now = Date.now();
+    const row = this.devices.get(device.id);
+    this.devices.set(device.id, {
+      id: device.id,
+      name: device.name,
+      signedInAt: now,
+      lastSyncedAt: row?.lastSyncedAt ?? null,
+      signedOutAt: null,
+    });
+  }
+
+  async checkIn(device: { id: string; name: string }): Promise<{ signedOut: boolean }> {
+    this.check();
+    const row = this.devices.get(device.id);
+    if (row?.signedOutAt != null) return { signedOut: true };
+    const now = Date.now();
+    this.devices.set(device.id, {
+      id: device.id,
+      name: device.name,
+      signedInAt: row?.signedInAt ?? now,
+      lastSyncedAt: now,
+      signedOutAt: null,
+    });
+    return { signedOut: false };
+  }
+
+  async list(): Promise<readonly SignedInDevice[]> {
+    this.check();
+    return [...this.devices.values()]
+      .filter((row) => row.signedOutAt === null)
+      .sort(
+        (a, b) => (b.lastSyncedAt ?? -1) - (a.lastSyncedAt ?? -1) || b.signedInAt - a.signedInAt,
+      )
+      .map(({ signedOutAt: _, ...device }) => device);
+  }
+
+  async signOut(id: string): Promise<void> {
+    this.check();
+    const row = this.devices.get(id);
+    if (row) this.devices.set(id, { ...row, signedOutAt: Date.now() });
   }
 
   /** What the server holds (tests). */

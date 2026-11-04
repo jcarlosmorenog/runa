@@ -3,7 +3,9 @@
  */
 import { type SupabaseClient, createClient } from '@supabase/supabase-js';
 
+import type { DeviceDirectory } from '@/domain/ports';
 import { SyncError } from '@/domain/sync';
+import { describeDeviceDirectoryContract } from '@/testing/contracts/device-directory-contract';
 import { FakeCalendar } from '@/testing/fakes/fake-calendar';
 import { mxn, usd } from '@/testing/fixtures';
 import {
@@ -14,6 +16,7 @@ import {
 } from '@/testing/scenarios';
 import { createTestServices } from '@/testing/test-services';
 
+import { SupabaseDeviceDirectory } from './supabase-device-directory';
 import { SupabaseEmailAuth } from './supabase-email-auth';
 import { SupabaseSyncTransport } from './supabase-sync-transport';
 
@@ -37,6 +40,7 @@ jest.setTimeout(120_000);
 
 describeLive('Supabase (live, runa-dev)', () => {
   let admin: SupabaseClient;
+  let userId: string;
   const email = `${TEST_EMAIL_PREFIX}${Date.now()}@example.com`;
 
   /** A new app client: memory-only session, like a fresh install. */
@@ -53,7 +57,11 @@ describeLive('Supabase (live, runa-dev)', () => {
     const client = appClient();
     const auth = new SupabaseEmailAuth(client);
     expect(await auth.verifyCode(email, await signInCode())).toBe('ok');
-    return { client, auth, transport: new SupabaseSyncTransport(client) };
+    return {
+      auth,
+      transport: new SupabaseSyncTransport(client),
+      devices: new SupabaseDeviceDirectory(client),
+    };
   }
 
   async function deleteTestUsers() {
@@ -66,12 +74,34 @@ describeLive('Supabase (live, runa-dev)', () => {
   beforeAll(async () => {
     admin = createClient(URL!, SECRET!, options);
     await deleteTestUsers(); // leftovers from a run that stopped early
-    const { error } = await admin.auth.admin.createUser({ email, email_confirm: true });
+    const { data, error } = await admin.auth.admin.createUser({ email, email_confirm: true });
     if (error) throw error;
+    userId = data.user.id;
   });
 
   afterAll(async () => {
     if (admin) await deleteTestUsers();
+  });
+
+  describeDeviceDirectoryContract('SupabaseDeviceDirectory', async () => {
+    // Each test starts with no devices (the admin key bypasses RLS).
+    await admin.from('devices').delete().eq('owner_id', userId);
+    let current: DeviceDirectory = (await signedIn()).devices;
+    // `fail` swaps in a client that can't reach any server (connection refused → offline).
+    const devices: DeviceDirectory = {
+      register: (device) => current.register(device),
+      checkIn: (device) => current.checkIn(device),
+      list: () => current.list(),
+      signOut: (id) => current.signOut(id),
+    };
+    return {
+      devices,
+      fail: () => {
+        current = new SupabaseDeviceDirectory(
+          createClient('http://127.0.0.1:9', PUBLISHABLE!, options),
+        );
+      },
+    };
   });
 
   test('Flow 1 · sign in: codes are 6 digits; wrong code; unknown emails still read "sent"', async () => {
@@ -100,7 +130,7 @@ describeLive('Supabase (live, runa-dev)', () => {
     const phoneA = await createTestServices({
       calendar: new FakeCalendar(SCENARIO_DAY),
       rates: SCENARIO_RATES,
-      backend: { kind: 'supabase', transport: a.transport, auth: a.auth },
+      backend: { kind: 'supabase', ...a },
     });
     await recordScenarios(phoneA);
     const pushStarted = Date.now();
@@ -113,7 +143,7 @@ describeLive('Supabase (live, runa-dev)', () => {
       calendar: new FakeCalendar(SCENARIO_DAY),
       rates: SCENARIO_RATES,
       fresh: true,
-      backend: { kind: 'supabase', transport: b.transport, auth: b.auth },
+      backend: { kind: 'supabase', ...b },
     });
     const restoreStarted = Date.now();
     expect(await phoneB.restoreData()).toEqual({ restored: true });

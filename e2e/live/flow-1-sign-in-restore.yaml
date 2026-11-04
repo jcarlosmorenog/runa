@@ -74,9 +74,19 @@ name: Flow 1 - Sign in on runa-dev, set up, sync, restore on a new install
     id: net-balance
     text: 'Net balance from .*: -250.00 Mexican pesos'
 - takeScreenshot: live-3-restored-ledger
+# Right after Restoring the first tab tap can be lost: tap again if Accounts didn't open.
+- waitForAnimationToEnd
 - tapOn:
     id: tab-accounts
     retryTapIfNoChange: true
+- runFlow:
+    when:
+      notVisible:
+        id: account-new
+    commands:
+      - waitForAnimationToEnd
+      - tapOn:
+          id: tab-accounts
 - extendedWaitUntil:
     visible:
       id: account-row-Wise
@@ -84,3 +94,22 @@ name: Flow 1 - Sign in on runa-dev, set up, sync, restore on a new install
 - assertVisible:
     id: account-row-BBVA Oro
 - takeScreenshot: live-4-restored-accounts
+
+# Flow 9 J · Devices: both installs are listed, this one tagged.
+- tapOn:
+    id: tab-settings
+    retryTapIfNoChange: true
+- scrollUntilVisible:
+    element:
+      id: settings-devices
+- extendedWaitUntil:
+    visible: 'Devices, 2'
+    timeout: 30000
+- tapOn:
+    id: settings-devices
+- extendedWaitUntil:
+    visible:
+      id: device-this
+    timeout: 30000
+- assertVisible: '.*This iPhone.*'
+- takeScreenshot: live-5-devices

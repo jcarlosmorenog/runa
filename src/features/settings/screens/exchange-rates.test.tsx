@@ -19,6 +19,8 @@ jest.mock('expo-router', () => ({
   get router() {
     return mockRouter;
   },
+  // Devices (Settings → Account) loads on focus; these tests aren't signed in.
+  useFocusEffect: () => {},
 }));
 // SwiftUI pickers need the native runtime.
 jest.mock('@expo/ui/swift-ui', () => ({ Host: () => null, DatePicker: () => null }));

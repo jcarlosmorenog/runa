@@ -22,14 +22,14 @@ import {
 } from '@/ui';
 
 import { ProfileCard } from '../components/profile-card';
+import { useDevices } from '../hooks/use-devices';
 import { useNotificationPermission } from '../hooks/use-notification-permission';
 
 const DIVIDER = spacing.gutter + 30 + spacing.xl;
 
 /**
  * Settings (Flow 9 A): the tab header (ᚠ, sync chip) and the large title, then Profile · General ·
- * Privacy & security · Account (Sync & backup, Sign out) · Appearance, then the version. Devices
- * waits for the server (Build plan §7).
+ * Privacy & security · Account (Sync & backup, Devices, Sign out) · Appearance, then the version.
  */
 export function SettingsScreen() {
   const { colors } = useTheme();
@@ -63,6 +63,7 @@ export function SettingsScreen() {
   ).length;
   const sync = useSyncStatus();
   const signedIn = !!useObservable(services.auth?.user() ?? NONE);
+  const devices = useDevices();
   const syncValue =
     services.backend === 'none'
       ? t('sync.localTitle')
@@ -206,6 +207,15 @@ export function SettingsScreen() {
           />
           {signedIn && (
             <>
+              <ListDivider inset={DIVIDER} />
+              <DetailRow
+                icon="smartphone"
+                tile="blue"
+                label={t('devices.title')}
+                value={devices.state.status === 'ready' ? String(devices.state.devices.length) : ''}
+                onPress={() => router.push('/settings/devices')}
+                testID="settings-devices"
+              />
               <ListDivider inset={DIVIDER} />
               <DetailRow
                 icon="log-out"

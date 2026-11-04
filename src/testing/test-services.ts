@@ -68,6 +68,8 @@ type Options = {
   backend?: Backend;
   connectivity?: StaticConnectivity;
   clipboard?: FakeClipboard;
+  /** This install's id (Flow 9 J): give each phone of a multi-phone test its own. */
+  installId?: string;
 };
 
 /**
@@ -84,7 +86,9 @@ export async function createTestServices({
   backend = null,
   connectivity = new StaticConnectivity(),
   clipboard = new FakeClipboard(),
+  installId,
 }: Options = {}): Promise<Services> {
+  const install = installId === undefined ? undefined : Promise.resolve(installId);
   const ids = new SequentialIds('id');
   const clock = new FakeClock();
   const db = createTestDatabase();
@@ -105,6 +109,7 @@ export async function createTestServices({
       backend,
       connectivity,
       clipboard,
+      installId: install,
     });
   const card = anAccount({ id: TEST_CARD, name: 'BBVA Oro', type: 'credit_card', sortOrder: 3 });
   for (const account of [...SCENARIO_ACCOUNTS, card]) await repos.accounts.saveAccount(account);
@@ -121,5 +126,6 @@ export async function createTestServices({
     backend,
     connectivity,
     clipboard,
+    installId: install,
   });
 }

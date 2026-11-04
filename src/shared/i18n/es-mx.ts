@@ -495,6 +495,22 @@ export const esMX: Translations = {
     memberSince: 'Miembro desde {{date}}',
     emailCaption: 'Este es el correo con el que inicias sesión.',
   },
+  devices: {
+    title: 'Dispositivos',
+    thisIphone: 'Este iPhone',
+    lastSynced: 'Última sincronización {{time}}',
+    neverSynced: 'Aún sin sincronizar',
+    signedIn: 'Sesión iniciada el {{date}}',
+    signOut: 'Cerrar sesión en este dispositivo',
+    signOutTitle: '¿Cerrar sesión en {{name}}?',
+    signOutBody:
+      'Se cerrará la sesión en {{name}} y se borrará la próxima vez que se abra. Los cambios que no haya sincronizado se perderán.',
+    signedOut: 'Sesión cerrada en {{name}}',
+    caption: 'Al cerrar la sesión de otro dispositivo, se borra la próxima vez que se abra.',
+    offline: 'Estás sin conexión. Tus dispositivos aparecen cuando vuelvas a estar en línea.',
+    error: 'No se pudieron cargar tus dispositivos.',
+    retry: 'Reintentar',
+  },
   security: {
     method_face_id: 'Face ID',
     method_touch_id: 'Touch ID',

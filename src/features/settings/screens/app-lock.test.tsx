@@ -18,6 +18,8 @@ jest.mock('expo-router', () => ({
   get router() {
     return mockRouter;
   },
+  // Devices (Settings → Account) loads on focus; these tests aren't signed in.
+  useFocusEffect: () => {},
 }));
 
 const METRICS = {

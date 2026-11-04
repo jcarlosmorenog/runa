@@ -33,7 +33,7 @@ async function fresh(server = new InMemorySyncServer(), auth = new DemoEmailAuth
   const connectivity = new StaticConnectivity();
   const services = await createTestServices({
     fresh: true,
-    backend: { kind: 'demo', transport: server, auth },
+    backend: { kind: 'demo', transport: server, auth, devices: server },
     connectivity,
   });
   return { services, auth, connectivity, server };
@@ -85,7 +85,7 @@ test('Flow 1 · 2: a wrong code clears with a message; the right one verifies', 
 test('Flow 1 · 3: a new iPhone restores the data and skips setup', async () => {
   const server = new InMemorySyncServer();
   const first = await createTestServices({
-    backend: { kind: 'demo', transport: server, auth: new DemoEmailAuth() },
+    backend: { kind: 'demo', transport: server, auth: new DemoEmailAuth(), devices: server },
   });
   await first.recordEntry({
     kind: 'expense',

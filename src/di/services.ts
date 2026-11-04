@@ -131,7 +131,19 @@ import {
   suggestCategory,
 } from '@/application/ai';
 import { setInsightsCurrency } from '@/application/insights/preferences';
-import { restoreData, saveProfileName, verifySignIn } from '@/application/sync/session';
+import {
+  type ThisDevice,
+  checkInThisDevice,
+  listDevices,
+  registerThisDevice,
+  signOutDevice,
+} from '@/application/sync/devices';
+import {
+  ensureInstallId,
+  restoreData,
+  saveProfileName,
+  verifySignIn,
+} from '@/application/sync/session';
 import {
   type SyncProgress,
   type SyncSummary,
@@ -164,6 +176,7 @@ import type {
   CategoryWriter,
   Clock,
   DeviceAuth,
+  DeviceDirectory,
   DeviceAuthResult,
   FileExporter,
   FxRateReader,
@@ -177,6 +190,7 @@ import type {
   ScheduleWriter,
   SettingsReader,
   SettingsWriter,
+  SignedInDevice,
   TransactionReader,
   TransactionWriter,
   ThemePreference,
@@ -218,6 +232,10 @@ export type Services = {
   verifySignIn(email: string, code: string): Promise<VerifyCodeResult>;
   /** Flow 1 · 3 Restoring; `restored` = data came down (returning user). */
   restoreData(onProgress?: (progress: SyncProgress) => void): Promise<{ restored: boolean }>;
+  /** Flow 9 J: signed-in devices and which is this one; null without a backend. Throws a SyncError. */
+  listDevices(): Promise<{ devices: readonly SignedInDevice[]; thisId: string } | null>;
+  /** Flow 9 J · Sign out this device: it is cleared the next time it opens. */
+  signOutDevice(id: string): Promise<void>;
   saveProfileName(name: string | null): Promise<void>;
   /** AI harness: category hints for a draft (none when AI is off). */
   suggestCategory(input: CategorizationInput): Promise<Suggestion[]>;
@@ -354,6 +372,8 @@ export type Backend = {
   readonly kind: Exclude<BackendKind, 'none'>;
   readonly transport: SyncTransport;
   readonly auth: EmailAuth;
+  /** Flow 9 J: the signed-in devices. */
+  readonly devices: DeviceDirectory;
 } | null;
 
 export type Repositories = {
@@ -381,6 +401,8 @@ export function bindServices(
     backend = null,
     connectivity,
     clipboard,
+    installId,
+    deviceName = 'iPhone',
   }: {
     ids: IdGenerator;
     calendar: LocalCalendar;
@@ -391,6 +413,10 @@ export function bindServices(
     backend?: Backend;
     connectivity: Connectivity;
     clipboard: Clipboard;
+    /** This install's id (made once at app start); made here when not given. */
+    installId?: Promise<string>;
+    /** The model shown in Devices (Flow 9 J). */
+    deviceName?: string;
   },
 ): Services {
   const security = { settings: repos.settings, deviceAuth };
@@ -405,6 +431,17 @@ export function bindServices(
     settings: repos.settings,
     clock,
   };
+  let install = installId;
+  const thisDevice: ThisDevice | null = backend && {
+    devices: backend.devices,
+    installId: () => (install ??= ensureInstallId({ settings: repos.settings, ids })),
+    name: deviceName,
+  };
+  /** Flow 9 K: clears this iPhone and signs out (server data stays). */
+  const signOutHere = async () => {
+    await repos.sync.eraseAll();
+    await backend?.auth.signOut();
+  };
   return {
     ledger: repos.ledger,
     accounts: repos.accounts,
@@ -418,22 +455,43 @@ export function bindServices(
     connectivity,
     clipboard,
     sync: repos.sync,
-    syncNow: async (onProgress) => (sync ? syncNow(sync, onProgress) : null),
+    syncNow: async (onProgress) => {
+      if (!sync || !thisDevice) return null;
+      // Signed out from another device (Flow 9 J): cleared before anything is pushed.
+      if ((await checkInThisDevice(thisDevice)).signedOut) {
+        await signOutHere();
+        return null;
+      }
+      return syncNow(sync, onProgress);
+    },
     discardRejected: (rejection) => discardRejected({ ...repos, outbox: repos.sync }, rejection),
     signOut: async () => {
-      await repos.sync.eraseAll();
-      await backend?.auth.signOut();
+      // Off the Devices list too, when the server can be reached.
+      if (thisDevice) await signOutDevice(thisDevice, await thisDevice.installId()).catch(() => {});
+      await signOutHere();
     },
     sendSignInCode: async (email) =>
       backend ? backend.auth.sendCode(email.trim().toLowerCase()) : 'offline',
-    verifySignIn: async (email, code) =>
-      backend
-        ? verifySignIn({ auth: backend.auth, settings: repos.settings }, email, code)
-        : 'offline',
-    restoreData: async (onProgress) =>
-      sync
-        ? restoreData({ ...sync, accounts: repos.accounts, calendar }, onProgress)
-        : { restored: false },
+    verifySignIn: async (email, code) => {
+      if (!backend || !thisDevice) return 'offline';
+      const result = await verifySignIn(
+        { auth: backend.auth, settings: repos.settings },
+        email,
+        code,
+      );
+      // Listed in Devices; if this fails, the next check-in lists it.
+      if (result === 'ok') await registerThisDevice(thisDevice).catch(() => {});
+      return result;
+    },
+    restoreData: async (onProgress) => {
+      if (!sync || !thisDevice) return { restored: false };
+      await checkInThisDevice(thisDevice);
+      return restoreData({ ...sync, accounts: repos.accounts, calendar }, onProgress);
+    },
+    listDevices: async () => (thisDevice ? listDevices(thisDevice) : null),
+    signOutDevice: async (id) => {
+      if (thisDevice) await signOutDevice(thisDevice, id);
+    },
     saveProfileName: (name) => saveProfileName(repos, name),
     suggestCategory: (input) => suggestCategory({ ...repos, categorizer }, input),
     setAiSuggestions: (on) => setAiSuggestions(repos, on),

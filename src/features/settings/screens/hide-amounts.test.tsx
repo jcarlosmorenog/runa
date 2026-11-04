@@ -14,7 +14,7 @@ import { AmountText, AppHeader, HiddenAmountsBanner, ToastProvider } from '@/ui'
 import { HideAmountsSync } from '../components/hide-amounts-sync';
 import { SettingsScreen } from './settings-screen';
 
-jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
+jest.mock('expo-router', () => ({ router: { push: jest.fn() }, useFocusEffect: () => {} }));
 
 const METRICS = {
   frame: { x: 0, y: 0, width: 430, height: 932 },

@@ -1,4 +1,5 @@
 import { getRandomBytes } from 'expo-crypto';
+import * as Device from 'expo-device';
 
 import { adoptExistingData, leaveSetup } from '@/application/setup';
 import { ensureInstallId } from '@/application/sync/session';
@@ -14,6 +15,7 @@ import { UuidV7Generator } from '@/infrastructure/device/uuid-v7';
 import { DemoEmailAuth } from '@/infrastructure/sync/demo-email-auth';
 import { InMemorySyncServer } from '@/infrastructure/sync/in-memory-sync-server';
 import { createSupabaseClient } from '@/infrastructure/sync/supabase-client';
+import { SupabaseDeviceDirectory } from '@/infrastructure/sync/supabase-device-directory';
 import { SupabaseEmailAuth } from '@/infrastructure/sync/supabase-email-auth';
 import { SupabaseSyncTransport } from '@/infrastructure/sync/supabase-sync-transport';
 import { type AppLanguage, i18n } from '@/shared/i18n';
@@ -28,20 +30,22 @@ import { type Backend, type Services, bindServices } from './services';
  * files always reach a development bundle, so only a variable they don't set can switch off).
  * Otherwise Runa stays on this iPhone (no sign-in, no sync).
  */
-function createBackend(installId: () => Promise<string>): Backend {
+function createBackend(installId: Promise<string>): Backend {
   if (__DEV__ && process.env.EXPO_PUBLIC_RUNA_BACKEND === 'none') return null;
   const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
   const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   if (url && key) {
-    const client = createSupabaseClient(url, key, installId());
+    const client = createSupabaseClient(url, key, installId);
     return {
       kind: 'supabase',
       transport: new SupabaseSyncTransport(client),
       auth: new SupabaseEmailAuth(client),
+      devices: new SupabaseDeviceDirectory(client),
     };
   }
   if (__DEV__ && process.env.EXPO_PUBLIC_RUNA_BACKEND === 'demo') {
-    return { kind: 'demo', transport: new InMemorySyncServer(), auth: new DemoEmailAuth() };
+    const server = new InMemorySyncServer();
+    return { kind: 'demo', transport: server, auth: new DemoEmailAuth(), devices: server };
   }
   return null;
 }
@@ -53,6 +57,8 @@ export function createAppServices(): Services {
   const calendar = new DeviceCalendar(clock);
   const repos = createSqliteRepositories(openDatabase(), { clock, ids });
   void adoptExistingData({ ...repos, calendar });
+  // One id per install: the Keychain session and Devices (Flow 9 J) both use it.
+  const installId = ensureInstallId({ settings: repos.settings, ids });
   const services = bindServices(repos, {
     ids,
     calendar,
@@ -60,9 +66,11 @@ export function createAppServices(): Services {
     deviceAuth: new LocalAuthentication(),
     files: new ShareSheetExporter(),
     notifier: new LocalNotifications(),
-    backend: createBackend(() => ensureInstallId({ settings: repos.settings, ids })),
+    backend: createBackend(installId),
     connectivity: new NetInfoConnectivity(),
     clipboard: new SystemClipboard(),
+    installId,
+    deviceName: Device.modelName ?? 'iPhone',
   });
   // Open-ended series stay a year ahead (Flow 4 E).
   void services.extendSeries();

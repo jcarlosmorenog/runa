@@ -489,6 +489,22 @@ export const en = {
     memberSince: 'Member since {{date}}',
     emailCaption: 'This is the email you sign in with.',
   },
+  devices: {
+    title: 'Devices',
+    thisIphone: 'This iPhone',
+    lastSynced: 'Last synced {{time}}',
+    neverSynced: 'Not synced yet',
+    signedIn: 'Signed in {{date}}',
+    signOut: 'Sign out this device',
+    signOutTitle: 'Sign out {{name}}?',
+    signOutBody:
+      "{{name}} will be signed out and cleared next time it opens. Changes it hasn't synced will be lost.",
+    signedOut: '{{name}} signed out',
+    caption: 'Signing out another device clears it the next time it opens.',
+    offline: "You're offline. Your devices show when you're back online.",
+    error: "Couldn't load your devices.",
+    retry: 'Try again',
+  },
   security: {
     method_face_id: 'Face ID',
     method_touch_id: 'Touch ID',

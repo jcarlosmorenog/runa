@@ -17,7 +17,12 @@ async function phone(server: InMemorySyncServer, fresh: boolean) {
     calendar: new FakeCalendar(SCENARIO_DAY),
     rates: SCENARIO_RATES,
     fresh,
-    backend: { kind: 'demo', transport: server, auth: new DemoEmailAuth(fresh ? null : OWNER) },
+    backend: {
+      kind: 'demo',
+      transport: server,
+      auth: new DemoEmailAuth(fresh ? null : OWNER),
+      devices: server,
+    },
   });
 }
 

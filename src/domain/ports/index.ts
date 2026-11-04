@@ -42,6 +42,7 @@ export type {
   StoredTransaction,
   Unsubscribe,
 } from './ledger-queries';
+export type { DeviceDirectory, SignedInDevice } from './devices';
 export type { LocalCalendar, TimeOfDay } from './local-calendar';
 export type { LocalNotification, NotificationPermission, Notifier } from './notifier';
 export type { ScheduleReader, ScheduleWriter } from './schedule-repository';

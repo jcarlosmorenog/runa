@@ -5,6 +5,7 @@ export { SyncAgent } from './components/sync-agent';
 export { ThemeSync } from './components/theme-sync';
 export { AppLockScreen } from './screens/app-lock-screen';
 export { AddRateSheet } from './screens/add-rate-sheet';
+export { DevicesScreen } from './screens/devices-screen';
 export { ExchangeRatesScreen } from './screens/exchange-rates-screen';
 export { ExportScreen } from './screens/export-screen';
 export { NotificationsScreen } from './screens/notifications-screen';
