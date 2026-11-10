@@ -245,6 +245,12 @@ otp_expiry = 600
 # admin_email = "admin@email.com"
 # sender_name = "Admin"
 
+# Flow 1 · Email: the 6-digit sign-in code, no links. signInWithOtp sends `magic_link` to an
+# existing user; sign-ups are off, so that is the only sign-in email.
+[auth.email.template.magic_link]
+subject = "Your Runa code: {{ .Token }}"
+content_path = "./supabase/templates/sign-in-code.html"
+
 # Uncomment to customize email template
 # [auth.email.template.invite]
 # subject = "You have been invited"
@@ -420,3 +426,23 @@ enabled = true
 # formatted with uppercase keywords, indent 2, max width 180, trailing commas,
 # and column/key alignment. Set to "null" to emit raw, unformatted SQL.
 # format_options = "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":180,\"commaStyle\":\"trailing\"}"
+
+# runa-dev only (the local stack keeps its test inbox): Gmail SMTP, so the Flow 1 code email
+# (template above) can be sent; Free projects can't change templates on Supabase's mailer.
+# SMTP_USER (the Gmail address) and SMTP_PASS (a Gmail app password) live in supabase/.env,
+# which is git-ignored.
+[remotes.runa-dev]
+project_id = "cdxjmdpycjcalteaimal"
+
+[remotes.runa-dev.auth.email.smtp]
+enabled = true
+host = "smtp.gmail.com"
+port = 587
+user = "env(SMTP_USER)"
+pass = "env(SMTP_PASS)"
+admin_email = "env(SMTP_USER)"
+sender_name = "Runa"
+
+# Supabase's default once custom SMTP is on (the base 2/hour is for its own mailer).
+[remotes.runa-dev.auth.rate_limit]
+email_sent = 30

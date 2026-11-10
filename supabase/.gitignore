@@ -6,3 +6,6 @@
 .env.keys
 .env.local
 .env.*.local
+
+# Secrets for env() in config.toml (Gmail SMTP for runa-dev)
+.env
