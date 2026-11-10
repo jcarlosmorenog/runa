@@ -14,6 +14,7 @@ import { createTestServices } from '@/testing/test-services';
 import { AppHeader, ToastProvider } from '@/ui';
 
 import { SyncAgent } from '../components/sync-agent';
+import { SettingsScreen } from './settings-screen';
 import { SignOutSheet } from './sign-out-sheet';
 import { SyncBackupScreen } from './sync-backup-screen';
 
@@ -22,6 +23,8 @@ jest.mock('expo-router', () => ({
   get router() {
     return mockRouter;
   },
+  // Devices (Settings → Account) loads on focus.
+  useFocusEffect: () => {},
 }));
 
 const METRICS = {
@@ -150,6 +153,23 @@ test('Flow 9 L: the session ended → red, "Sign in again"; signing in clears it
     await auth.verifyCode(OWNER.email, '123456');
   });
   expect(await screen.findByText('Synced', {}, { timeout: 4000 })).toBeOnTheScreen();
+});
+
+test('Flow 9 L: the session ended → Settings still offers Sign out (to switch accounts)', async () => {
+  const { services, auth } = await setup({ signedIn: false });
+  const user = await show(services, <SettingsScreen />);
+  expect(await screen.findByTestId('settings-sync')).toBeOnTheScreen();
+  // Never signed in on this iPhone: nothing to sign out of.
+  expect(screen.queryByTestId('settings-sign-out')).toBeNull();
+  // Signed in once, then the server ended the session (e.g. the user was removed).
+  await act(async () => {
+    await services.verifySignIn(OWNER.email, '123456');
+    await auth.signOut();
+  });
+  await user.press(await screen.findByTestId('settings-sign-out'));
+  expect(mockRouter.push).toHaveBeenCalledWith('/sign-out');
+  // Devices needs the server session.
+  expect(screen.queryByTestId('settings-devices')).toBeNull();
 });
 
 test('Flow 9 K: with waiting changes, Sign out anyway clears this iPhone', async () => {

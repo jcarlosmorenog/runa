@@ -63,6 +63,10 @@ export function SettingsScreen() {
   ).length;
   const sync = useSyncStatus();
   const signedIn = !!useObservable(services.auth?.user() ?? NONE);
+  // The session can end (expired, user removed) while sign-in stays locked to this email
+  // (Flow 9 L): Sign out must stay reachable so another account can sign in.
+  const signedInEmail = useObservable(settings.setting('signedInEmail'));
+  const canSignOut = signedIn || !!signedInEmail;
   const devices = useDevices();
   const syncValue =
     services.backend === 'none'
@@ -216,6 +220,10 @@ export function SettingsScreen() {
                 onPress={() => router.push('/settings/devices')}
                 testID="settings-devices"
               />
+            </>
+          )}
+          {canSignOut && (
+            <>
               <ListDivider inset={DIVIDER} />
               <DetailRow
                 icon="log-out"
