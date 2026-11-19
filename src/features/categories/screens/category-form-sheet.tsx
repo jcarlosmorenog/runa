@@ -1,5 +1,5 @@
-import { Stack, router, useLocalSearchParams } from 'expo-router';
-import { Fragment, useEffect } from 'react';
+import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { Fragment, useCallback, useEffect } from 'react';
 import {
   ActionSheetIOS,
   Pressable,
@@ -43,7 +43,13 @@ import {
 import { useCategoryActions } from '../hooks/use-category-actions';
 import { fieldsOf, formSnapshot, useCategoryForm } from '../state/category-form-store';
 
-type Params = { id?: string; type?: CategoryType; parentId?: string; from?: 'picker' };
+/** from: picker = a Flow 2 / 3 picker · parent = Add subcategory in Edit category. */
+type Params = {
+  id?: string;
+  type?: CategoryType;
+  parentId?: string;
+  from?: 'picker' | 'parent';
+};
 
 /** Flow 7 B: New category (`/category/new?type=`) and Edit category (`/category/[id]`). */
 export function CategoryFormSheet() {
@@ -83,6 +89,21 @@ export function CategoryFormSheet() {
     };
   }, [editingId, params.type, params.parentId, services.categories]);
 
+  // The form store is shared, so Add subcategory (another form on top) replaces this one's
+  // fields: load the saved category again when Edit comes back into view.
+  useFocusEffect(
+    useCallback(() => {
+      if (!editingId || useCategoryForm.getState().id === editingId) return;
+      void services.categories.getCategory(editingId).then((c) => {
+        if (c) useCategoryForm.getState().load(fieldsOf(c));
+      });
+    }, [editingId, services.categories]),
+  );
+
+  // A subcategory added from Edit returns to the Categories list: close this sheet and the
+  // Edit sheet under it (both on the root stack), leaving the tabs as they were.
+  const close = () => (params.from === 'parent' ? router.dismiss(2) : router.back());
+
   const isNew = form.id === null;
   const loaded = isNew ? !editingId : form.id === editingId;
   const builtIn = current?.builtIn ?? null;
@@ -120,7 +141,7 @@ export function CategoryFormSheet() {
         ? await services.createCategory(input)
         : await services.updateCategory(form.id!, input);
       if (isNew && params.from === 'picker') useCreatedCategory.getState().publish(saved);
-      router.back();
+      close();
       toast.show({ message: t(isNew ? 'categories.created' : 'categories.saved') });
     } catch (error) {
       if (error instanceof DomainError && error.code === 'duplicate_name') {
@@ -163,11 +184,7 @@ export function CategoryFormSheet() {
       {/* Unsaved edits can't be swiped away. */}
       <Stack.Screen options={{ gestureEnabled: !dirty }} />
       <View style={[styles.header, { backgroundColor: colors.surface }]}>
-        <HeaderButton
-          label={t('edit.cancel')}
-          onPress={() => router.back()}
-          testID="category-cancel"
-        />
+        <HeaderButton label={t('edit.cancel')} onPress={close} testID="category-cancel" />
         <Text accessibilityRole="header" style={[styles.title, { color: colors.textPrimary }]}>
           {t(
             isNew
@@ -312,7 +329,7 @@ export function CategoryFormSheet() {
                     onPress={() =>
                       router.push({
                         pathname: '/category/new',
-                        params: { type: form.type, parentId: current.id },
+                        params: { type: form.type, parentId: current.id, from: 'parent' },
                       })
                     }
                     testID="add-subcategory"

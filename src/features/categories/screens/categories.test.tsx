@@ -10,17 +10,22 @@ import { ACCOUNTS, CATEGORIES, mxn } from '@/testing/fixtures';
 import { createTestServices } from '@/testing/test-services';
 import { ToastProvider } from '@/ui';
 
-import { useCategoriesTab } from '../state/category-form-store';
+import { useCategoriesTab, useCategoryForm } from '../state/category-form-store';
 import { CategoriesScreen } from './categories-screen';
 import { CategoryFormSheet } from './category-form-sheet';
 
-const mockRouter = { back: jest.fn(), push: jest.fn(), dismissTo: jest.fn() };
+const mockRouter = { back: jest.fn(), push: jest.fn(), dismiss: jest.fn(), dismissTo: jest.fn() };
 let mockParams: Record<string, string> = {};
+/** The form's latest focus callback; tests call it to bring a sheet back into view. */
+let mockOnFocus: () => void = () => {};
 jest.mock('expo-router', () => ({
   get router() {
     return mockRouter;
   },
   useLocalSearchParams: () => mockParams,
+  useFocusEffect: (effect: () => void) => {
+    mockOnFocus = effect;
+  },
   Stack: { Screen: () => null },
 }));
 
@@ -142,6 +147,48 @@ describe('Categories list (Flow 7 A)', () => {
 });
 
 describe('Category form (Flow 7 B)', () => {
+  test('Add subcategory: Create and Cancel both return to the Categories list', async () => {
+    const services = await createTestServices();
+    const user = await show(services, <CategoryFormSheet />, {
+      type: 'expense',
+      parentId: CATEGORIES.food,
+      from: 'parent',
+    });
+    await user.type(await screen.findByLabelText('Name'), 'Snacks');
+    await user.press(screen.getByRole('button', { name: 'Create category' }));
+    expect(await services.categories.findCategoryByName('Snacks')).toMatchObject({
+      parentId: CATEGORIES.food,
+    });
+    expect(mockRouter.dismiss).toHaveBeenCalledWith(2);
+    expect(mockRouter.back).not.toHaveBeenCalled();
+
+    jest.clearAllMocks();
+    await user.press(screen.getByTestId('category-cancel'));
+    expect(mockRouter.dismiss).toHaveBeenCalledWith(2);
+  });
+
+  test('Edit reloads its category when it comes back after a subcategory form', async () => {
+    await show(await createTestServices(), <CategoryFormSheet />, { id: CATEGORIES.food });
+    expect(await screen.findByDisplayValue('Food')).toBeOnTheScreen();
+
+    // The subcategory form on top loads its own (empty) fields into the shared store...
+    await act(async () =>
+      useCategoryForm.getState().load({
+        id: null,
+        name: '',
+        type: 'expense',
+        parentId: CATEGORIES.food,
+        icon: 'tag',
+        color: 'orange',
+      }),
+    );
+    expect(screen.queryByTestId('category-form')).toBeNull();
+
+    // ...and swiping it away brings Edit back with Food, not a blank sheet.
+    await act(async () => mockOnFocus());
+    expect(await screen.findByDisplayValue('Food')).toBeOnTheScreen();
+  });
+
   test('New: creates it in the tab’s type with icon and color', async () => {
     const services = await createTestServices();
     const user = await show(services, <CategoryFormSheet />, { type: 'expense' });

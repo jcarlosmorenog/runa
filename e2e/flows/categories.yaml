@@ -63,6 +63,47 @@ name: Flow 7 - Create, hide, delete a category; create one from the picker
 - assertVisible: Coffee deleted
 - assertNotVisible:
     id: category-row-Coffee
+# Edit Food → Add subcategory: Create and Cancel both return to the list (was a blank sheet).
+# Rows also hold-and-drag, so a tap during a transition is lost: wait for animations first.
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      id: category-row-Food
+    direction: UP
+- tapOn:
+    id: category-row-Food
+- scrollUntilVisible:
+    element:
+      id: add-subcategory
+- tapOn:
+    id: add-subcategory
+- inputText: Snacks
+- runFlow: ../subflows/dismiss-keyboard.yaml
+- tapOn:
+    id: category-create
+- assertVisible: Category created
+- waitForAnimationToEnd
+- assertVisible:
+    id: category-row-Snacks
+- takeScreenshot: subcategory-created
+- extendedWaitUntil:
+    notVisible: Category created
+    timeout: 8000
+- tapOn:
+    id: category-row-Food
+- scrollUntilVisible:
+    element:
+      id: add-subcategory
+- tapOn:
+    id: add-subcategory
+- tapOn:
+    id: category-cancel
+- waitForAnimationToEnd
+- assertVisible:
+    id: category-row-Food
+- assertNotVisible:
+    id: category-form
+- takeScreenshot: subcategory-cancelled
 # From quick add: + New category comes back selected
 - tapOn:
     id: tab-ledger
