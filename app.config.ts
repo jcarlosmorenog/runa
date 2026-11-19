@@ -8,6 +8,10 @@ const SPLASH_GREEN_DARK = '#0F2A1A';
 const config: ExpoConfig = {
   name: 'Runa',
   slug: 'runa',
+  // EAS project (expo.dev/accounts/cmoreno_9930/projects/runa); builds and submits go through it.
+  owner: 'cmoreno_9930',
+  extra: { eas: { projectId: '403a902e-a640-4122-8bc3-d1f83d80521e' } },
+  // Marketing version; the build number lives on EAS (eas.json appVersionSource: remote).
   version: '1.0.0',
   scheme: 'runa',
   platforms: ['ios'],
@@ -17,6 +21,8 @@ const config: ExpoConfig = {
     bundleIdentifier: 'com.jcmorenog-em.runa',
     deploymentTarget: '26.0',
     supportsTablet: false,
+    // Only HTTPS and the Keychain (exempt), so uploads skip the export-compliance question.
+    config: { usesNonExemptEncryption: false },
     // The ᚠ mark, from design/Runa_v1.pen → "App icon · iOS (M5)". Light and tinted are opaque
     // (App Store rule); dark is transparent so iOS draws its own dark background.
     icon: {
