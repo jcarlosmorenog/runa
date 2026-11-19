@@ -65,6 +65,7 @@ export {
   holdingValue,
   holdingsOf,
   investmentSummary,
+  isInvalidPositiveDecimal,
   parsePositiveDecimal,
   parseSymbol,
   realizedBetween,

@@ -72,7 +72,7 @@ function BuyForm({ view }: { view: InvestmentView }) {
             maxLength={12}
             testID="buy-symbol"
           />
-          {form.tried && !symbol && <FieldError text={t('invest.symbolRequired')} />}
+          {form.errors.symbol && <FieldError text={t('invest.symbolRequired')} />}
         </FormField>
         <View style={styles.pair}>
           <FormField label={t('invest.quantity')}>
@@ -84,6 +84,7 @@ function BuyForm({ view }: { view: InvestmentView }) {
               maxLength={14}
               testID="buy-quantity"
             />
+            {form.errors.quantity && <FieldError text={t('invest.quantityRequired')} />}
           </FormField>
           <FormField label={t('invest.pricePerShare')}>
             <TextField
@@ -94,11 +95,9 @@ function BuyForm({ view }: { view: InvestmentView }) {
               maxLength={14}
               testID="buy-price"
             />
+            {form.errors.price && <FieldError text={t('invest.priceRequired')} />}
           </FormField>
         </View>
-        {form.tried && (!form.quantity || !form.price) && (
-          <FieldError text={t('invest.quantityRequired')} />
-        )}
         <FormField label={t('invest.fee')} hint={t('invest.optional')} flex={0}>
           <AmountInput
             value={fields.feeText}
