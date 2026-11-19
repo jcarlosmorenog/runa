@@ -34,7 +34,7 @@ const BUTTON_ICON: Record<Variant, IconName> = {
 const variantOf = (kind: DeviceAuthKind | null): Variant =>
   kind === 'face_id' || kind === 'touch_id' ? kind : 'passcode';
 
-/** Flow 1 step "Face ID": Enable asks Face ID once (App lock on, Immediately); Not now goes on. */
+/** Flow 1 step "Face ID": Enable asks Face ID once (App lock on, Require after 1 min); Not now goes on. */
 export function FaceIdStep() {
   const { colors } = useTheme();
   const { t } = useT();

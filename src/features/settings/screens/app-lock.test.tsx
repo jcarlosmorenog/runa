@@ -83,7 +83,7 @@ test('Flow 9 D: App lock on asks Face ID once; Require after; the Settings row f
   expect(screen.queryByTestId('app-lock-after-0')).toBeNull();
   fireEvent(screen.getByTestId('app-lock-switch'), 'valueChange', true);
   await waitFor(() => expect(deviceAuth.prompts).toBe(1));
-  expect(await screen.findByTestId('app-lock-after-0')).toBeSelected();
+  expect(await screen.findByTestId('app-lock-after-60')).toBeSelected();
   await user.press(screen.getByTestId('app-lock-after-300'));
   expect(await services.settings.getSetting('appLock')).toEqual({
     enabled: true,

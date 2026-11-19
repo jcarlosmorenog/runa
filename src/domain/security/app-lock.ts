@@ -8,7 +8,8 @@ export type AppLock = {
   readonly requireAfter: RequireAfter;
 };
 
-export const APP_LOCK_OFF: AppLock = { enabled: false, requireAfter: 0 };
+/** Require after starts at 1 min: Immediately asked on every app switch (owner, 2026-11-18). */
+export const APP_LOCK_OFF: AppLock = { enabled: false, requireAfter: 60 };
 
 /**
  * Back from the background: lock again once it was away at least `requireAfter` (Immediately =

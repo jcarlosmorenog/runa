@@ -22,7 +22,7 @@ describe('App lock (Flow 9 D)', () => {
     const deps = setup();
     expect(await enableAppLock(deps, PROMPT)).toBe('success');
     expect(deps.deviceAuth.prompts).toBe(1);
-    expect(await deps.settings.getSetting('appLock')).toEqual({ enabled: true, requireAfter: 0 });
+    expect(await deps.settings.getSetting('appLock')).toEqual({ enabled: true, requireAfter: 60 });
     await setRequireAfter(deps, 300);
     await disableAppLock(deps);
     expect(await deps.settings.getSetting('appLock')).toEqual({

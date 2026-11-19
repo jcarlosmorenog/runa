@@ -75,13 +75,13 @@ test('S1: Face ID → currency → categories → an account → All set → Led
   const services = await freshServices();
   const { user, swap } = await show(services, <SetupScreen />);
 
-  // Step 1: Face ID asks once and turns App lock on (Immediately).
+  // Step 1: Face ID asks once and turns App lock on (Require after 1 min).
   expect(await screen.findByText('Step 1 of 4')).toBeOnTheScreen();
   expect(await screen.findByText('Lock Runa with Face ID')).toBeOnTheScreen();
   await user.press(screen.getByTestId('setup-face-id-enable'));
   expect(await services.settings.getSetting('appLock')).toEqual({
     enabled: true,
-    requireAfter: 0,
+    requireAfter: 60,
   });
 
   // Step 2: MXN preselected.
