@@ -75,7 +75,8 @@
     "e2e:supabase": "node scripts/e2e-supabase.mjs",
     "format": "prettier --write .",
     "db:generate": "drizzle-kit generate && node scripts/bundle-migrations.mjs",
-    "test:supabase": "node scripts/test-supabase.mjs"
+    "test:supabase": "node scripts/test-supabase.mjs",
+    "backup:prod": "node scripts/backup-prod.mjs"
   },
   "jest": {
     "preset": "jest-expo/ios",
