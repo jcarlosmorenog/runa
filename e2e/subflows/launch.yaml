@@ -1,6 +1,6 @@
 # Fresh launch of the dev build, pointed straight at the local Metro server (METRO_PORT, default
 # 8081; skips the dev-launcher picker, onboarding and the floating Tools button).
-appId: com.cmoreno-9930.runa
+appId: com.jcmorenog-em.runa
 ---
 - launchApp:
     clearState: true

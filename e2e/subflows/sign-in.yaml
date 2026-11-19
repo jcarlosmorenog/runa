@@ -1,6 +1,6 @@
 # Flow 1 · 1–2 against a real backend: email, then the code from the admin API. Inputs from
 # `pnpm e2e:supabase`: EMAIL, SUPABASE_URL, SUPABASE_SECRET_KEY.
-appId: com.cmoreno-9930.runa
+appId: com.jcmorenog-em.runa
 ---
 - extendedWaitUntil:
     visible:

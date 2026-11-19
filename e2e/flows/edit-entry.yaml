@@ -1,4 +1,4 @@
-appId: com.cmoreno-9930.runa
+appId: com.jcmorenog-em.runa
 name: Flow 2 D - Edit, duplicate and delete an entry
 ---
 - runFlow: ../subflows/launch.yaml

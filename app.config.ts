@@ -10,7 +10,7 @@ const config: ExpoConfig = {
   orientation: 'portrait',
   userInterfaceStyle: 'automatic',
   ios: {
-    bundleIdentifier: 'com.cmoreno-9930.runa',
+    bundleIdentifier: 'com.jcmorenog-em.runa',
     deploymentTarget: '26.0',
     supportsTablet: false,
   },

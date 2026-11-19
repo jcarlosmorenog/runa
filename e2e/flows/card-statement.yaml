@@ -1,4 +1,4 @@
-appId: com.cmoreno-9930.runa
+appId: com.jcmorenog-em.runa
 name: Flow 5 D - Card statement amount, pay to avoid interest, statement detail
 ---
 - runFlow: ../subflows/launch.yaml

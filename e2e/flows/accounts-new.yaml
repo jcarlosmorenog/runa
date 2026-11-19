@@ -1,4 +1,4 @@
-appId: com.cmoreno-9930.runa
+appId: com.jcmorenog-em.runa
 name: Flow 5 A-B - Accounts tab and a new account
 ---
 - runFlow: ../subflows/launch.yaml
