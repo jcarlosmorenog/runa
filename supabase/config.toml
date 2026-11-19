@@ -446,3 +446,19 @@ sender_name = "Runa"
 # Supabase's default once custom SMTP is on (the base 2/hour is for its own mailer).
 [remotes.runa-dev.auth.rate_limit]
 email_sent = 30
+
+# runa-prod ("Runa Prod", us-west-2): same Gmail SMTP until a sender domain exists (Build plan §1).
+[remotes.runa-prod]
+project_id = "lvzfxzymhooyksnhsnas"
+
+[remotes.runa-prod.auth.email.smtp]
+enabled = true
+host = "smtp.gmail.com"
+port = 587
+user = "env(SMTP_USER)"
+pass = "env(SMTP_PASS)"
+admin_email = "env(SMTP_USER)"
+sender_name = "Runa"
+
+[remotes.runa-prod.auth.rate_limit]
+email_sent = 30
