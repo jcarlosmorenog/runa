@@ -2,7 +2,12 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 
 import { useServices } from '@/di';
-import { BASE_CURRENCY, parsePositiveDecimal, parseSymbol } from '@/domain/finance';
+import {
+  BASE_CURRENCY,
+  isInvalidPositiveDecimal,
+  parsePositiveDecimal,
+  parseSymbol,
+} from '@/domain/finance';
 import {
   type Money,
   add,
@@ -38,7 +43,6 @@ export function useBuyForm(view: InvestmentView) {
   const [feeText, setFee] = useState('');
   const [sentText, setSent] = useState('');
   const [source, setSource] = useState<'cash' | 'account'>('cash');
-  const [tried, setTried] = useState(false);
   const payer = useOtherAccount(account, { sameCurrency: false });
   const from = source === 'account' ? payer.other : null;
 
@@ -46,6 +50,12 @@ export function useBuyForm(view: InvestmentView) {
   const quantity = parsePositiveDecimal(quantityText);
   const price = parsePositiveDecimal(priceText);
   const fee = parseAmountInput(feeText, account.currency);
+  // Shown as you type, so a disabled Buy always says why.
+  const errors = {
+    symbol: symbolText.trim() !== '' && !symbol,
+    quantity: isInvalidPositiveDecimal(quantityText),
+    price: isInvalidPositiveDecimal(priceText),
+  };
   const cost: Money | null =
     quantity && price ? roundToMinor(new Dec(quantity).times(price), account.currency) : null;
   const total = cost && fee && fee.amountMinor > 0 ? add(cost, fee) : cost;
@@ -73,7 +83,6 @@ export function useBuyForm(view: InvestmentView) {
     (!foreign || (!!sent && sent.amountMinor > 0));
 
   async function buy() {
-    setTried(true);
     if (!canBuy || !symbol || !quantity || !price) return;
     const bought = await services.buyHolding({
       id: services.newId(),
@@ -98,7 +107,7 @@ export function useBuyForm(view: InvestmentView) {
     fields: { symbolText, quantityText, priceText, feeText, sentText, source },
     set: { symbol: setSymbol, quantity: setQuantity, price: setPrice, fee: setFee, sent: setSent },
     setSource,
-    tried,
+    errors,
     symbol,
     quantity,
     price,

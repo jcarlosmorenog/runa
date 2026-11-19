@@ -7,6 +7,7 @@ import {
   holdingValue,
   holdingsOf,
   investmentSummary,
+  isInvalidPositiveDecimal,
   parsePositiveDecimal,
   parseSymbol,
   realizedGain,
@@ -74,7 +75,19 @@ describe('holdings (Flow 5 F, S5)', () => {
     expect(parseSymbol(' nvda ')).toBe('NVDA');
     expect(parseSymbol('')).toBeNull();
     expect(parsePositiveDecimal('0,5')).toBe('0.5');
+    expect(parsePositiveDecimal('.5436')).toBe('0.5436');
+    expect(parsePositiveDecimal(',5')).toBe('0.5');
+    expect(parsePositiveDecimal('.')).toBeNull();
     expect(parsePositiveDecimal('0')).toBeNull();
+  });
+
+  test('flags a typed quantity or price only once it can no longer become valid', () => {
+    expect(isInvalidPositiveDecimal('')).toBe(false);
+    expect(isInvalidPositiveDecimal('5.')).toBe(false);
+    expect(isInvalidPositiveDecimal('.5436')).toBe(false);
+    expect(isInvalidPositiveDecimal('0')).toBe(true);
+    expect(isInvalidPositiveDecimal('1.2.3')).toBe(true);
+    expect(isInvalidPositiveDecimal('abc')).toBe(true);
   });
 
   test('a trade moves the holding to its price, net of the cash it moves; sales realize gain', () => {

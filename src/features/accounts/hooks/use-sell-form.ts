@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { ActionSheetIOS } from 'react-native';
 
 import { useServices } from '@/di';
-import { parsePositiveDecimal, realizedGain } from '@/domain/finance';
+import { isInvalidPositiveDecimal, parsePositiveDecimal, realizedGain } from '@/domain/finance';
 import { type Money, money, roundToMinor } from '@/domain/money';
 import { Dec } from '@/domain/money/decimal';
 import type { InvestmentView } from '@/domain/ports';
@@ -38,6 +38,11 @@ export function useSellForm(view: InvestmentView, initialSymbol?: string) {
   const quantity = parsePositiveDecimal(quantityText);
   const price = parsePositiveDecimal(priceText);
   const fee = parseAmountInput(feeText, account.currency);
+  // Shown as you type, so a disabled Sell always says why.
+  const errors = {
+    quantity: isInvalidPositiveDecimal(quantityText),
+    price: isInvalidPositiveDecimal(priceText),
+  };
   const tooMany = !!holding && !!quantity && new Dec(quantity).greaterThan(holding.quantity);
   const proceeds: Money | null =
     quantity && price ? roundToMinor(new Dec(quantity).times(price), account.currency) : null;
@@ -99,6 +104,7 @@ export function useSellForm(view: InvestmentView, initialSymbol?: string) {
     price,
     proceeds,
     gain,
+    errors,
     tooMany,
     cashAfter,
     receiver,

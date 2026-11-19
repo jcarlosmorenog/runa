@@ -164,12 +164,18 @@ export function parseSymbol(text: string): string | null {
   return /^[A-Z0-9][A-Z0-9.\-]{0,11}$/.test(symbol) ? symbol : null;
 }
 
-/** A positive decimal quantity or price typed in a form ("10", "0.5", "198.25"). */
+/** A positive decimal quantity or price typed in a form ("10", "0.5", ".5", "198.25"). */
 export function parsePositiveDecimal(text: string): string | null {
   const typed = text.trim().replace(',', '.');
-  if (!/^\d+(\.\d+)?$/.test(typed)) return null;
+  if (!/^(\d+(\.\d+)?|\.\d+)$/.test(typed)) return null;
   const value = new Dec(typed);
   return value.isZero() ? null : value.toString();
+}
+
+/** Typed text to flag as you type: not empty, not mid-number ("5.") and not a positive decimal. */
+export function isInvalidPositiveDecimal(text: string): boolean {
+  const typed = text.trim();
+  return typed !== '' && !/[.,]$/.test(typed) && parsePositiveDecimal(typed) === null;
 }
 
 /** Throws unless a trade has a positive quantity and price. */

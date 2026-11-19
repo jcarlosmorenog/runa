@@ -88,6 +88,7 @@ function SellForm({ view, symbol }: { view: InvestmentView; symbol?: string }) {
               maxLength={14}
               testID="sell-quantity"
             />
+            {form.errors.quantity && <FieldError text={t('invest.quantityRequired')} />}
           </FormField>
           <FormField label={t('invest.pricePerShare')}>
             <TextField
@@ -98,6 +99,7 @@ function SellForm({ view, symbol }: { view: InvestmentView; symbol?: string }) {
               maxLength={14}
               testID="sell-price"
             />
+            {form.errors.price && <FieldError text={t('invest.priceRequired')} />}
           </FormField>
         </View>
         <LinkButton
