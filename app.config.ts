@@ -12,7 +12,7 @@ const config: ExpoConfig = {
   owner: 'cmoreno_9930',
   extra: { eas: { projectId: '403a902e-a640-4122-8bc3-d1f83d80521e' } },
   // Marketing version; the build number lives on EAS (eas.json appVersionSource: remote).
-  version: '1.0.0',
+  version: '1.0.1',
   scheme: 'runa',
   platforms: ['ios'],
   orientation: 'portrait',
