@@ -1,0 +1,15 @@
+# sam build && sam deploy --parameter-overrides GitSha=$(git rev-parse --short HEAD)
+# Owner's personal AWS account (360367874658), CLI profile "runa" (aws login --profile runa).
+version = 0.1
+
+[default.global.parameters]
+stack_name = "runa-prod-backup"
+region = "us-east-1"
+profile = "runa"
+
+[default.deploy.parameters]
+capabilities = "CAPABILITY_IAM"
+resolve_s3 = true
+resolve_image_repos = true
+confirm_changeset = true
+fail_on_empty_changeset = false

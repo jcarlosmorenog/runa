@@ -43,3 +43,6 @@ coverage/
 
 # Maestro screenshots and logs
 e2e/output/
+
+# SAM build output (infra/backup)
+.aws-sam/

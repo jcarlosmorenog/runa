@@ -1,0 +1,234 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >-
+  Runa Prod nightly off-site backup (Notion epic "Nightly off-site backups (AWS)", ADR-0006).
+  00:00 America/Mexico_City → Lambda (pg_dump 17 + age) → S3 (versioned, Object Lock),
+  30 daily + 12 monthly; email on failure or a missed night; monthly restore-drill reminder.
+
+Parameters:
+  AgeRecipient:
+    Type: String
+    Description: Owner's age public key. The private key stays offline (password manager).
+    Default: age1wrtxgd3v2kynx7zs7rvhq55znkhgj4tycerqzmqjar6sll2eme7qrgvjmq
+    AllowedPattern: '^age1[0-9a-z]+$'
+  DbUrlParameter:
+    Type: String
+    Description: SSM SecureString holding the runa_backup connection URL (created by hand).
+    Default: /runa/prod/backup-db-url
+  AlertEmailParameter:
+    Type: String
+    Description: SSM String holding the alert email (kept out of git).
+    Default: /runa/prod/alert-email
+  GitSha:
+    Type: String
+    Description: Commit the image was built from (recorded in each manifest).
+    Default: unknown
+
+Resources:
+  BackupBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub runa-prod-backups-${AWS::AccountId}
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      VersioningConfiguration:
+        Status: Enabled
+      # Nobody (not even the account root) can delete or overwrite a backup for 30 days.
+      ObjectLockEnabled: true
+      ObjectLockConfiguration:
+        ObjectLockEnabled: Enabled
+        Rule:
+          DefaultRetention:
+            Mode: COMPLIANCE
+            Days: 30
+      LifecycleConfiguration:
+        Rules:
+          - Id: daily-31-days
+            Status: Enabled
+            Prefix: daily/
+            ExpirationInDays: 31
+            NoncurrentVersionExpiration:
+              NoncurrentDays: 1
+          - Id: monthly-366-days
+            Status: Enabled
+            Prefix: monthly/
+            ExpirationInDays: 366
+            NoncurrentVersionExpiration:
+              NoncurrentDays: 1
+          - Id: abort-uploads
+            Status: Enabled
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 1
+
+  BackupBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref BackupBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: TlsOnly
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource:
+              - !GetAtt BackupBucket.Arn
+              - !Sub '${BackupBucket.Arn}/*'
+            Condition:
+              Bool:
+                aws:SecureTransport: 'false'
+
+  BackupLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/runa-prod-backup
+      RetentionInDays: 14
+
+  BackupFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: runa-prod-backup
+      PackageType: Image
+      Architectures: [arm64]
+      MemorySize: 512
+      Timeout: 120
+      LoggingConfig:
+        LogGroup: !Ref BackupLogGroup
+      Environment:
+        Variables:
+          AGE_RECIPIENT: !Ref AgeRecipient
+          BUCKET: !Ref BackupBucket
+          DB_URL_PARAM: !Ref DbUrlParameter
+          GIT_SHA: !Ref GitSha
+      # Write-only: it can add backups but never read or delete them.
+      Policies:
+        - Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Action: s3:PutObject
+              Resource: !Sub '${BackupBucket.Arn}/*'
+            - Effect: Allow
+              Action: ssm:GetParameter
+              Resource: !Sub 'arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter${DbUrlParameter}'
+      Events:
+        Nightly:
+          Type: ScheduleV2
+          Properties:
+            Name: runa-prod-backup-nightly
+            ScheduleExpression: cron(0 0 * * ? *)
+            ScheduleExpressionTimezone: America/Mexico_City
+            RetryPolicy:
+              MaximumRetryAttempts: 2
+    Metadata:
+      DockerContext: .
+      Dockerfile: Dockerfile
+      DockerTag: nodejs22-arm64
+
+  AlertTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: runa-prod-backup-alerts
+
+  AlertEmail:
+    Type: AWS::SNS::Subscription
+    Properties:
+      TopicArn: !Ref AlertTopic
+      Protocol: email
+      Endpoint: !Sub '{{resolve:ssm:${AlertEmailParameter}}}'
+
+  BackupFailedAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: runa-prod-backup-failed
+      AlarmDescription: The Runa Prod backup Lambda failed. See its logs and public.backup_runs.
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref BackupFunction
+      Statistic: Sum
+      Period: 3600
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+      OKActions: [!Ref AlertTopic]
+
+  BackupMissedAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: runa-prod-backup-missed
+      AlarmDescription: No Runa Prod backup ran in the last 26 hours (schedule or Lambda broken).
+      Namespace: AWS/Lambda
+      MetricName: Invocations
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref BackupFunction
+      Statistic: Sum
+      Period: 3600
+      EvaluationPeriods: 26
+      DatapointsToAlarm: 26
+      Threshold: 1
+      ComparisonOperator: LessThanThreshold
+      TreatMissingData: breaching
+      AlarmActions: [!Ref AlertTopic]
+      OKActions: [!Ref AlertTopic]
+
+  DrillReminderRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: scheduler.amazonaws.com
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+      Policies:
+        - PolicyName: publish-alert
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: sns:Publish
+                Resource: !Ref AlertTopic
+
+  DrillReminder:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: runa-prod-backup-drill-reminder
+      Description: Monthly reminder to run pnpm backup:drill.
+      ScheduleExpression: cron(0 10 1 * ? *)
+      ScheduleExpressionTimezone: America/Mexico_City
+      FlexibleTimeWindow:
+        Mode: 'OFF'
+      Target:
+        Arn: !Ref AlertTopic
+        RoleArn: !GetAtt DrillReminderRole.Arn
+        Input: >-
+          "Runa: monthly restore drill. In runa/, start the local stack and run pnpm backup:drill
+          (needs the age key from your password manager). Record the result on the epic."
+
+Outputs:
+  BucketName:
+    Value: !Ref BackupBucket
+  FunctionName:
+    Value: !Ref BackupFunction
+  AlertTopicArn:
+    Value: !Ref AlertTopic

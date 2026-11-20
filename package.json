@@ -76,7 +76,8 @@
     "format": "prettier --write .",
     "db:generate": "drizzle-kit generate && node scripts/bundle-migrations.mjs",
     "test:supabase": "node scripts/test-supabase.mjs",
-    "backup:prod": "node scripts/backup-prod.mjs"
+    "backup:prod": "node scripts/backup-prod.mjs",
+    "test:backup": "node --test 'infra/backup/test/*.test.mjs'"
   },
   "jest": {
     "preset": "jest-expo/ios",
@@ -86,7 +87,8 @@
     "testPathIgnorePatterns": [
       "/node_modules/",
       "<rootDir>/ios/",
-      "<rootDir>/supabase/"
+      "<rootDir>/supabase/",
+      "<rootDir>/infra/"
     ],
     "passWithNoTests": true,
     "setupFiles": [
