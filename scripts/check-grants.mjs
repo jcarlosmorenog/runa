@@ -25,7 +25,8 @@ function query(sql) {
   const target = remote ? [`--remote=${remote}`, '--read-only'] : [];
   let out;
   try {
-    out = execFileSync('supabase', ['db', 'query', ...target, sql], {
+    // --agent yes: the JSON envelope ({rows} or {_tag: 'Error'}) everywhere, not a table in CI.
+    out = execFileSync('supabase', ['db', 'query', '--agent', 'yes', ...target, sql], {
       cwd: root,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -34,7 +35,12 @@ function query(sql) {
     out = String(error.stdout || '') + String(error.stderr || '');
   }
   // The CLI may print notices around its JSON (an update hint, the target).
-  const json = JSON.parse(out.slice(out.indexOf('{'), out.lastIndexOf('}') + 1));
+  let json;
+  try {
+    json = JSON.parse(out.slice(out.indexOf('{'), out.lastIndexOf('}') + 1));
+  } catch {
+    throw new Error(`unexpected output from supabase db query:\n${out.trim()}`);
+  }
   if (json._tag === 'Error') throw new Error(json.error.message);
   return json.rows;
 }
