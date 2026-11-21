@@ -1,0 +1,47 @@
+{
+  "$comment": [
+    "Who may do what on every table, sequence and function in public + backup. `pnpm test:grants`",
+    "fails when an object is missing here, when a role lacks a privilege listed, and when anon /",
+    "authenticated / service_role hold a data privilege that isn't listed. runa-prod (created late",
+    "2026) grants these roles nothing by default, and neither does the local stack",
+    "(auto_expose_new_tables = false): each grant below must come from a migration.",
+    "runa_backup reads every public table through default privileges; list only its writes,",
+    "its backup.* access and its function."
+  ],
+  "tables": {
+    "public.accounts": { "authenticated": ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+    "public.asset_terms": { "authenticated": ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+    "public.categories": { "authenticated": ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+    "public.credit_card_terms": { "authenticated": ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+    "public.investment_terms": { "authenticated": ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+    "public.loan_terms": { "authenticated": ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+    "public.postings": { "authenticated": ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+    "public.schedules": { "authenticated": ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+    "public.sync_tombstones": { "authenticated": ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+    "public.transactions": { "authenticated": ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+    "public.fx_rates": {
+      "authenticated": ["SELECT", "INSERT", "UPDATE", "DELETE"],
+      "service_role": ["SELECT", "INSERT", "UPDATE"]
+    },
+    "public.devices": { "authenticated": ["SELECT", "INSERT", "UPDATE"] },
+    "public.backup_runs": { "authenticated": ["SELECT"], "runa_backup": ["INSERT"] },
+    "backup.auth_users": { "runa_backup": ["SELECT"] },
+    "backup.auth_identities": { "runa_backup": ["SELECT"] }
+  },
+  "sequences": {
+    "public.sync_seq": { "authenticated": ["USAGE"], "service_role": ["USAGE"] },
+    "public.backup_runs_id_seq": {}
+  },
+  "functions": {
+    "public.push_changes": ["authenticated"],
+    "public.pull_changes": ["authenticated"],
+    "public.check_protocol": ["authenticated"],
+    "public.register_device": ["authenticated"],
+    "public.check_in_device": ["authenticated"],
+    "public.list_devices": ["authenticated"],
+    "public.sign_out_device": ["authenticated"],
+    "public.epoch_ms": ["authenticated"],
+    "public.next_sync_seq": ["service_role"],
+    "backup.refresh_auth_views": ["runa_backup"]
+  }
+}

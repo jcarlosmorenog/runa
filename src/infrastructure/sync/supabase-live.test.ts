@@ -21,8 +21,9 @@ import { SupabaseEmailAuth } from './supabase-email-auth';
 import { SupabaseSyncTransport } from './supabase-sync-transport';
 
 /**
- * The Supabase adapters against a real project (runa-dev), over the network. Run with
- * `pnpm test:supabase`, which reads the linked project's keys; skipped otherwise. Each run signs
+ * The Supabase adapters against a real backend over the network: the linked project (runa-dev)
+ * with `pnpm test:supabase`, or the local stack (grants as on runa-prod) with
+ * `pnpm test:supabase --local`; skipped otherwise. Each run signs
  * in as a new throwaway user (fixtures use fixed ids, which are global on the server) and deletes
  * it at the end, which deletes its rows.
  */
@@ -38,30 +39,42 @@ const TEST_EMAIL_PREFIX = 'runa-live-test-';
 
 jest.setTimeout(120_000);
 
-describeLive('Supabase (live, runa-dev)', () => {
+describeLive('Supabase (live)', () => {
   let admin: SupabaseClient;
-  let userId: string;
   const email = `${TEST_EMAIL_PREFIX}${Date.now()}@example.com`;
+  let users = 0;
+  let deviceUser: { email: string; id: string } | null = null;
 
   /** A new app client: memory-only session, like a fresh install. */
   const appClient = () => createClient(URL!, PUBLISHABLE!, options);
 
   /** The 6-digit code the sign-in email would carry, without sending one. */
-  async function signInCode() {
-    const { data, error } = await admin.auth.admin.generateLink({ type: 'magiclink', email });
+  async function signInCode(to = email) {
+    const { data, error } = await admin.auth.admin.generateLink({ type: 'magiclink', email: to });
     if (error) throw error;
     return data.properties.email_otp;
   }
 
-  async function signedIn() {
+  async function signedIn(as = email) {
     const client = appClient();
     const auth = new SupabaseEmailAuth(client);
-    expect(await auth.verifyCode(email, await signInCode())).toBe('ok');
+    expect(await auth.verifyCode(as, await signInCode(as))).toBe('ok');
     return {
       auth,
       transport: new SupabaseSyncTransport(client),
       devices: new SupabaseDeviceDirectory(client),
     };
+  }
+
+  /** Another invited throwaway user (deleted with the rest at the end). */
+  async function newUser() {
+    const address = `${TEST_EMAIL_PREFIX}${Date.now()}-${++users}@example.com`;
+    const { data, error } = await admin.auth.admin.createUser({
+      email: address,
+      email_confirm: true,
+    });
+    if (error) throw error;
+    return { email: address, id: data.user.id };
   }
 
   async function deleteTestUsers() {
@@ -74,9 +87,8 @@ describeLive('Supabase (live, runa-dev)', () => {
   beforeAll(async () => {
     admin = createClient(URL!, SECRET!, options);
     await deleteTestUsers(); // leftovers from a run that stopped early
-    const { data, error } = await admin.auth.admin.createUser({ email, email_confirm: true });
+    const { error } = await admin.auth.admin.createUser({ email, email_confirm: true });
     if (error) throw error;
-    userId = data.user.id;
   });
 
   afterAll(async () => {
@@ -84,9 +96,15 @@ describeLive('Supabase (live, runa-dev)', () => {
   });
 
   describeDeviceDirectoryContract('SupabaseDeviceDirectory', async () => {
-    // Each test starts with no devices (the admin key bypasses RLS).
-    await admin.from('devices').delete().eq('owner_id', userId);
-    let current: DeviceDirectory = (await signedIn()).devices;
+    // Each test starts with no devices: the previous test's user is deleted (its devices go
+    // with it, on delete cascade; device ids are global) and a new one signs in. Not a delete on
+    // devices with the admin key: service_role has no table grants on runa-prod, nor locally.
+    if (deviceUser) {
+      const { error } = await admin.auth.admin.deleteUser(deviceUser.id);
+      if (error) throw error;
+    }
+    deviceUser = await newUser();
+    let current: DeviceDirectory = (await signedIn(deviceUser.email)).devices;
     // `fail` swaps in a client that can't reach any server (connection refused → offline).
     const devices: DeviceDirectory = {
       register: (device) => current.register(device),

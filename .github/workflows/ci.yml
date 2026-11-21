@@ -1,4 +1,6 @@
 # Build plan (v1) §5: Linux checks on every PR and on main.
+# backend: the local Supabase stack, whose grants match runa-prod (config.toml
+# auto_expose_new_tables = false + seed.sql), runs the grants guard and the live suite.
 # Later: `supabase db lint` (M3) and a macOS job for the iOS build + Maestro on main.
 name: CI
 
@@ -36,3 +38,34 @@ jobs:
       - run: pnpm lint
 
       - run: pnpm test --ci
+
+  backend:
+    name: Supabase grants + live suite (local stack)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # Only the remote projects' SMTP blocks in config.toml read these; never used here.
+      SMTP_USER: ci@example.invalid
+      SMTP_PASS: unused
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.0.0
+
+      # Database, auth, REST and the gateway are all the checks need.
+      - run: supabase start -x realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+
+      - run: pnpm test:grants
+
+      - run: pnpm test:supabase --local
