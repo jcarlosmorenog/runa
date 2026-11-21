@@ -13,10 +13,11 @@ Schema, RLS and the sync RPCs the app calls (`push_changes`, `pull_changes`). Tw
 4. Invite the owner (Auth → Users → Invite).
 5. Put `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in `.env.local`
    (never the secret key) and restart Metro.
-6. FX: `supabase secrets set BANXICO_TOKEN=…`, `supabase functions deploy fx-banxico`, then
-   schedule it with pg_cron + pg_net on weekdays after the FIX is published (12:00 Mexico City):
-   `select cron.schedule('fx-banxico', '30 18 * * 1-5', $$select net.http_post(
-url := '<project-url>/functions/v1/fx-banxico',
-headers := jsonb_build_object('Authorization', 'Bearer ' || '<service-role-key from Vault>'))$$);`
+6. FX (Banxico FIX): migration `20261121000000_fx_banxico_cron` schedules pg_cron on weekdays
+   12:30 Mexico City. Per project: secrets `BANXICO_TOKEN` and `FX_CRON_SECRET` (random, via
+   `read -s`), `supabase functions deploy fx-banxico`, and in Vault `fx_banxico_url`
+   (`https://<ref>.supabase.co/functions/v1/fx-banxico`) + `fx_cron_secret` (same value). The
+   job does nothing until both Vault entries exist. Backfill once: POST `{"days": 60}` with the
+   secret. Check runs: `select * from cron.job_run_details` and `net._http_response`.
 7. Nightly backups (dump → age → bucket, 30 daily + 12 monthly) need a runner with `pg_dump`
    (GitHub Actions or a small worker), not an Edge Function: see Notion → Build plan §7.
