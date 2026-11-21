@@ -396,6 +396,10 @@ inspector_port = 8083
 # The Deno major version to use.
 deno_version = 2
 
+# fx-banxico checks its own FX_CRON_SECRET (sent by pg_cron), which isn't a JWT.
+[functions.fx-banxico]
+verify_jwt = false
+
 # [edge_runtime.secrets]
 # secret_key = "env(SECRET_VALUE)"
 
