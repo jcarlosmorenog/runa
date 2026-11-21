@@ -1,10 +1,11 @@
-// Runs the live Supabase tests (src/**/*-live.test.ts) against the linked project (runa-dev).
-// The keys only live in the Jest process's environment. Run via `pnpm test:supabase`.
+// Runs the live Supabase tests (src/**/*-live.test.ts) against the linked project (runa-dev), or
+// with --local against the local stack, whose grants match runa-prod (see supabase/seed.sql).
+// The keys only live in the Jest process's environment. Run via `pnpm test:supabase [--local]`.
 import { spawnSync } from 'node:child_process';
 
-import { linkedProject, root } from './supabase-keys.mjs';
+import { linkedProject, localStack, root } from './supabase-keys.mjs';
 
-const project = linkedProject();
+const project = process.argv.includes('--local') ? localStack() : linkedProject();
 const result = spawnSync('pnpm', ['exec', 'jest', '--testPathPatterns=live\\.test\\.ts$'], {
   cwd: root,
   stdio: 'inherit',

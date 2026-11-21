@@ -35,7 +35,8 @@ Deno.serve(async (request) => {
 
   // A one-off backfill may ask for more days: {"days": 60}. The cron sends no body.
   const asked = Number((await request.json().catch(() => ({})))?.days);
-  const daysBack = Number.isInteger(asked) && asked > 0 ? Math.min(asked, MAX_DAYS_BACK) : DAYS_BACK;
+  const daysBack =
+    Number.isInteger(asked) && asked > 0 ? Math.min(asked, MAX_DAYS_BACK) : DAYS_BACK;
   const end = new Date();
   const start = new Date(end.getTime() - daysBack * 86_400_000);
   const url = `https://www.banxico.org.mx/SieAPIRest/service/v1/series/${FIX_SERIES}/datos/${isoDay(start)}/${isoDay(end)}`;

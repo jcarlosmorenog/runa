@@ -6,6 +6,21 @@ import { join } from 'node:path';
 
 export const root = join(import.meta.dirname, '..');
 
+/** The local stack (`supabase start`): its URL and keys from `supabase status`. */
+export function localStack() {
+  const output = execFileSync('supabase', ['status', '--output', 'json'], {
+    cwd: root,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'inherit'],
+  });
+  const status = JSON.parse(output.slice(output.indexOf('{'), output.lastIndexOf('}') + 1));
+  return {
+    url: status.API_URL,
+    publishableKey: status.PUBLISHABLE_KEY,
+    secretKey: status.SECRET_KEY,
+  };
+}
+
 export function linkedProject() {
   const ref = readFileSync(join(root, 'supabase/.temp/project-ref'), 'utf8').trim();
   const output = execFileSync(
