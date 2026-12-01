@@ -393,6 +393,8 @@ export const en = {
     offline: "You're offline. Connect to sign in.",
     rateLimited: 'Too many attempts. Try again in {{time}}.',
     lockedEmail: 'Sign in with the email you used on this iPhone. To switch, sign out.',
+    noSavedEmail:
+      'This iPhone has no account to sign in again with. Sign out to clear it and start over.',
     codeTitle: 'Enter your code',
     codeSubtitle: 'We sent a 6-digit code to',
     change: 'Change',
