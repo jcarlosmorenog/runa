@@ -1,5 +1,5 @@
 # sam build && sam deploy --parameter-overrides GitSha=$(git rev-parse --short HEAD)
-# Owner's personal AWS account (360367874658), CLI profile "runa" (aws login --profile runa).
+# Owner's personal AWS account, CLI profile "runa" (aws login --profile runa).
 version = 0.1
 
 [default.global.parameters]
