@@ -6,7 +6,9 @@
     "2026) grants these roles nothing by default, and neither does the local stack",
     "(auto_expose_new_tables = false): each grant below must come from a migration.",
     "runa_backup reads every public table through default privileges; list only its writes,",
-    "its backup.* access and its function."
+    "its backup.* access and its function.",
+    "Table-level privileges only: authenticated's column SELECT on backup_runs (status columns,",
+    "migration 20261201000000) isn't listed or checked here."
   ],
   "tables": {
     "public.accounts": { "authenticated": ["SELECT", "INSERT", "UPDATE", "DELETE"] },
@@ -24,7 +26,7 @@
       "service_role": ["SELECT", "INSERT", "UPDATE"]
     },
     "public.devices": { "authenticated": ["SELECT", "INSERT", "UPDATE"] },
-    "public.backup_runs": { "authenticated": ["SELECT"], "runa_backup": ["INSERT"] },
+    "public.backup_runs": { "runa_backup": ["INSERT"] },
     "backup.auth_users": { "runa_backup": ["SELECT"] },
     "backup.auth_identities": { "runa_backup": ["SELECT"] }
   },
