@@ -8,6 +8,7 @@ export default function ReauthRoute() {
     <SignInScreen
       locked
       onSent={(email) => router.push({ pathname: '/reauth/verify', params: { email } })}
+      onSignOut={() => router.push('/sign-out')}
     />
   );
 }

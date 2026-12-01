@@ -398,6 +398,8 @@ export const esMX: Translations = {
     rateLimited: 'Demasiados intentos. Intenta de nuevo en {{time}}.',
     lockedEmail:
       'Inicia sesión con el correo que usaste en este iPhone. Para cambiarlo, cierra sesión.',
+    noSavedEmail:
+      'Este iPhone no tiene una cuenta con la cual volver a iniciar sesión. Cierra sesión para borrarlo y empezar de nuevo.',
     codeTitle: 'Ingresa tu código',
     codeSubtitle: 'Enviamos un código de 6 dígitos a',
     change: 'Cambiar',

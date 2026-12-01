@@ -63,6 +63,49 @@ test('Flow 1 · 1: offline and rate-limited say so', async () => {
   expect(screen.getByTestId('sign-in-send')).toBeDisabled();
 });
 
+test('Flow 9 L: signing in again uses the email this iPhone signed in with', async () => {
+  const { services, auth } = await fresh();
+  // Signed in once here, then the server ended the session.
+  expect(await services.verifySignIn('owner@runa.app', '123456')).toBe('ok');
+  await auth.signOut();
+  const onSent = jest.fn();
+  const user = await show(services, <SignInScreen locked onSent={onSent} onSignOut={jest.fn()} />);
+  expect(await screen.findByDisplayValue('owner@runa.app')).toBeOnTheScreen();
+  expect(screen.getByTestId('sign-in-email')).toHaveProp('editable', false);
+  expect(
+    screen.getByText('Sign in with the email you used on this iPhone. To switch, sign out.'),
+  ).toBeOnTheScreen();
+  expect(screen.queryByTestId('sign-in-sign-out')).toBeNull();
+  await user.press(screen.getByTestId('sign-in-send'));
+  await waitFor(() => expect(onSent).toHaveBeenCalledWith('owner@runa.app'));
+  expect(auth.sent).toEqual(['owner@runa.app']);
+});
+
+test('Flow 9 L: no email saved on this iPhone → Sign out is the way out (no dead end)', async () => {
+  // Setup finished without a session (e.g. a build without a backend): the sync chip asks to sign
+  // in, but there is no email to sign in again with and Settings has nothing to sign out of.
+  // Typing another email isn't offered: it would push this iPhone's data into that account.
+  const { services, auth } = await fresh();
+  const onSignOut = jest.fn();
+  const user = await show(
+    services,
+    <SignInScreen locked onSent={jest.fn()} onSignOut={onSignOut} />,
+  );
+  expect(
+    await screen.findByText(
+      'This iPhone has no account to sign in again with. Sign out to clear it and start over.',
+    ),
+  ).toBeOnTheScreen();
+  expect(screen.queryByTestId('sign-in-email')).toBeNull();
+  expect(screen.queryByTestId('sign-in-send')).toBeNull();
+  // Nothing about invitations or connecting to sign in: no sign-in happens here.
+  expect(screen.queryByText('Invite-only access')).toBeNull();
+  expect(screen.queryByText('Use the email your invitation was sent to.')).toBeNull();
+  await user.press(screen.getByTestId('sign-in-sign-out'));
+  expect(onSignOut).toHaveBeenCalled();
+  expect(auth.sent).toEqual([]);
+});
+
 test('Flow 1 · 2: a wrong code clears with a message; the right one verifies', async () => {
   const { services } = await fresh();
   const onVerified = jest.fn();

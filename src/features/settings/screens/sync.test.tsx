@@ -172,6 +172,18 @@ test('Flow 9 L: the session ended → Settings still offers Sign out (to switch 
   expect(screen.queryByTestId('settings-devices')).toBeNull();
 });
 
+test('Flow 9 K without a session: Sign out says what will be lost and offers no sync', async () => {
+  // E.g. reached from Sign in again on an iPhone that saved no email: nothing ever synced.
+  const { services } = await setup({ signedIn: false });
+  await spend(services);
+  const user = await show(services, <SignOutSheet />);
+  expect(await screen.findByText(/changes haven't synced yet\./)).toBeOnTheScreen();
+  expect(screen.getByText(/changes will be lost\./)).toBeOnTheScreen();
+  expect(screen.queryByTestId('sign-out-sync')).toBeNull();
+  await user.press(screen.getByTestId('sign-out-confirm'));
+  await waitFor(async () => expect(await services.ledger.accountBalances().get()).toEqual([]));
+});
+
 test('Flow 9 K: with waiting changes, Sign out anyway clears this iPhone', async () => {
   const { services, connectivity } = await setup();
   connectivity.set(false);
